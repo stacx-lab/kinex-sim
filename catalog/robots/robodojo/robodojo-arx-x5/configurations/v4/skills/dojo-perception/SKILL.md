@@ -1,0 +1,76 @@
+---
+name: dojo-perception
+description: Locating objects with RGB only on the RoboDojo station - head-camera colour blobs projected onto a known height plane, top faces of boxes, rims and round objects, wrist-camera refinement and watcher views, two-view triangulation, identification by enlarged crops, and the pitfalls that misled earlier episodes.
+---
+# Locating things without depth
+
+## Facts (verified in several episodes)
+- Cameras: `head_camera` fixed above and behind the table looking forward-down (image right = world
+  +x, image up = forward); `left_camera`/`right_camera` on the wrists, 30° off the approach, about
+  6.5 cm behind and 5 cm toward the back of the hand from the TCP. 640x480 pinhole, no distortion (`D.intrinsics`, `D.camera_T`).
+- Images cost no sim time. `img, rgb, Tc = await D.snapshot(cam)` gives the message, the RGB array and
+  the camera pose for the arm joints at that moment. Mask functions and `blobs(rgb=)` accept the message or the array.
+- Head pixel → plane (`D.pixel_to_plane`) is good to 3–10 mm for a flat feature at a known height;
+  1 cm of height error moves the point ~8 mm along the ray. Box blobs include their visible side faces,
+  which pull a whole-blob centre 0.9–3 cm toward the robot: use `D.top_face(rgb, blob)` (the brighter,
+  lit-from-above part) projected at the top height, or the wrist camera.
+- Table height: in every episode that measured it the table top was 0–5 mm above the arm-base height
+  (`D.base_T("left")[2, 3]`).
+- Wrist camera pointing down from 8–15 cm: 1–2 mm on the object's top plane (`D.wrist_locate`, which
+  refuses blobs cut by the image border: one such blob put an estimate 4 cm off). The
+  TCP point projects near column 319.5, row ~300; objects below it appear higher in the image, so never
+  aim at a pixel — project.
+- Two-view triangulation of the same distinct point (corner, hole, tip, rim centre) gave 0.03–6 mm ray
+  gaps; curved outlines are not the same point from two views (3–5 cm off). Rim centres of cups, vases
+  and bottle mouths triangulated head + wrist to 0.1–4 mm where the head alone was 2–3 cm off.
+- At home each wrist camera sees only a strip ahead of its own arm (≥ ~0.3 m ahead of the base); the
+  home grippers hide the bottom corners of the head image. An arm over an object moves its estimate
+  (a container lip shifted 3 cm): measure with the arms out of the way.
+- Head footprints near the image edges are inflated 1.4–1.8x: do not judge size there.
+- The wooden table is orange-brown (hue ~19–22, saturation ~0.6): red masks wider than hue 345–10 or
+  orange/yellow masks with saturation < 0.7 take the table (3 tasks lost a locate that way).
+- Pixels picked by eye on enlarged crops (`D.save_crop(rgb, bbox, ticks=True)`: marks every 10 image px
+  on the crop border; image u = max(0, bbox[0] − 10) + u_crop / scale, same for v), in two views, then
+  `D.triangulate` (miss < 5 mm = same point) located corners, rims and slots where automatic matching
+  failed (a cradle 4/4 by eye vs 0/2 automatic). Programs that locate automatically broke at their first
+  real image in 5 of 7 tasks: accept by-eye pixel inputs and check the triangulation miss.
+- Flat or propped: triangulate both ends of a placed part from the head and a wrist view (0 sim time
+  with a camera already above); equal end heights = flat. A tool judged "in" by eye sat propped 1 cm
+  on one end (2/2). A box pose came from warping the head image onto the table and rim planes (~1°,
+  5 mm).
+
+## Procedure
+```python
+img, rgb, Tc = await D.snapshot("head_camera")
+mask = D.color_mask(rgb, (345, 10), s_min=0.42)         # hue range in degrees (wraps through 0)
+found = D.blobs(mask, min_px=40, rgb=rgb)                 # largest first: n, uv, bbox, bottom_uv, px, clipped
+if not found: raise RuntimeError("no red blob in head image")
+top = D.blob_on_plane("head_camera", D.top_face(rgb, found[0]), z_top, Tc)  # center, yaw, length, width
+```
+1. Segment: `D.color_mask` (hue), `D.white_mask` (white), low `s_min` for pale colours; `D.close_mask`
+   joins fragments; `mean_rgb` separates look-alikes. Drop blobs near the projected grippers.
+2. Project on the right plane: object top for footprints, table height for `bottom_uv`; squares:
+   `D.rect_on_plane`; straight edges: `D.line_on_plane`; rims and round objects: edge pixels on the rim
+   plane → `D.circle_fit`. Unknown height: triangulate from head + a wrist view (`D.triangulate_blobs`
+   refuses blobs cut by the image border).
+3. Before closing on something small: hover 8–15 cm above, `D.wrist_locate`, re-centre.
+4. Held objects (tubes, mugs, tools): measure them IN HAND with the other arm's wrist camera as a
+   watcher (an empty arm parked 6–20 cm away with `D.look_at`; a holding arm's own camera is blocked by what it holds);
+   parts rotate 0–48° in the grip during swings.
+5. Identification (digits, categories, which object matches a picture, which end is the front):
+   `D.save_crop(rgb, bbox, path, scale=3)` and look; a template shape score read a 2 as an 8. Upscaled
+   crops identified the target in every episode that used them.
+6. Moving scenes: difference two head images a known sim time apart (dojo-moving-objects). Watching a
+   demonstration or an opponent: stay still, `D.wait_still` for the end of each motion (check `still`;
+   pass moved_first=True when the motion may not have started yet), write down what
+   moved where after each still phase (head crop before/after); the arm hiding half an object made two
+   grasps miss until it moved out of the head view.
+7. Thickness of a flat block from one head view: its visible side band (top-face edge row vs bottom
+   edge row on the same edge, the bottom on the table plane) gave the thickness and grasps at derived heights
+   held. A held tool point from one camera: the ray ∩ a sphere of the point's distance about the TCP
+   (0.7 mm).
+
+## Pitfalls that cost episodes
+- Projecting a centroid on the table plane when the visible face is higher (shifts it away from the
+  camera); whole-blob centres of boxes (side faces); a robot part as the largest blob.
+- A single head estimate for a thin/small part; a far oblique wrist view (20 cm, 3.5 cm off).

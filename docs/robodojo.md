@@ -200,6 +200,24 @@ clipping ranges as valid ranges:
 changes, so setup and launch must name the same configuration. Upstream's policy observations
 are unchanged: `vision.depth` stays off.
 
+### Library configurations
+
+`--config v1` to `--config v12` are the basic configuration's devices with one version of a distilled tool and
+skill library in the workspace: the library versions V1–V12 of an RSI H13 run over the 42 tasks, which was
+itself run on `--config basic`. Setup exports the version's `kinex.lib.dojo` as `.kinex/lib/dojo.py` and its
+skills (`dojo-motion`, `dojo-grasping` and others) as `.kinex/skills/<name>/SKILL.md`, in place of the standard
+devices' `perception.py`; the arms and grippers take basic's targets, and the backend runs a library
+configuration as basic:
+
+```bash
+kinex-sim setup robodojo/stack-bowls --config v12 --directory ../my-robodojo-v12
+kinex-sim launch robodojo/stack-bowls --config v12 --execution-mode stepped --timeout 1800
+```
+
+Each `catalog/robots/robodojo/robodojo-arx-x5/configurations/vN/` holds a copy of basic's `profiles.yaml`,
+`lib/` and `skills/`. `tools/library_configurations.py robodojo SOURCE` writes them, and declares any new
+version, from a directory of versions `V1/`, `V2/`, ... with `lib/*.py` and `skill/*/SKILL.md` each.
+
 ## Timing and episodes
 
 Physics runs at 250 Hz and one control frame is ten substeps, 0.04 seconds. Each

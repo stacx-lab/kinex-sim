@@ -150,6 +150,23 @@ kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
 
 The base and the gripper's target are the same in both configurations.
 
+## Library configurations
+
+`--config v1` to `--config v10` are the basic configuration's devices with one version of a distilled tool and
+skill library in the workspace: the library versions V1–V10 of an RSI H13 run over RoboCasa's 365 tasks, which
+was itself run on `--config basic`. Setup exports the version's `kinex.lib.kitchen` as `.kinex/lib/kitchen.py`
+and its skills (`kitchen-perception`, `kitchen-pick-place` and others) as `.kinex/skills/<name>/SKILL.md`; the
+devices, controllers and scoring are basic's, and the backend runs a library configuration as basic:
+
+```bash
+kinex-sim setup robocasa/close-fridge --config v10 --directory ../my-robocasa-v10
+kinex-sim launch robocasa/close-fridge --config v10 --execution-mode stepped
+```
+
+Each `catalog/robots/robocasa/robocasa-panda-omron/configurations/vN/` holds a copy of basic's `profiles.yaml`,
+`lib/` and `skills/`. `tools/library_configurations.py robocasa SOURCE` writes them, and declares any new
+version, from a directory of versions `V1/`, `V2/`, ... with `lib/*.py` and `skill/*/SKILL.md` each.
+
 ## Episode timing and tasks
 
 Each action interval advances 0.05 simulation seconds (25 MuJoCo substeps). The task,

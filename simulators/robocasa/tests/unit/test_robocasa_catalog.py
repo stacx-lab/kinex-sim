@@ -45,7 +45,13 @@ def test_manifest_configurations_are_the_backend_configurations():
     source = Path(assets.__file__).with_name('backend.py').read_text()
     declared, = (node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
                  and isinstance(node.targets[0], ast.Name) and node.targets[0].id == 'CONFIGURATIONS')
-    assert [None, *manifest['configurations']] == list(ast.literal_eval(declared)) == [None, 'basic']
+    assert list(ast.literal_eval(declared)) == [None, 'basic']
+    # The library configurations v1, v2, ... run basic's devices (the backend's LIBRARY), with a library in the
+    # workspace.
+    library = [name for name in manifest['configurations'] if name != 'basic']
+    assert library == [f'v{number}' for number in range(1, len(library) + 1)]
+    assert all(manifest['configurations'][name]['devices'] == manifest['configurations']['basic']['devices']
+               for name in library)
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
     assert set(cameras.values()) == {'rgb'}
     assert manifest['configurations']['basic']['devices'] == dict.fromkeys(cameras, 'rgbd')

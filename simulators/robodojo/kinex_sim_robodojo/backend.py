@@ -15,6 +15,7 @@ RoboEnv's RoboDojo adapter.
 import hashlib
 import math
 import os
+import re
 import secrets
 import sys
 from pathlib import Path
@@ -27,6 +28,9 @@ from kinex_sim.core.devices import device_inventory, spectator_views
 from kinex_sim.project import project_root
 from . import grip, move
 from .assets import check_task
+
+# A library configuration (v1, v2, ...) is basic's devices with a tool and skill library in the workspace.
+LIBRARY = re.compile(r"v[1-9][0-9]*")
 
 CAMERAS = {"head_camera": "cam_head", "left_camera": "cam_left_wrist",
            "right_camera": "cam_right_wrist"}
@@ -208,10 +212,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth"):
+        library = bool(configuration and LIBRARY.fullmatch(configuration))
+        if configuration not in (None, "basic", "depth") and not library:
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
         self.depth = configuration == "depth"  # RGB-D cameras
-        self.targets = configuration == "basic"  # joint and grip targets on topics, in place of goals
+        # Joint and grip targets on topics, in place of goals: basic, or a library configuration (basic's devices).
+        self.targets = configuration == "basic" or library
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
         self.max_steps = max_steps
         self.early_stop = early_stop

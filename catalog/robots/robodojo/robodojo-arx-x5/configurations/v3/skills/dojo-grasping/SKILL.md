@@ -1,0 +1,83 @@
+---
+name: dojo-grasping
+description: Picking, holding, carrying, placing, hanging and handing over objects with the ARX X5 parallel grippers via kinex.lib.dojo (pick, place, transit, grip, side_R, lean_R, reading_for) - grasp height, yaw and pitch, the grip-reading checks that prevent drops, carries without wrist swings, edge vs face pinches, cloth and thin parts, release height, handover.
+---
+# Grasp, carry, place, hang, hand over
+
+## Gripper facts (verified across many episodes)
+- Opening command 0..1 (`D.grip(side, value)`); 1 ≈ 8.8 cm between the pads. Closed on nothing it reads
+  `D.GRIP_EMPTY` (0.185). Holding width w it reads `D.reading_for(w)` = 0.185 + w/0.108;
+  `D.held_width(reading)` inverts it.
+- `held` = closed command and a reading clearly above 0.185: something keeps the fingers apart, not
+  necessarily the object between them (fingers jammed on an edge read 0.89 with nothing held; readings
+  above 0.95 count as open; an edge pinch read 0.31 for a 0.44 part and slipped). Thin sheets (cloth) read 0.185 while held: judge those by the wrist image.
+- Closing settles in ≤0.45 s (up to 0.8 s when the fingers keep moving); opening 0.3 s.
+  `grip(..., wait_s=0)` only sends. Commands are remembered across the programs of an episode.
+- The fingertips reach ~3 mm past the TCP.
+
+## The grip reading decides (the top cause of lost episodes: 22 drops or empty closes)
+- Close with `await D.grip(side, 0.0, expect=width)` (or `D.pick(..., expect=width)`): it reports
+  `in_band` and arms a gate, remembered across the programs of the episode (`D.look()` shows it) —
+  `D.execute`, `D.move_to`, `D.move_joints`, `D.transit` and `D.place` then refuse to move that arm while
+  its reading is out of band (`check_grip=False` to set the object down; any opening, even partial,
+  disarms it; `D.reset` is never refused). Before lifting further, before a carry and before any
+  handover release, the reading must match `D.reading_for(width)` (±0.05–0.08). Out of band = wrong part of the object, an edge or a
+  corner: put it down and regrasp. Every drop after a handover or a fast carry followed an out-of-band
+  reading that was not acted on (0.368 vs 0.27, 0.314 vs 0.444, 0.43 vs 0.54).
+- Re-read after the first 3 cm (`D.pick` does) and on arrival; a reading that decays under load (−0.06
+  during a lift; 0.75 → 0.36 over 4 s) ends in a drop: set the object down and regrasp nearer its centre.
+
+## Top-down pick (most tasks; ~3.5 s sim for pick + lift)
+```python
+await D.move_to(side, [x, y, z_top + 0.10], yaw=yaw)              # hover; then re-centre from the wrist
+fp = await D.wrist_locate(side, lambda rgb: D.color_mask(rgb, hue), z_top)   # square=True for cubes
+r = await D.pick(side, [*fp["center"][:2], z_grasp], yaw=fp["yaw"] + math.pi / 2,
+                 approach=z_top + 0.10 - z_grasp, expect=width)      # stops after 3 cm if out of band
+ok = r["ok"]
+```
+- Close across two flat faces of the narrow dimension (long axis + π/2; squares: `rect_on_plane` yaw).
+  Edge or rim pinches of flat tools rolled or slipped (a wrench lost 4 of 4 times by its edge; held by
+  its faces). Grasp at the centre of mass; heavy-headed tools pinched near the head pivoted (3/3).
+- Height: middle of the squeezed part, as high as the part allows and never below table + 4 mm (the
+  fingertips reach the table there: a flat key needed it; rings dragged at + 6 mm and held at + 11 mm);
+  parts taller than ~3 cm at least 1.5 cm below their top.
+- At the edge of reach lean the approach away from the base: `D.lean_R(side, p, yaw, 0.2–0.35)`.
+- `D.pick` stops without closing when the descent stalls > 5 mm above the target (re-measure); a stall
+  within 5 mm (fingertips on the table) backs off 4 mm and closes.
+- Head-only targets were fine for round or flat parts in plain view (9/9); re-centre from the wrist
+  when the part is small, partly hidden or near neighbours (wrist re-centred grasps closed 9/9).
+- Star or irregular parts: close along a line through two opposite tips/flats, measured in the wrist image.
+- Cloth: straight down, open, closing axis along the edge normal, 1.5 cm inside the edge, TCP ~1 cm
+  above the table; if the reading stays > 0.9 after closing (fingers on the table), rise 4 mm and close.
+
+## Side grasp (cups, bottles, mugs, tall or round objects)
+- `R = D.side_R(heading, pitch)`; pre-grasp 8–9 cm back along R[:,0], open, straight line in, close;
+  `flip=False` everywhere. Level works far out; near the base pitch 30–35°. Bottles: the neck, level.
+
+## Carry
+- Rise straight up first, then turn and cross high, then descend straight (`D.transit`). Staged carries
+  with a reading check after each stage (lift → rise while turning upright → cross at constant
+  orientation → lower) placed 4/4 eggs where one-shot carries lost them.
+- No fast wrist swings while holding: drops followed a 90° wrist turn in 1.6 s, a 2 rad swing toward a
+  handover, a 37° turn in a fast carry, and an orientation change while lifting out of a rack. Turn the
+  wrist before lifting (over the source) or slowly, high and away from obstacles.
+- Keep the idle arm out of the carry path (a parked arm over the target was hit by the carry).
+
+## Place and release
+- Target TCP = support top + (grasp TCP height − object bottom) + 3–6 mm: release low. Pens released 4–6
+  cm above a holder floor leaned and fell out; size the spot for the object's width (a 3 cm part hit the
+  rim). Measure the new top before each layer when stacking.
+- Open fully (1.0) unless a neighbour is within reach of the fingers (eggs: 0.85); never 0.6 on a loop.
+- Retreat straight up (or along −approach) before any sideways move.
+- Drops into a container: release over the opening from a side pose pitched ~10° (8/8 landed).
+
+## Hang on a hook or cradle (mugs 3/3, headphones several)
+- Measure the hole or loop in hand with the other arm's camera (`D.look_at`), align with the hook axis,
+  start 5 cm before the tip, slide along it (~10 cm in 1 s), check no lag and an unchanged reading,
+  open (0.7–1.0), back out along −approach. Never release when the slide stalled.
+
+## Handover (mid-air 1 of 4 — the one that worked presented the free end; through the table 4/4)
+- Through the table is simplest: set the object down upright where both arms reach, retreat; the
+  receiver re-measures with its wrist camera and grasps.
+- Mid-air: receiver closes, its reading must be IN BAND (not just > empty) before the giver opens;
+  then the giver opens fully and both retreat. `D.execute(..., min_gap=0)` only for the final approach.

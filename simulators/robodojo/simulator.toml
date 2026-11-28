@@ -54,3 +54,55 @@ devices = { head_camera = "rgbd", left_camera = "rgbd", right_camera = "rgbd" }
 [configurations.basic]
 description = "The arms take joint targets and the grippers grip targets on topics, upstream's own commands, in place of goals"
 devices = {}  # the same devices, commanded otherwise
+
+# Library configurations v1, v2, ...: basic's devices, with one version of a distilled tool and skill library
+# (configurations/vN/lib and skills) exported into the workspace; the backend runs them as basic. Written by
+# tools/library_configurations.py.
+
+[configurations.v1]
+description = "Basic devices with library V1 of an RSI H13 run in the workspace: kinex.lib.dojo and 7 skills"
+devices = {}  # basic's
+
+[configurations.v2]
+description = "Basic devices with library V2 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v3]
+description = "Basic devices with library V3 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v4]
+description = "Basic devices with library V4 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v5]
+description = "Basic devices with library V5 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v6]
+description = "Basic devices with library V6 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v7]
+description = "Basic devices with library V7 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v8]
+description = "Basic devices with library V8 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v9]
+description = "Basic devices with library V9 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v10]
+description = "Basic devices with library V10 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v11]
+description = "Basic devices with library V11 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's
+
+[configurations.v12]
+description = "Basic devices with library V12 of an RSI H13 run in the workspace: kinex.lib.dojo and 9 skills"
+devices = {}  # basic's

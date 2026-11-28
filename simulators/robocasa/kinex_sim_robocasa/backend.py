@@ -2,6 +2,7 @@
 delta torso, or in the basic configuration joint-position arm and torso on absolute targets; no ROS dependencies."""
 import os
 import random
+import re
 
 os.environ.setdefault('MUJOCO_GL', 'egl')
 
@@ -24,6 +25,13 @@ SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_i
 ARM_BASE, FLANGE = 'robot0_link0', 'robot0_right_hand'
 # Upstream's composite controller by default; basic replaces the arm's with absolute joint positions.
 CONFIGURATIONS = (None, 'basic')
+# A library configuration (v1, v2, ...) is basic's devices with a tool and skill library in the workspace.
+LIBRARY = re.compile(r'v[1-9][0-9]*')
+
+
+def is_basic(configuration):
+    """Whether a configuration runs basic's devices: basic itself or a library configuration."""
+    return configuration == 'basic' or bool(configuration and LIBRARY.fullmatch(configuration))
 # Upstream's create_env(split=...) presets (robocasa/utils/env_utils.py:86-104), passed to the kitchen unchanged so
 # that the seed selects the kitchen, objects and the rest exactly as upstream does. No split passes nothing, as
 # create_env(split=None) does: every kitchen and object.
@@ -72,7 +80,7 @@ def controller_config(configuration=None):
     """
     from robosuite.controllers import load_composite_controller_config, load_part_controller_config
     config = load_composite_controller_config(controller=None, robot=ROBOT)
-    if configuration == 'basic':
+    if is_basic(configuration):
         parts = config['body_parts']
         parts['right'] = {**load_part_controller_config(default_controller='JOINT_POSITION'),
                           'gripper': parts['right']['gripper']}
@@ -106,9 +114,10 @@ class RoboCasaSim:
 
     def __init__(self, *, cameras=tuple(CAMERAS), width=256, height=256,
                  max_steps=None, early_stop=False, configuration=None):
-        if configuration not in CONFIGURATIONS:
+        if configuration not in CONFIGURATIONS and not is_basic(configuration):
             raise ValueError(f'RoboCasa has no configuration {configuration!r}')
         self.configuration = configuration
+        self.basic = is_basic(configuration)
         self.cameras, self.width, self.height = tuple(cameras), width, height
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -131,7 +140,7 @@ class RoboCasaSim:
     def devices(self):
         cameras = {CAMERAS[camera]: camera for camera in self.cameras}
         # RGB, as upstream's evaluation observes; basic adds depth registered to each image.
-        return device_inventory(self.layout, cameras, depth=tuple(cameras) if self.configuration == 'basic' else ())
+        return device_inventory(self.layout, cameras, depth=tuple(cameras) if self.basic else ())
 
     def configure_spectators(self, width=960, height=720, views=None):
         self.spectators = spectator_views(SPECTATORS, width, height, views)
@@ -187,7 +196,7 @@ class RoboCasaSim:
                 raise ValueError(f'unknown camera: {camera}')
         self._index()
         # By default every controller stays as upstream's reset leaves it.
-        if self.configuration == 'basic':
+        if self.basic:
             self._basic()
         self._grip_rate = 0.
         self._origin = self.data.xpos[self._base].copy(), self.data.xmat[self._base].reshape(3, 3).copy()
@@ -235,7 +244,7 @@ class RoboCasaSim:
         arm, torso = (model.jnt_range[parts[name].joint_index] for name in ('right', 'torso'))
         low, high = parts['base'].control_limits
         # By default the arm takes poses of its flange, which upstream's OSC executes; basic takes joint targets.
-        tip = None if self.configuration == 'basic' else 'flange'
+        tip = None if self.basic else 'flange'
         self.layout = ActionLayout((*joints['right'], 'gripper', *joints['torso'], *joints['base']), (
             CommandGroup('arm', tuple(range(7)), tuple(arm[:, 0]), tuple(arm[:, 1]), tip=tip),
             CommandGroup('gripper', (7,), (-1.,), (1.,), scalar=True),
@@ -314,7 +323,7 @@ class RoboCasaSim:
         direction = float(np.sign(error)) if abs(action[7] - after) < abs(error) else 0.
         # In kitchens the native (legacy) base controller already takes body-frame velocity.
         base = action[9:12]
-        if self.configuration == 'basic':
+        if self.basic:
             parts = {'right': action[:7], 'torso': action[8:9]}
         else:
             # Upstream's base mode while the base drives, as its demonstrations switch to it: the arm's goal then

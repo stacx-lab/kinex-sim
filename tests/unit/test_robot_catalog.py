@@ -1,5 +1,6 @@
 import copy
 from pathlib import Path
+import re
 import shutil
 import sys
 from unittest.mock import patch
@@ -57,6 +58,32 @@ def configured(robots):
             for configuration in (None, *manifest(robot.split("/")[0]).get("configurations", {}))]
 
 
+def basic(configuration):
+    """Basic or a library configuration (v1, v2, ...), which has basic's devices."""
+    return configuration == "basic" or bool(configuration and re.fullmatch(r"v[1-9][0-9]*", configuration))
+
+
+@pytest.mark.parametrize("identifier,module", [("robocasa/robocasa-panda-omron", "kitchen"),
+                                               ("robodojo/robodojo-arx-x5", "dojo")])
+def test_library_configurations_are_basic_with_a_library_and_skills(tmp_path, identifier, module):
+    """Each library configuration vN copies basic's profile changes and ships one library version: its module
+    under .kinex/lib and its skills under .kinex/skills."""
+    from kinex_sim.catalog import simulator
+    declared = simulator(identifier.split("/")[0], PROJECT)[2]["configurations"]
+    library = sorted((name for name in declared if basic(name) and name != "basic"), key=lambda name: int(name[1:]))
+    assert library == [f"v{number}" for number in range(1, len(library) + 1)] and library
+    rig = PROJECT / "catalog/robots" / identifier / "configurations"
+    for name in library:
+        assert declared[name]["devices"] == declared["basic"].get("devices", {})
+        assert (rig / name / "profiles.yaml").read_bytes() == (rig / "basic/profiles.yaml").read_bytes()
+    _, root, profiles = export(identifier, tmp_path / "library", configuration=library[-1])
+    _, _, reference = export(identifier, tmp_path / "basic", configuration="basic")
+    assert profiles == reference
+    assert [path.name for path in (root / "lib").iterdir()] == [f"{module}.py"]
+    skills = sorted((root / "skills").glob("*/SKILL.md"))
+    assert skills and all(path.read_text().startswith("---\nname: " + path.parent.name) for path in skills)
+
+
 def task_of(robot):
     """The first catalog task on a robot: setup exports a task's workspace."""
     from kinex_sim.catalog import tasks
@@ -101,7 +128,7 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             operations = GRIP
         if identifier.startswith("robodojo/"):  # goals command its devices, but for the basic configuration's topics
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration == "basic" or profile["type"] not in ("joint", "gripper"))
+                basic(configuration) or profile["type"] not in ("joint", "gripper"))
         operations = operations and {op: kind for op, kind in operations.items() if kind}
         lens = profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
         if lens:

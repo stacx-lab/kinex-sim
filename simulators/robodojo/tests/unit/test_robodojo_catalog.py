@@ -67,3 +67,15 @@ def test_files_verify_by_lfs_sha256_or_git_blob_and_seeds_must_match_exactly(tmp
         with pytest.raises(ValueError, match="unsafe"):
             assets.relative(unsafe)
     assert json.dumps(entries)
+
+
+def test_a_library_configuration_runs_the_basic_devices():
+    """v1, v2, ... are basic's devices, joint and grip targets on topics, with a library in the workspace."""
+    from kinex_sim_robodojo.backend import RoboDojoSim
+    for configuration in ("basic", "v1", "v12"):
+        sim = RoboDojoSim(configuration=configuration)
+        assert sim.targets and not sim.depth and sim.actions == ()
+    assert {action.name for action in RoboDojoSim().actions} == {"move", "grasp", "release"}
+    for configuration in ("v0", "v1a", "stereo"):
+        with pytest.raises(ValueError, match="has no configuration"):
+            RoboDojoSim(configuration=configuration)

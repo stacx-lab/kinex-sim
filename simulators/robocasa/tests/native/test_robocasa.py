@@ -145,6 +145,16 @@ def test_kitchen_ids_override_the_split_and_failed_resets_keep_the_episode(monke
         sim.close()
 
 
+def test_a_library_configuration_runs_the_basic_devices():
+    """v1, v2, ... are basic's joint-position arm and RGB-D cameras, with a library in the workspace."""
+    from kinex_sim_robocasa.backend import controller_config, is_basic
+    assert [is_basic(name) for name in ('basic', 'v1', 'v10', None, 'v0', 'v1a')] == [True] * 3 + [False] * 3
+    assert controller_config('v3') == controller_config('basic') != controller_config()
+    assert RoboCasaSim(cameras=(), configuration='v3').basic and not RoboCasaSim(cameras=()).basic
+    with pytest.raises(ValueError, match='has no configuration'):
+        RoboCasaSim(configuration='v0')
+
+
 def test_basic_joint_controls_follow_the_device_semantics():
     sim = RoboCasaSim(cameras=(), configuration='basic')
     try:
