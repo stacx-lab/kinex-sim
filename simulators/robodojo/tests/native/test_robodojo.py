@@ -40,6 +40,18 @@ def sim():
     sim.close()
 
 
+def test_upstreams_video_writer_finds_ffmpeg(tmp_path):
+    # EvalEnv streams every episode's camera frames through this writer, an ffmpeg (libx264) process started
+    # from the native environment; without one there, every episode ends in an error and loses its verdict.
+    from utils.save_file import VideoStreamWriter
+    clip = tmp_path / "clip.mp4"
+    writer = VideoStreamWriter(str(clip), 16, 16, 3, fps=10.)
+    for _ in range(3):
+        writer.append(np.zeros((16, 16, 3), np.uint8))
+    writer.close(announce=False)
+    assert clip.stat().st_size > 0
+
+
 def test_native_period_layout_and_gripper_mapping(sim):
     assert sim.period == pytest.approx(.04) and sim.steps == 0 and sim.time_s == 0
     names = sim.layout.joint_names

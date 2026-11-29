@@ -38,6 +38,9 @@ only one GPU, the first in `CUDA_VISIBLE_DEVICES` (default 0), and renders on it
 Vulkan device: on IOMMU hosts Kit otherwise validates peer-to-peer access between
 every GPU, holding each for minutes. It imports torch before Kit starts, since
 torch's bundled OpenMP needs static TLS that Kit's plugins would otherwise use up.
+`robodojo-native` carries its own FFmpeg, because upstream's EvalEnv streams every episode's
+camera frames to an ffmpeg process (libx264) from the worker: without one, every episode
+would end in an error at its end.
 
 Isaac starts, compiles shaders and builds the scene before the episode starts: allow
 several minutes (the default launch timeout is 900 s; the first launch on a host

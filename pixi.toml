@@ -251,6 +251,12 @@ tqdm = "==4.70.0"
 h5py = "==3.16.0"
 
 # Direct requirements of RoboDojo and its cuRobo fork; prepare installs both forks with --no-deps.
+# Upstream's EvalEnv streams every episode's camera frames to an ffmpeg process (libx264,
+# utils/save_file.VideoStreamWriter) from this environment, and the default feature's FFmpeg is not
+# in it: without its own, every RoboDojo episode ends in an error and its verdict is lost.
+[feature.robodojo-native.dependencies]
+ffmpeg = ">=9.0.1,<10"
+
 [feature.robodojo-native.pypi-dependencies]
 huggingface-hub = "==0.36.2"
 transforms3d = "==0.4.2"
