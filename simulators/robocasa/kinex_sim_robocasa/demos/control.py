@@ -1,19 +1,25 @@
-"""Finite ROS-only exercise of the base, torso, arm, gripper and camera endpoints; not a task policy."""
+"""Finite ROS-only exercise of the base, torso, arm, gripper and camera endpoints; not a task policy. By default
+the arm and gripper take goals (move, grasp, release); in the basic configuration joint and grip targets."""
 import json
 import time
 
+import numpy as np
 import rclpy
 from builtin_interfaces.msg import Duration
-from geometry_msgs.msg import Transform, Twist, Vector3
+from custom_interfaces.action import Json
+from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
+from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
+from scipy.spatial.transform import Rotation
 from sensor_msgs.msg import Image, JointState, MultiDOFJointState
 from std_msgs.msg import Float64
-from trajectory_msgs.msg import (JointTrajectory, JointTrajectoryPoint, MultiDOFJointTrajectory,
-                                 MultiDOFJointTrajectoryPoint)
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
+from kinex_sim.catalog.robots import catalog_profiles
 from kinex_sim.clients import WorldClockClient
+from kinex_sim.project import project_root
 from kinex_sim_runtime.devices import STREAM_QOS
 
 CAMERAS = ('camera_left', 'camera_right', 'camera_wrist')
@@ -31,11 +37,11 @@ class ControlDemo(Node):
         for camera in CAMERAS:
             self.create_subscription(Image, f'{camera}/image', lambda m, c=camera: self.on_image(c, m),
                                      qos_profile_sensor_data)
-        # The arm takes flange pose targets, or in the basic configuration joint targets.
+        # The arm and gripper take goals, or in the basic configuration joint and grip targets.
         self.joint_target = {device: self.create_publisher(JointTrajectory, f'{device}/joint_target', 1)
                              for device in ('arm', 'torso')}
-        self.pose_target = self.create_publisher(MultiDOFJointTrajectory, 'arm/pose_target', 1)
         self.gripper_target = self.create_publisher(Float64, 'gripper/target', 1)
+        self.goals = {name: ActionClient(self, Json, name) for name in ('arm/move', 'gripper/grasp', 'gripper/release')}
         self.velocity = self.create_publisher(Twist, 'base/velocity', 1)
         self.world = WorldClockClient(self)
 
@@ -72,19 +78,36 @@ class ControlDemo(Node):
         self.advance(1.5)
         return abs(self.last[device].position[0] - positions[0])
 
+    def goal(self, name, request):
+        """Send a goal and wait in world time until it ends: its result object."""
+        sent = self.goals[name].send_goal_async(Json.Goal(request=json.dumps(request)))
+        self.wait(sent.done, 30.)
+        if not sent.result().accepted:
+            raise RuntimeError(f'{name} refused its goal')
+        reply = sent.result().get_result_async()
+        while not reply.done():
+            self.advance(.5)  # a goal's end ends the wait
+        return json.loads(reply.result().result.response)
+
+    def tcp(self):
+        """gripper/tcp in arm/base, from the flange's pose_state and the rig's gripper frames."""
+        def matrix(translation, rotation):
+            result = np.eye(4)
+            result[:3, :3], result[:3, 3] = Rotation.from_quat(rotation).as_matrix(), translation
+            return result
+        frames = catalog_profiles(project_root(), 'robocasa/robocasa-panda-omron')['gripper']['frames']
+        t, q = self.last['pose'].transforms[0].translation, self.last['pose'].transforms[0].rotation
+        pose = matrix([t.x, t.y, t.z], [q.x, q.y, q.z, q.w])
+        for name in ('base', 'tcp'):
+            pose = pose @ matrix(frames[name]['translation_m'], frames[name]['rotation_xyzw'])
+        return np.r_[pose[:3, 3], Rotation.from_matrix(pose[:3, :3]).as_quat()]
+
     def reach(self, forward):
-        """How far the flange moves forward after a pose target forward metres ahead of it."""
-        start = self.last['pose'].transforms[0]
-        position = start.translation
-        target = Transform(translation=Vector3(x=position.x + forward, y=position.y, z=position.z),
-                           rotation=start.rotation)
-        message = MultiDOFJointTrajectory(joint_names=['flange'], points=[
-            MultiDOFJointTrajectoryPoint(transforms=[target], time_from_start=Duration(sec=1))])
-        message.header.frame_id = 'arm/base'
-        self.pose_target.publish(message)
+        """How far the TCP moves forward, and the move's result, after a move goal forward metres ahead of it."""
+        start = self.tcp()
+        result = self.goal('arm/move', {'pose': [start[0] + forward, *start[1:]], 'profile': 'approach'})
         self.spin()
-        self.advance(2.)
-        return self.last['pose'].transforms[0].translation.x - position.x
+        return self.tcp()[0] - start[0], result
 
     def grip(self, target):
         self.gripper_target.publish(Float64(data=target))
@@ -105,36 +128,40 @@ class ControlDemo(Node):
         return odometry.z, abs(self.last['base'].twist.twist.angular.z)
 
     def run(self):
-        arm = (self.joint_target['arm'], self.pose_target)  # one of them, by configuration
-        self.wait(lambda: any(p.get_subscription_count() for p in arm) and all(
-            p.get_subscription_count() for p in (self.joint_target['torso'], self.gripper_target, self.velocity)))
+        goals = lambda: all(client.server_is_ready() for client in self.goals.values())  # noqa: E731
+        self.wait(lambda: (self.joint_target['arm'].get_subscription_count() or goals()) and all(
+            p.get_subscription_count() for p in (self.joint_target['torso'], self.velocity)))
         self.advance(.2)
         self.wait(lambda: all(k in self.last for k in ('arm', 'torso', 'gripper', 'base')))
-        if self.pose_target.get_subscription_count():
+        if goals():
             self.wait(lambda: 'pose' in self.last)
-            forward, back = self.reach(.04), self.reach(-.04)
-            if abs(forward - .04) > .005 or abs(back + .04) > .005:
-                raise AssertionError(f'flange pose targets were not reached: {forward=}, {back=}')
-            moved = {'flange_forward_m': forward}
+            (forward, there), (back, again) = self.reach(.06), self.reach(-.06)
+            if any(result['stop_reason'] != 'reached' for result in (there, again)) or abs(forward - .06) > .02 \
+                    or abs(back + .06) > .02:
+                raise AssertionError(f'move goals were not reached: {forward=}, {back=}, {there=}, {again=}')
+            closed = self.goal('gripper/grasp', {})
+            opened = self.goal('gripper/release', {})
+            if closed['opening'] > .1 or opened['opening'] < .9:
+                raise AssertionError(f'grasp and release did not close and open the fingers: {closed=}, {opened=}')
+            moved = {'tcp_forward_m': forward, 'gripper': {'closed': closed['opening'], 'opened': opened['opening']}}
         else:
             start = list(self.last['arm'].position)
             error = self.move('arm', [start[0] + .1, *start[1:]])
             if error > .04:
                 raise AssertionError(f'arm joint target was not reached: {error=}')
-            moved = {'arm_error_rad': error}
+            closed, opened = self.grip(1.), self.grip(-1.)
+            if (closed, opened) != (1., -1.):
+                raise AssertionError(f'gripper command did not reach its limits: {closed=}, {opened=}')
+            moved = {'arm_error_rad': error, 'gripper': {'closed': closed, 'opened': opened}}
         torso_error = self.move('torso', [.15])
         if torso_error > .02:
             raise AssertionError(f'torso joint target was not reached: {torso_error=}')
-        closed, opened = self.grip(1.), self.grip(-1.)
-        if (closed, opened) != (1., -1.):
-            raise AssertionError(f'gripper command did not reach its limits: {closed=}, {opened=}')
         turned, residual = self.turn(1.)
         if turned < .05 or residual > .05:
             raise AssertionError(f'base did not turn and stop: {turned=}, {residual=}')
         if not all(self.image_count.values()):
             raise AssertionError('missing observation camera stream')
         print(json.dumps({'result': 'PASS', **moved, 'torso_error_m': torso_error,
-                          'gripper': {'closed': closed, 'opened': opened},
                           'base_odometry_qz': turned, 'image_count': self.image_count}), flush=True)
 
 

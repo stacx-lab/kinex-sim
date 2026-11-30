@@ -158,13 +158,13 @@ for each task, seed and configuration whose devices differ, and launch with the 
 
 A rig may also ship Kinex workspace content for its standard devices beside its profiles: a
 `lib/` function library (`kinex.lib.<module>`), `programs/` and `skills/`. Setup copies these
-into `.kinex/`, and it refuses a workspace that already has any of them. RoboDojo's rig ships
-`lib/perception.py` (see [RoboDojo](robodojo.md)).
+into `.kinex/`, and it refuses a workspace that already has any of them. RoboDojo's and RoboCasa's rigs
+ship `lib/perception.py` (see [RoboDojo](robodojo.md) and [RoboCasa](robocasa.md#perception-library)).
 
 A simulator that serves alternative device sets declares each one in its manifest, as
 `[configurations.NAME]` with a `description` and the device kinds it changes (`devices`).
 RoboDojo's `depth` makes its cameras RGB-D, and RoboCasa's `basic` gives its arm joint targets and its
-cameras depth. Every rig of that simulator holds
+gripper grip targets in place of goals. Every rig of that simulator holds
 `configurations/NAME/`:
 
 - an optional `profiles.yaml`, the configuration's profile changes by device, as JSON merge

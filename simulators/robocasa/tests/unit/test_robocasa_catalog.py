@@ -36,8 +36,8 @@ def test_manifest_scene_options_are_the_backend_reset_keywords():
 
 
 def test_manifest_configurations_are_the_backend_configurations():
-    """RGB cameras and the flange-pose arm by default, as upstream's evaluation runs; basic makes the cameras RGB-D
-    and gives the arm joint targets."""
+    """RGB-D cameras and goal-driven arm and gripper by default; basic gives them joint and grip targets on topics,
+    with the same device kinds."""
     import ast
     from pathlib import Path
     from kinex_sim.catalog import simulator
@@ -53,8 +53,8 @@ def test_manifest_configurations_are_the_backend_configurations():
     assert all(manifest['configurations'][name]['devices'] == manifest['configurations']['basic']['devices']
                for name in library)
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
-    assert set(cameras.values()) == {'rgb'}
-    assert manifest['configurations']['basic']['devices'] == dict.fromkeys(cameras, 'rgbd')
+    assert len(cameras) == 3 and set(cameras.values()) == {'rgbd'}
+    assert manifest['configurations']['basic']['devices'] == {}
 
 
 def test_seeded_prepare_adopts_verified_archives_and_overlays_the_upstream_tree(tmp_path,
