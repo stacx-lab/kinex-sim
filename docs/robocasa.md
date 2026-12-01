@@ -34,6 +34,13 @@ regions deterministic per seed, and accept GPU-UUID CUDA masks in robosuite's EG
 check. The environment pins NumPy 2.2.5 and MuJoCo 3.3.1, which RoboCasa asserts;
 its learning and teleoperation extras (torch, LeRobot) are not installed.
 
+For headless EGL with a single NVIDIA GPU UUID in `CUDA_VISIBLE_DEVICES`, RoboCasa
+keeps the mask and matches the allocated GPU to its EGL device by PCI address.
+This uses `nvidia-smi` and the EGL driver's DRM device paths. If discovery cannot
+match the card, or the mask contains multiple UUIDs, set
+`MUJOCO_EGL_DEVICE_ID` explicitly to the EGL index of the allocated card. The EGL
+index can differ from the CUDA index.
+
 ## Assets
 
 Every task samples kitchens from the fixture, texture and generative-texture
