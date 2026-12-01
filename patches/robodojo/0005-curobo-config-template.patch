@@ -1,14 +1,8 @@
 diff --git a/env/planner_manager/curobo_planner.py b/env/planner_manager/curobo_planner.py
-index 311c075..7c587e1 100644
+index 00a1a1a..b7551b5 100644
 --- a/env/planner_manager/curobo_planner.py
 +++ b/env/planner_manager/curobo_planner.py
-@@ -1,4 +1,5 @@
- from copy import deepcopy
-+import os
- 
- from curobo.batch_motion_planner import BatchMotionPlanner, MotionPlannerCfg
- from curobo.inverse_kinematics import InverseKinematics, InverseKinematicsCfg
-@@ -16,12 +17,24 @@ import torch
+@@ -18,12 +18,24 @@ import torch
  import transforms3d as t3d
  import yaml
  
@@ -34,7 +28,7 @@ index 311c075..7c587e1 100644
  class CuroboPlanner:
      def __init__(
          self,
-@@ -41,8 +54,7 @@ class CuroboPlanner:
+@@ -43,8 +55,7 @@ class CuroboPlanner:
          self.active_joints_name = active_joints_name
          self.all_joints = all_joints
          # translate from baselink to arm's base

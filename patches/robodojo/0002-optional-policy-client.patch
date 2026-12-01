@@ -1,16 +1,16 @@
 diff --git a/src/eval_client/eval_env.py b/src/eval_client/eval_env.py
-index 182e91d..5a32f64 100644
+index 09068c6..8026979 100644
 --- a/src/eval_client/eval_env.py
 +++ b/src/eval_client/eval_env.py
-@@ -5,7 +5,6 @@ import inspect
- import json
+@@ -5,7 +5,6 @@ import json
  import os
+ from pathlib import Path
  
 -from client_server.ws.model_client import WsModelClient
  import numpy as np
  import transforms3d as t3d
  import websockets
-@@ -40,7 +39,29 @@ def _patch_websockets_proxy_compat():
+@@ -45,7 +44,29 @@ def _patch_websockets_proxy_compat():
      websockets.connect = connect_without_proxy
  
  
@@ -41,7 +41,7 @@ index 182e91d..5a32f64 100644
      task_name = config.eval_cfg.get("task_name", None)
      if task_name is None:
          raise ValueError("Task name must be specified in eval_cfg!")
-@@ -176,24 +197,34 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
+@@ -209,24 +230,34 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
  
              self.deploy_cfg = config.deploy_cfg
              self.port = self.deploy_cfg.get("port", None)

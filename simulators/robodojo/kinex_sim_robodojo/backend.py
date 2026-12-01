@@ -62,6 +62,10 @@ def boot():
     root = str(runtime())
     if root not in sys.path:
         sys.path.insert(0, root)
+    # Run from upstream's root, as its scripts run its evaluation: EvalEnv keeps its own run records under
+    # eval_result/ in the working directory (stream files, and a resume manifest when a layout fails its settle
+    # check), which then stay in the generated tree.
+    os.chdir(root)
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
     # EvalEnv keys resume state and temporary video directories by this ID.
     os.environ.setdefault("ROBODOJO_RUN_ID", f"kinex-sim-{secrets.token_hex(8)}")
@@ -95,10 +99,13 @@ class NoModelClient:
 
 
 def checks(spec):
-    """A reward check, or an "or" list of them, as words: is_lift(label=t, z_threshold=0.01)."""
+    """A reward check, or an "or" list of them, as words: is_lift(label=t, z_threshold=0.01). A task's own check,
+    a callable of the environment index that upstream's reward manager also takes, is named by its function."""
     if isinstance(spec, tuple):
         name, arguments = spec
         return f"{name}({', '.join(f'{key}={value}' for key, value in arguments.items())})"
+    if callable(spec):
+        return f"{getattr(spec, '__name__', type(spec).__name__).strip('_')}()"
     return " or ".join(checks(item) for item in spec)
 
 
@@ -266,7 +273,6 @@ class RoboDojoSim:
         from utils.cluttered_generator import UnStableError
         for attempt in range(UNSTABLE_RETRIES):
             self.env.env_seeds = [layout]
-            self.env.reward_manager.diagnostic_observer = None
             try:
                 self.env.reset(seed=[layout])
                 break
@@ -600,8 +606,9 @@ class RoboDojoSim:
         return bool(self._constraints(planner, rows)[0].all())
 
     def finalize(self):
-        """Upstream's final check of the state a stopped episode is left in, as EvalEnv.is_episode_end makes it at the
-        step limit: the reward with its final checks and final score; a completed task succeeds, else it fails."""
+        """Upstream's final check of the state a stopped episode is left in, as EvalEnv.run_eval makes it for a policy
+        that returns before its step limit: the reward with its final checks and final score; a completed task
+        succeeds, else it fails."""
         env = self.env
         if not env.end_flag[0]:
             reward = env.reward_manager.get_reward(final_check=True)[0]

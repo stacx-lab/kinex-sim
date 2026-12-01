@@ -15,6 +15,16 @@ def test_a_failure_names_the_queries_that_held_more_often_than_allowed():
     assert violations(SimpleNamespace(query_list=[[[[LIFT], 0, 0]]], trigger_query_list=[[]])) == ""
 
 
+def test_a_failure_names_a_tasks_own_check():
+    """Upstream's reward manager also takes a task's own check, a callable of the environment index."""
+    def _distinct_bread_slots_check(env_idx):
+        return 1.
+
+    manager = SimpleNamespace(query_list=[[[[[LIFT, _distinct_bread_slots_check]], 0, 2]]], trigger_query_list=[[]])
+    assert violations(manager) == ("is_lift(label=t, z_threshold=0.01) or distinct_bread_slots_check() "
+                                   "held on 2 steps, at most 0")
+
+
 def test_episodes_score_as_upstream_eval_env_scores_them():
     """EvalEnv.run_eval: a success scores 1; a failed graded task keeps its 0..100 score; other failures 0."""
     from kinex_sim_robodojo.backend import RoboDojoSim

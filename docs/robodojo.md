@@ -4,10 +4,11 @@ RoboDojo runs its 42 simulation tasks, and the twelve `*_random` variants of its
 generalization tasks, on the dual ARX X5 rig in Isaac Sim 5.1, with upstream's saved
 evaluation layouts. The integration follows RoboEnv's
 RoboDojo device runtime. Upstream is pinned to
-`c3af1ac6ad7302c0c09d17f4b050fd3a5c68c921`, with its Isaac Lab fork
+`c614365b5d13815da9666e0667c6989f7d11c138` (RoboDojo Verified), with its Isaac Lab fork
 (`yuechen0614/IsaacLab@afca7b09`) and cuRobo fork (`yuechen0614/curobo@895c6517`)
-pinned as nested sources. See the [design and CLI guide](README.md) for shared
-lifecycle and timing contracts.
+pinned as nested sources: each fork's `main`, which upstream's `scripts/install.sh` installs
+(`git submodule update --remote`), rather than the tree's cuRobo gitlink (`d17b54ce`). See the
+[design and CLI guide](README.md) for shared lifecycle and timing contracts.
 
 ```bash
 kinex-sim prepare robodojo
@@ -40,7 +41,9 @@ every GPU, holding each for minutes. It imports torch before Kit starts, since
 torch's bundled OpenMP needs static TLS that Kit's plugins would otherwise use up.
 `robodojo-native` carries its own FFmpeg, because upstream's EvalEnv streams every episode's
 camera frames to an ffmpeg process (libx264) from the worker: without one, every episode
-would end in an error at its end.
+would end in an error at its end. The worker runs from the generated tree, `.runtime/robodojo`, as
+upstream's scripts run its evaluation from its root, so EvalEnv's own run records under `eval_result/`
+(its stream files, and a resume manifest when a layout fails the settle check) stay there.
 
 Isaac starts, compiles shaders and builds the scene before the episode starts: allow
 several minutes (the default launch timeout is 900 s; the first launch on a host
@@ -49,17 +52,17 @@ may need `--timeout 1800`). A worker serves the one task it was launched with.
 ## Source and assets
 
 Preparation exports RoboDojo with both forks into `.runtime/robodojo`, applies
-RoboEnv's four patches (success and a failed constraint end an episode only with early stop; an
-injected model client replaces the policy server; predicate diagnostics hooks;
-Isaac Lab's livestream dependency becomes an extra), and installs the forks as
-editable packages into `robodojo-native`. A fifth patch lets upstream's cuRobo planner read its
+three of RoboEnv's patches (success and a failed constraint end an episode only with early stop; an
+injected model client replaces the policy server; Isaac Lab's livestream dependency becomes an
+extra), and installs the forks as editable packages into `robodojo-native`. RoboEnv's predicate
+diagnostics hooks are not applied: nothing reads them. A fourth patch lets upstream's cuRobo planner read its
 `curobo_tmp.yml` template, with `${ASSETS_PATH}` replaced. Upstream's install script writes that
 same file as `curobo.yml` (`utils/update_embodiment_config_path.py`), but kinex-sim never writes
 into the pinned asset store.
 
 Assets come from the `RoboDojo-Benchmark/RoboDojo` dataset at
-`1127bda94f172d757386945af3eb3a6754d1a4e6`: 15,365 files (41 GB) under
-`Assets/`, each pinned by LFS SHA-256 or git blob SHA-1 in the dataset listing.
+`1ff0b28f5f2f63831f594e237eb0acd51d6a0d9e` (`Assets/ASSET_VERSION.json` 2026.12.01): 15,018 files
+(41 GB) under `Assets/`, each pinned by LFS SHA-256 or git blob SHA-1 in the dataset listing.
 With `KINEX_SIM_ASSET_SEED=DIR`, a depot laid out as `DIR/robodojo/<revision>/Assets` is
 verified file by file and moved into the store; otherwise files are downloaded
 once at a polite request rate. A seed of hard links to an earlier revision's files, with the
@@ -207,8 +210,8 @@ are unchanged: `vision.depth` stays off.
 
 Physics runs at 250 Hz and one control frame is ten substeps, 0.04 seconds. Each
 frame holds the commanded targets and calls upstream's `EvalEnv.take_action` with
-the joint action dictionary, which interpolates the arms and fingers within the
-frame, as RoboEnv does. Success is native completion and success. The reward is
+the joint action dictionary, as RoboEnv does. It interpolates within the frame: the arms from
+their measured joints, the fingers from their last commanded grip. Success is native completion and success. The reward is
 upstream's episode score (`EvalEnv.run_eval`): 1 for a success; a failed graded task
 keeps upstream's 0..100 score, as a reward in [0, 1); other failures score 0. A stepped run's step
 limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none, and `EvalEnv`
@@ -219,7 +222,11 @@ constraint as the cause. Without it a failed constraint keeps success false and 
 episode runs to its horizon.
 
 The episode loads saved layout `ids[seed % len(ids)]`, retried up to three times
-when it fails upstream's settle check, so a seed keeps its layout. Its `initialization` names
+when it fails upstream's settle check, so a seed keeps its layout. Upstream's evaluation instead counts
+such a layout unstable and goes on to the next, each loaded over the one before, as a retry loads it.
+The first layout it loads, layout 0, is the one a retry cannot stand for: of the cataloged tasks,
+`fill_egg_holder`'s fails the check when first loaded (its `egg_0_1` moves) and settles on the retry,
+so its seed 0 runs a layout upstream's evaluation leaves out. Its `initialization` names
 the layout (`layout_id` of `layouts`), its file and that file's SHA-256 (`layout_file`,
 `layout_sha256`), and upstream's evaluation seed (`native_eval_seed`, always 0), so a harness
 can check the scene it sampled before the agent starts.
@@ -227,7 +234,8 @@ can check the scene it sampled before the agent starts.
 **Final check.** Upstream checks an episode's ending conditions, such as both arms back at their
 initial poses, at its step limit (`get_reward(final_check=True)`). A run stopped before its limit,
 as an agent that ends its session early stops it, makes that check on the state it is left in,
-and a task that passes it succeeds.
+as upstream's `EvalEnv.run_eval` does for a policy that returns early, and a task that passes it
+succeeds.
 
 **Instruction.** The episode's instructions are upstream's, drawn for its layout, so a seed
 keeps them too. Upstream's policy receives two, and the

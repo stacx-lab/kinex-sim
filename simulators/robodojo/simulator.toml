@@ -1,7 +1,7 @@
 name = "robodojo"
 source = "third_party/robodojo"
 source_url = "https://github.com/RoboDojo-Benchmark/RoboDojo.git"
-source_revision = "c3af1ac6ad7302c0c09d17f4b050fd3a5c68c921"
+source_revision = "c614365b5d13815da9666e0667c6989f7d11c138"
 patches = "patches/robodojo"
 python_path = "simulators/robodojo"
 # RoboDojo is imported from the generated tree; its forks are editable installs.

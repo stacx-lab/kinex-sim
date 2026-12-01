@@ -21,7 +21,7 @@ from kinex_sim.assets import AssetStore, file_lock, link_asset, seed_root
 from kinex_sim.storage import write_json
 
 REPOSITORY = "RoboDojo-Benchmark/RoboDojo"
-REVISION = "1127bda94f172d757386945af3eb3a6754d1a4e6"
+REVISION = "1ff0b28f5f2f63831f594e237eb0acd51d6a0d9e"
 LISTING = f"https://huggingface.co/api/datasets/{REPOSITORY}/revision/{REVISION}?blobs=true"
 FILE = f"https://huggingface.co/datasets/{REPOSITORY}/resolve/{REVISION}/{{name}}"
 LAYOUTS = "Assets/Eval_Layout/RoboDojo/arx_x5"
