@@ -21,9 +21,13 @@ from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 from kinex_sim.clients import WorldClockClient
 from kinex_sim_runtime.devices import FRAME_QOS, STREAM_QOS
 
+# How a world wait's reply begins when a refused command ended it (see the design guide's command topics).
+REFUSED = "ended early by a refused command"
+
 
 class ControlDemo(Node):
     tolerance = 0.03  # how close an arm comes to its goal, in the units of error()
+    commands = "arm trajectories, {effector} cycle, target rejection"  # what the demo commands, for its report
 
     def __init__(self, name, camera, depth, hand=None, offsets=(0.2, 0.15)):
         super().__init__(name)
@@ -111,6 +115,19 @@ class ControlDemo(Node):
         """A target the arm refuses."""
         self.target(side, [99.0] * 6)
 
+    def ready(self):
+        """Whether the world serves the arms' and the effector's commands."""
+        return all(pub.get_subscription_count() for pub in (*self.targets.values(), self.gripper))
+
+    def reject(self, side):
+        """Command the arm what it refuses, and check the refusal: it ends the next world wait at once,
+        unsuccessful and naming the refused command."""
+        self.invalid(side)
+        self.spin(0.1)
+        result = self.world.wait(0.17)
+        if result.success or not result.message.startswith(REFUSED):
+            raise AssertionError(f"an invalid target was not refused: {result.message!r}")
+
     def grip_position(self):
         """The gripper's opening, or for a hand how far it is open: 1 minus its least curled fraction."""
         position = self.last[self.effector].position
@@ -132,8 +149,7 @@ class ControlDemo(Node):
 
     def run(self):
         # Backends may build scenes or start renderers for minutes before serving devices.
-        self.wait(lambda: all(pub.get_subscription_count() for pub in (*self.targets.values(), self.gripper)),
-                  timeout=900)
+        self.wait(self.ready, timeout=900)
         self.wait(lambda: all(key in self.last for key in ("left_arm", "right_arm", self.effector, "clock")))
         # Settle before taking a reference position or measuring throughput.
         self.advance(0.34)
@@ -162,8 +178,7 @@ class ControlDemo(Node):
                                   or (depth.width, depth.height) != (image.width, image.height)):
             raise AssertionError("invalid registered depth image")
         rtf = elapsed_sim / elapsed_wall
-        self.invalid("left")
-        self.spin(0.1)
+        self.reject("left")
         self.advance(0.17)
         if self.error("left", goal) > self.tolerance:
             raise AssertionError("an invalid target changed the held target")
@@ -179,7 +194,7 @@ class ControlDemo(Node):
         if self.error("left", start) > self.tolerance or self.grip_position() < 0.8:
             raise AssertionError(f"return motion or {self.effector} opening failed")
         print(json.dumps({"result": "PASS",
-                          "control_test": f"arm trajectories, {self.effector} cycle, target rejection, "
+                          "control_test": f"{self.commands.format(effector=self.effector)}, "
                                           + ("RGB-D frame" if self.depth else "RGB frame"),
                           "real_time_factor": round(rtf, 3),
                           "measured_sim_seconds": round(elapsed_sim, 3),

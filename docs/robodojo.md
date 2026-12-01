@@ -254,7 +254,8 @@ a frame of the three views takes about 86 ms, where a render for each took 220 m
 pixi run --frozen -e robodojo-native smoke                       # native checks via worker processes
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robodojo-native smoke  # every task boots Isaac (hours)
 pixi run --frozen -e robodojo test-ros
-kinex-sim demo robodojo --timeout 1800
+kinex-sim demo robodojo --timeout 1800                # move, grasp and release goals
+kinex-sim demo robodojo --config basic --timeout 1800 # joint and grip targets
 ```
 
 The native checks run the backend in worker subprocesses because Isaac's shutdown

@@ -322,6 +322,7 @@ kinex-sim demo abc
 kinex-sim demo libero --execution-mode realtime
 kinex-sim demo robotwin
 kinex-sim demo robodojo
+kinex-sim demo robodojo --config basic
 kinex-sim demo robocasa
 kinex-sim demo robocasa --config basic
 kinex-sim demo behavior --timeout 1800

@@ -175,6 +175,11 @@ class Graph:
         for process in reversed(self.processes):
             self.stop(process)
         self.executor.shutdown()
+        # destroy_node leaves waitables, such as action clients, and their handles keep the node in the graph, where a
+        # later graph on the same domain would still discover its endpoints.
+        for waitable in list(self.node.waitables):
+            if callable(getattr(waitable, "destroy", None)):
+                waitable.destroy()
         self.node.destroy_node()
         self.context.try_shutdown()
         for log in self.logs:

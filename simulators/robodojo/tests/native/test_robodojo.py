@@ -217,12 +217,25 @@ def test_a_move_goal_steps_the_tcp_to_its_pose_within_its_steps():
         sim.close()
 
 
+def upstream_step_limits(task):
+    """The step_lim the pinned upstream task sets, its evaluation horizon: EvalEnv ends an episode there."""
+    import ast
+    source = ROOT / ".runtime/robodojo/task/RoboDojo/tasks" / f"{task}.py"
+    return [node.value.value for node in ast.walk(ast.parse(source.read_text()))
+            if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+            and any(ast.unparse(target) == "self.step_lim" for target in node.targets)]
+
+
 @pytest.mark.parametrize("task", SELECTED)
 def test_catalog_task_loads_describes_itself_and_steps(task):
+    # The catalog's step limit is upstream's horizon; a stepped launch gives it to the backend.
+    assert [entry["max_steps"] for entry in tasks(name="robodojo").values()
+            if entry["native_task"] == task] == upstream_step_limits(task)
     sim = native()
     try:
         sim.reset(task, 0)
-        assert not sim.done and sim.max_steps > 0
+        # Without a launch's step limit the episode has none.
+        assert not sim.done and sim.max_steps is None
         # Upstream's instruction pair for the layout, as its policy receives it.
         assert sim.description["instruction"] and "## Scoring" in sim.description["detailed_instruction"]
         sim.step(sim.state()[0])

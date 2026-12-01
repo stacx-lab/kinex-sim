@@ -12,6 +12,7 @@ from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
+from kinex_sim_robodojo import move
 from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, ended, execute, seconds
 
@@ -72,10 +73,12 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
         assert (last["flange"].header.frame_id, list(last["flange"].joint_names)) == ("left_arm/base", ["flange"])
 
         def raised(key, dz, **fields):
-            """The height and the move goal of a flange lifted dz from where it is."""
+            """The height of a flange lifted dz from where it is, and the move goal that lifts its gripper's TCP, which
+            move goals control, by dz."""
             pose = last[key].transforms[0]
             t, q = pose.translation, pose.rotation
-            return t.z + dz, Json.Goal(request=json.dumps({"pose": [t.x, t.y, t.z + dz, q.x, q.y, q.z, q.w], **fields}))
+            goal = move.tcp(np.array([t.x, t.y, t.z, q.x, q.y, q.z, q.w])) + np.r_[0., 0., dz, 0., 0., 0., 0.]
+            return t.z + dz, Json.Goal(request=json.dumps({"pose": goal.tolist(), **fields}))
 
         # Both arms at once, each in its gear: one wait ends with both.
         heights, goals = zip(raised("flange", .06), raised("right_flange", .04, profile="precision"))
@@ -90,13 +93,6 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
         graph.spin(.1)
         for key, height, tolerance in zip(("flange", "right_flange"), heights, (.03, .005)):
             assert abs(last[key].transforms[0].translation.z - height) <= tolerance + 1e-3
-        # A goal beyond reach is aborted where upstream's IK has no next step, with the reason.
-        beyond = execute(graph, moves[0], raised("flange", 3.)[1])
-        assert graph.wait(None, 120., goals=[beyond]).finished == [True]
-        status, success, text = ended(graph, beyond)
-        assert (status, success) == (GoalStatus.STATUS_ABORTED, False) and " IK " in text, text
-        assert response(graph, beyond)["stop_reason"] == "unreachable"
-        assert graph.call(stop, Trigger.Request()).success
         # A grasp closes the empty fingers to their stop, and a release opens them again.
         closing = execute(graph, grasp, Json.Goal(request="{}"))
         assert graph.wait(None, 120., goals=[closing], limit=2.).finished == [True]
@@ -114,6 +110,14 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
         assert depth.header == image.header
         millimetres = np.frombuffer(bytes(depth.data), np.uint16)
         assert (millimetres > 0).mean() > .99 and 50 < np.median(millimetres) < 2000
+        # A goal beyond reach is aborted short of its pose, with the reason: the TCP steps toward it until the arm
+        # stops gaining at the edge of its reach (stalled), or until upstream's IK has no next step (unreachable).
+        beyond = execute(graph, moves[0], raised("flange", 3.)[1])
+        assert graph.wait(None, 120., goals=[beyond]).finished == [True]
+        status, success, text = ended(graph, beyond)
+        assert (status, success) == (GoalStatus.STATUS_ABORTED, False), text
+        assert response(graph, beyond)["stop_reason"] in ("stalled", "unreachable"), text
+        assert graph.call(stop, Trigger.Request()).success
         before = seconds(last["spectator"].header.stamp)
         assert graph.wait(.2).success
         graph.until(lambda: seconds(last["spectator"].header.stamp) > before, 60.)
