@@ -527,4 +527,3 @@ def stretch(actions, start, n):
     low = np.minimum(where.astype(int), len(actions) - 1)
     share = (where - low)[:, None]
     return list(points[low] * (1. - share) + points[low + 1] * share)
-

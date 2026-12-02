@@ -424,8 +424,8 @@ class RoboDojoSim:
             raise RuntimeError("episode is done")
         action = np.array(action, dtype=float)
         if self.hexa:  # every group takes what its goal, or its hold, commands
-            for group, values in self._arms.commands().items():
-                action[list(next(g for g in self.layout.groups if g.name == group).indices)] = values
+            for group, targets in self._arms.commands().items():
+                action[list(next(g for g in self.layout.groups if g.name == group).indices)] = targets
         for operation, active in self._active.items():  # a device with a goal takes the goal's step
             group = next(group for group in self.layout.groups if group.name == operation.partition("/")[0])
             action[list(group.indices)] = active.command
