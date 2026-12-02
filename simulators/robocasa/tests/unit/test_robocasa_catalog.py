@@ -36,8 +36,8 @@ def test_manifest_scene_options_are_the_backend_reset_keywords():
 
 
 def test_manifest_configurations_are_the_backend_configurations():
-    """RGB cameras and the flange-pose arm by default, as upstream's evaluation runs; basic makes the cameras RGB-D
-    and gives the arm joint targets; hexashell makes them RGB-D and gives every actuator goals."""
+    """RGB-D cameras and goal-driven arm and gripper by default; basic gives them joint and grip targets on topics,
+    and hexashell gives every actuator HexaShell's goals, both with the same device kinds."""
     import ast
     from pathlib import Path
     from kinex_sim.catalog import simulator
@@ -47,9 +47,9 @@ def test_manifest_configurations_are_the_backend_configurations():
                  and isinstance(node.targets[0], ast.Name) and node.targets[0].id == 'CONFIGURATIONS')
     assert [None, *manifest['configurations']] == list(ast.literal_eval(declared)) == [None, 'basic', 'hexashell']
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
-    assert set(cameras.values()) == {'rgb'}
+    assert len(cameras) == 3 and set(cameras.values()) == {'rgbd'}
     for configuration in ('basic', 'hexashell'):
-        assert manifest['configurations'][configuration]['devices'] == dict.fromkeys(cameras, 'rgbd')
+        assert manifest['configurations'][configuration]['devices'] == {}
 
 
 def test_the_hexashell_configuration_ships_its_libraries_and_no_skills():

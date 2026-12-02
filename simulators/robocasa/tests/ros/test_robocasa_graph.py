@@ -1,21 +1,49 @@
-"""The RoboCasa graph: base velocity and odometry, torso, the arm's flange pose targets, gripper and RGB; in the
-basic configuration the arm's joint targets and RGB-D; in the hexashell configuration every actuator's goals."""
+"""The RoboCasa graph: base velocity and odometry, torso, the arm's move and the gripper's grasp and release goals,
+and RGB-D; in the basic configuration the arm's joint targets and the gripper's grip targets; in the hexashell
+configuration every actuator's own goals."""
 import json
 
+import numpy as np
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
-from geometry_msgs.msg import Transform, Twist, Vector3
+from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import JointState, MultiDOFJointState
 from rclpy.action import ActionClient
-from std_msgs.msg import Bool, Float64, Header
+from rclpy.action.graph import get_action_server_names_and_types_by_node
+from scipy.spatial.transform import Rotation
+from sensor_msgs.msg import JointState, MultiDOFJointState
+from std_msgs.msg import Bool, Float64
 from std_srvs.srv import Trigger
-from trajectory_msgs.msg import (JointTrajectory, JointTrajectoryPoint, MultiDOFJointTrajectory,
-                                 MultiDOFJointTrajectoryPoint)
+from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint, MultiDOFJointTrajectory
 
+from kinex_sim.catalog.robots import catalog_profiles
+from kinex_sim.project import project_root
 from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, ended, execute, seconds
+
+
+def transform(frame):
+    """A profile frame's 4x4 transform."""
+    matrix = np.eye(4)
+    matrix[:3, :3], matrix[:3, 3] = Rotation.from_quat(frame["rotation_xyzw"]).as_matrix(), frame["translation_m"]
+    return matrix
+
+
+def tcp(pose_state):
+    """gripper/tcp in arm/base, [x, y, z, qx, qy, qz, qw], from the flange's pose_state and the rig's frames."""
+    frames = catalog_profiles(project_root(), 'robocasa/robocasa-panda-omron')['gripper']['frames']
+    t, q = pose_state.transforms[0].translation, pose_state.transforms[0].rotation
+    flange = transform({"translation_m": [t.x, t.y, t.z], "rotation_xyzw": [q.x, q.y, q.z, q.w]})
+    pose = flange @ transform(frames['base']) @ transform(frames['tcp'])
+    return np.r_[pose[:3, 3], Rotation.from_matrix(pose[:3, :3]).as_quat()]
+
+
+def response(graph, handle):
+    """A finished Json goal's result object."""
+    reply = handle.get_result_async()
+    graph.until(reply.done)
+    return json.loads(reply.result().result.response)
 
 
 def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
@@ -30,18 +58,21 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
                                  (JointState, 'gripper/joint_state', 'gripper'),
                                  (Odometry, 'base/odometry', 'base')):
             node.create_subscription(kind, topic, lambda msg, k=key: last.update({k: msg}), STREAM_QOS)
-        pose_target = node.create_publisher(MultiDOFJointTrajectory, 'arm/pose_target', 1)
-        joint_target = node.create_publisher(JointTrajectory, 'arm/joint_target', 1)
+        move = ActionClient(node, Json, 'arm/move')
+        grasp, release = (ActionClient(node, Json, f'gripper/{name}') for name in ('grasp', 'release'))
         torso = node.create_publisher(JointTrajectory, 'torso/joint_target', 1)
-        gripper = node.create_publisher(Float64, 'gripper/target', 1)
         velocity = node.create_publisher(Twist, 'base/velocity', 1)
-        stop = node.create_client(Trigger, 'base/stop')
-        graph.until(lambda: torso.get_subscription_count() and gripper.get_subscription_count()
-                    and velocity.get_subscription_count() and stop.service_is_ready()
-                    and pose_target.get_subscription_count())
+        stop, arm_stop = node.create_client(Trigger, 'base/stop'), node.create_client(Trigger, 'arm/stop')
+        graph.until(lambda: torso.get_subscription_count() and velocity.get_subscription_count()
+                    and stop.service_is_ready() and arm_stop.service_is_ready()
+                    and all(client.server_is_ready() for client in (move, grasp, release)))
         assert graph.wait(.1).success
         graph.until(lambda: all(k in last for k in ('arm', 'pose', 'torso', 'gripper', 'base')))
-        assert not joint_target.get_subscription_count()  # the arm takes flange poses, which OSC executes
+        # Goals are the arm's and gripper's only commands.
+        assert {name for name, _ in get_action_server_names_and_types_by_node(node, 'world', '/')} == {
+            '/arm/move', '/gripper/grasp', '/gripper/release'}
+        assert not {'/arm/pose_target', '/arm/joint_target', '/gripper/target'} & {
+            name for name, _ in node.get_topic_names_and_types() if node.count_subscribers(name)}
         assert last['arm'].name == [f'robot0_joint{i}' for i in range(1, 8)]
         assert (last['pose'].header.frame_id, list(last['pose'].joint_names)) == ('arm/base', ['flange'])
         assert last['torso'].name == ['mobilebase0_joint_torso_height']
@@ -53,18 +84,35 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
             assert graph.wait(duration).success
             graph.spin(.1)
 
-        start = last['pose'].transforms[0]
-        reach = Transform(translation=Vector3(x=start.translation.x + .04, y=start.translation.y,
-                                              z=start.translation.z), rotation=start.rotation)
-        pose_target.publish(MultiDOFJointTrajectory(header=Header(frame_id='arm/base'), joint_names=['flange'], points=[
-            MultiDOFJointTrajectoryPoint(transforms=[reach], time_from_start=Duration(sec=1))]))
-        moved(2.)
-        assert abs(last['pose'].transforms[0].translation.x - reach.translation.x) < .005
+        # A move steps the TCP to a pose 6 cm ahead, which upstream's OSC tracks; a wait ends with it.
+        start = tcp(last['pose'])
+        goal = [start[0] + .06, *start[1:]]
+        handle = execute(graph, move, Json.Goal(request=json.dumps({'pose': goal, 'profile': 'approach'})))
+        done = graph.wait(None, 120., goals=[handle], limit=3.)
+        assert done.success and done.finished == [True]
+        status, success, text = ended(graph, handle)
+        assert (status, success) == (GoalStatus.STATUS_SUCCEEDED, True) and text.startswith('reached: '), text
+        result = response(graph, handle)
+        assert result['stop_reason'] == 'reached' and result['position_error_m'] <= .02
+        moved(.5)  # it holds its last waypoint
+        assert np.linalg.norm(tcp(last['pose'])[:3] - goal[:3]) <= .02
+        # An invalid goal commands nothing and says why; a stop holds the measured flange pose.
+        invalid = execute(graph, move, Json.Goal(request=json.dumps({'pose': goal[:3]})))
+        assert ended(graph, invalid)[:2] == (GoalStatus.STATUS_ABORTED, False)
+        assert response(graph, invalid)['stop_reason'] == 'invalid'
+        assert graph.call(arm_stop, Trigger.Request()).success
+        # A grasp closes the empty fingers, and a release opens them again.
+        closing = execute(graph, grasp, Json.Goal(request='{}'))
+        assert graph.wait(None, 120., goals=[closing], limit=2.).finished == [True]
+        assert ended(graph, closing)[:2] == (GoalStatus.STATUS_SUCCEEDED, True)
+        assert response(graph, closing)['opening'] < .1 and last['gripper'].position[0] == 1.
+        opening = execute(graph, release, Json.Goal(request='{}'))
+        assert graph.wait(None, 120., goals=[opening], limit=2.).finished == [True]
+        assert response(graph, opening)['opening'] > .9
         torso.publish(JointTrajectory(joint_names=['mobilebase0_joint_torso_height'], points=[
             JointTrajectoryPoint(positions=[.15], time_from_start=Duration(nanosec=500_000_000))]))
-        gripper.publish(Float64(data=1.))
         moved(1.)
-        assert abs(last['torso'].position[0] - .15) < .02 and last['gripper'].position[0] == 1.
+        assert abs(last['torso'].position[0] - .15) < .02
         # A twist drives the base until 0.5 s of world time after the last one.
         twist = Twist()
         twist.angular.z = .5
@@ -87,11 +135,10 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
         assert not refused.success and '/base/velocity: only linear.x' in refused.message
         moved(.3)
         assert abs(last['base'].twist.twist.angular.z) < .05
-        image, _ = graph.frame('camera_wrist')  # the paused world's current frame
+        image, depth = graph.frame('camera_wrist', depth=True)  # the paused world's current frame
         assert image.header.frame_id == 'camera_wrist/base' and len(image.data) == 256 * 256 * 3
         assert seconds(image.header.stamp) == seconds(graph.last['clock'].clock)
-        assert not {'/camera_left/depth', '/camera_right/depth', '/camera_wrist/depth'} & {
-            name for name, _ in node.get_topic_names_and_types()}
+        assert depth.encoding == '16UC1' and depth.header == image.header
     finally:
         graph.close()
     log = (tmp_path / 'process_0.log').read_text()
@@ -100,17 +147,21 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
 
 
 def test_robocasa_basic_graph_serves_joint_targets_and_rgbd(tmp_path):
-    """In basic the arm takes joint targets, and no pose targets; the cameras add registered depth."""
+    """In basic the arm takes joint targets and the gripper grip targets, and neither takes goals; the cameras are
+    RGB-D as by default."""
     graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='basic')
     node, last = graph.node, {}
     try:
         node.create_subscription(JointState, 'arm/joint_state', lambda msg: last.update(arm=msg), STREAM_QOS)
         joint_target = node.create_publisher(JointTrajectory, 'arm/joint_target', 1)
         pose_target = node.create_publisher(MultiDOFJointTrajectory, 'arm/pose_target', 1)
-        graph.until(lambda: joint_target.get_subscription_count())
+        gripper = node.create_publisher(Float64, 'gripper/target', 1)
+        graph.until(lambda: joint_target.get_subscription_count() and gripper.get_subscription_count())
         assert graph.wait(.1).success
         graph.until(lambda: 'arm' in last)
         assert not pose_target.get_subscription_count()
+        graph.until(lambda: ('world', '/') in node.get_node_names_and_namespaces())
+        assert not get_action_server_names_and_types_by_node(node, 'world', '/')  # no goals
         start = list(last['arm'].position)
         joint_target.publish(JointTrajectory(joint_names=list(last['arm'].name), points=[
             JointTrajectoryPoint(positions=[start[0] + .1, *start[1:]], time_from_start=Duration(sec=1))]))
@@ -160,24 +211,13 @@ def test_robocasa_hexashell_graph_serves_goals_and_no_targets(tmp_path):
             graph.spin(.1)
             return status, success, text, json.loads(reply.result().result.response)
 
-        # gripper/tcp from the measured flange by the gripper profile's frames; a move takes it 5 cm along the
-        # arm's x.
-        import yaml
-        from scipy.spatial.transform import Rotation
-        from kinex_sim.project import project_root
-        frames = yaml.safe_load((project_root() / 'catalog/robots/robocasa/robocasa-panda-omron/devices/gripper/'
-                                 'profile.yaml').read_text())['frames']
+        # A move takes gripper/tcp 5 cm along the arm's x.
         flange = last['pose'].transforms[0]
-        position = [flange.translation.x, flange.translation.y, flange.translation.z]
-        rotation = Rotation.from_quat([flange.rotation.x, flange.rotation.y, flange.rotation.z, flange.rotation.w])
-        for frame in (frames['base'], frames['tcp']):
-            position = position + rotation.apply(frame['translation_m'])
-            rotation = rotation * Rotation.from_quat(frame['rotation_xyzw'])
-        tcp = [float(v) for v in (*position, *rotation.as_quat())]
-        status, success, text, moved = run('arm/move', {'pose': [tcp[0] + .05, *tcp[1:]]})
+        start = [float(v) for v in tcp(last['pose'])]
+        status, success, text, moved = run('arm/move', {'pose': [start[0] + .05, *start[1:]]})
         assert (status, success) == (GoalStatus.STATUS_SUCCEEDED, True) and text.startswith('reached: '), text
         assert moved['stop_reason'] == 'reached' and moved['position_error_m'] < .01
-        assert abs(moved['pose'][0] - tcp[0] - .05) < .01 and abs(moved['pose'][2] - tcp[2]) < .01
+        assert abs(moved['pose'][0] - start[0] - .05) < .01 and abs(moved['pose'][2] - start[2]) < .01
         assert abs(last['pose'].transforms[0].translation.x - flange.translation.x - .05) < .012
         status, success, text, refused = run('arm/move', {'pose': [0, 0, 0]})
         assert (status, success, refused['stop_reason']) == (GoalStatus.STATUS_ABORTED, False, 'invalid'), text

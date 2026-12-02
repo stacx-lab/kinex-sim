@@ -96,7 +96,8 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     source = rig / "configurations" / configuration if configuration else rig
     shipped = {name for name in SHIPPED if (source / name).is_dir()}
     assert sorted(path.name for path in root.iterdir()) == sorted({"devices", "kinex.json", "workspace.yaml", *shipped})
-    if identifier == "robodojo/robodojo-arx-x5":  # its standard devices and hexashell each ship a perception library
+    if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
+        # Their standard devices and their hexashell configuration each ship a perception library of their own.
         assert (root / "lib/perception.py").is_file() == (configuration in (None, "hexashell"))
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts

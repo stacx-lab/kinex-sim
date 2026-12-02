@@ -55,7 +55,10 @@ def test_every_actuator_takes_goals_and_no_targets(world):
     assert not any(group.targets for group in sim.layout.groups)
     assert {d.name: d.kind for d in sim.devices} == {
         'arm': 'joint', 'gripper': 'gripper', 'torso': 'joint', 'base': 'locomotion', 'camera_wrist': 'rgbd'}
-    assert RoboCasaSim(cameras=()).actions == () and RoboCasaSim(cameras=(), configuration='basic').actions == ()
+    # The standard devices serve their own three goals, and basic none.
+    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=()).actions] == [
+        'arm/move', 'gripper/grasp', 'gripper/release']
+    assert RoboCasaSim(cameras=(), configuration='basic').actions == ()
     # gripper/tcp is the grip site upstream's OSC tracks, and base/odom the frame the base's joints are read in.
     assert np.allclose(sim.tcp_in_site, np.eye(4), atol=1e-9)
     assert np.allclose(sim._goals.base.pose(), sim.state()[0][-3:], atol=1e-9)
@@ -151,8 +154,9 @@ def test_a_newer_goal_and_an_end_stop_the_goal_where_the_hand_is(world):
     world.step(4)
     sim.end('arm/move', 'stopped')
     report = sim.goals['arm/move']
-    assert report['status'] == 'aborted' and report['result'] == {
-        'stop_reason': 'ended', 'pose': [float(v) for v in sim.tcp_pose()], 'message': 'stopped'}
+    assert report['status'] == 'aborted' and set(report['result']) == {'stop_reason', 'pose', 'message'}
+    assert (report['result']['stop_reason'], report['result']['message']) == ('ended', 'stopped')
+    assert np.allclose(report['result']['pose'], sim.tcp_pose(), atol=1e-9)
     stopped = sim.tcp_pose().copy()
     assert .005 < np.linalg.norm(stopped[:3] - home[:3]) < .14
     world.step(15)  # it holds near where it was stopped, coasting to rest

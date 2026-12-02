@@ -1,21 +1,11 @@
 arm:
   operations:
-    pose_target: null
     joint_state:
       description: Measured joint positions and velocities in URDF units, stamped at acquisition. Effort is each joint's motor torque in N m, at most 80, 80, 80, 80, 80, 12, 12.
     stop:
       description: End the goal and hold the measured gripper/tcp pose.
     move:
       description: 'Move gripper/tcp through poses on straight lines: {pose: [x, y, z, qx, qy, qz, qw] of gripper/tcp in arm/base, or poses: a list of 1 to 512 of them, speed_m_s}. The TCP goes rest to rest through them, turning on the way, at most speed_m_s (0.01 to 0.25, the default) and 60 degrees per second, and slower where its way leaves the elbow less than 50 degrees short of straight. Nothing checks the way for reach or for obstacles. The goal succeeds once the TCP is within 0.01 m and 3 degrees of the last pose (reached). It aborts when the TCP stays behind its way without keeping up, or far from the pose without closing in, as against an obstacle (blocked); when it comes to rest farther from the pose than that (short); or when the arm gives way (strained, stretched). Result: {stop_reason: reached | blocked | short | strained | stretched | ended | invalid, pose of the TCP, position_error_m, orientation_error_rad, steps of 0.05 s, elbow_bend_rad short of straight, gave_way_m}; feedback: {pose, elbow_bend_rad}. Once it ends the arm holds the pose if it reached it, else where it is. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
-      transport: action
-      direction: input
-      endpoint: /arm/move
-      type: custom_interfaces/action/Json
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
     push:
       description: 'Push a hinged part the hand touches around its hinge, without holding it: {center: a point of the hinge line in arm/base, axis: its direction ([0, 0, 1] by default), angle_rad: how far, + counter-clockwise seen from the axis''s tip (-pi to pi, not 0), direction: the way to push in arm/base (by default along the TCP''s circle about the hinge), press_m (0.01 to 0.05, 0.03 by default), tilt_rad (0 to 1.05, 0.436 by default)}. The TCP goes along direction until it meets the part (0.12 m at most), then keeps aiming press_m past itself, leaned tilt_rad from direction toward the way the part turns, turning with the part and pressing deeper while it turns slowly. The goal succeeds once the TCP has gone angle_rad around the hinge (angle). It aborts when the TCP met nothing (no_touch), came 0.03 m nearer to or farther from the hinge, as a hand that slid off (slid), turned the part no further at the deepest press (stalled), ran out of pushes (cycles), or when the arm gives way (strained, stretched). Result: {stop_reason: angle | no_touch | slid | stalled | cycles | strained | stretched | ended | invalid, angle_rad the TCP went around the hinge, touched, touch_m, press_m, drift_m, hinge_shift_m, hand_angle_rad, pose of the TCP, steps of 0.05 s, elbow_bend_rad, gave_way_m}; feedback: {pose, elbow_bend_rad}. Once it ends the arm holds where it is. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
       transport: action
@@ -30,7 +20,6 @@ arm:
   description: 'Franka Panda seven-joint arm, moved by goals of gripper/tcp, which its operational-space controller tracks. Between goals it holds the pose it last reached in arm/base. A goal or a hold gives way: when a motor reaches its torque limit with the elbow less than 90 degrees short of straight, the hand goes 5 cm toward the shoulder (strained); when the elbow comes within 15 degrees of straight, the arm goes back along its joints until the elbow is 20 degrees more bent (stretched). It then holds where that leaves it.'
 gripper:
   operations:
-    target: null
     grasped:
       description: 'Whether the fingers hold something (data): as the last grasp or release found, and false once the gap has closed on nothing since.'
       transport: topic
@@ -44,26 +33,8 @@ gripper:
       timeout_s: 10
     grasp:
       description: 'Close the fingers and keep squeezing: {}, no fields. The goal succeeds once the fingers have stopped (reached), and aborts if they still move after 20 steps (late). holding says whether they stopped on something, more than 0.004 m apart. Result: {stop_reason: reached | late | ended | invalid, width_m: the gap between the fingers, opening: the one set, holding, held_back, steps of 0.05 s}; feedback: {width_m}. The gripper keeps squeezing once it ends. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
-      transport: action
-      direction: input
-      endpoint: /gripper/grasp
-      type: custom_interfaces/action/Json
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
     release:
       description: 'Set the fingers to an opening: {opening}, 0 (closed) to 1 (0.08 m between the pads) in steps of 0.1, 1 by default. It succeeds and aborts as grasp does. holding: fingers that close and stop at least 0.005 m wider than the opening hold what is between them; after a grasp that holds, an opening under the held width is a light hold, which holds while the gap stays 0.002 m wider than the opening. held_back: fingers that open and stop at least 0.005 m narrower than the opening are stopped from outside. Result: {stop_reason: reached | late | ended | invalid, width_m: the gap between the fingers, opening: the one set, holding, held_back, steps of 0.05 s}; feedback: {width_m}. The gripper keeps the opening once it ends. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
-      transport: action
-      direction: input
-      endpoint: /gripper/release
-      type: custom_interfaces/action/Json
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
 base:
   operations:
     velocity: null
@@ -101,93 +72,3 @@ torso:
         reliability: reliable
         durability: volatile
       timeout_s: 10
-camera_left:
-  layout: null
-  operations:
-    depth:
-      description: 16UC1 depth registered to image, in millimetres, with the image's stamp; 0 marks missing samples.
-      transport: topic
-      direction: output
-      endpoint: /camera_left/depth
-      type: sensor_msgs/msg/Image
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
-  type: rgbd
-  description: RGB-D camera on the torso lift, behind and above the robot's left side, looking forward and down past the arm.
-  depth:
-    width: 256
-    height: 256
-    fps: null
-    quantity: z
-    scale_m_per_unit: 0.001
-    invalid_value: 0
-    valid_range_m:
-      min: 0.030031
-      max: 65.535
-    reliable_range_m:
-      min: 0.030031
-      max: 65.535
-    registration: color
-camera_right:
-  layout: null
-  operations:
-    depth:
-      description: 16UC1 depth registered to image, in millimetres, with the image's stamp; 0 marks missing samples.
-      transport: topic
-      direction: output
-      endpoint: /camera_right/depth
-      type: sensor_msgs/msg/Image
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
-  type: rgbd
-  description: RGB-D camera on the torso lift, behind and above the robot's right side, looking forward and down past the arm.
-  depth:
-    width: 256
-    height: 256
-    fps: null
-    quantity: z
-    scale_m_per_unit: 0.001
-    invalid_value: 0
-    valid_range_m:
-      min: 0.030031
-      max: 65.535
-    reliable_range_m:
-      min: 0.030031
-      max: 65.535
-    registration: color
-camera_wrist:
-  layout: null
-  operations:
-    depth:
-      description: 16UC1 depth registered to image, in millimetres, with the image's stamp; 0 marks missing samples.
-      transport: topic
-      direction: output
-      endpoint: /camera_wrist/depth
-      type: sensor_msgs/msg/Image
-      qos:
-        depth: 1
-        reliability: reliable
-        durability: volatile
-      timeout_s: 10
-  type: rgbd
-  description: RGB-D camera on the hand, looking along the fingers.
-  depth:
-    width: 256
-    height: 256
-    fps: null
-    quantity: z
-    scale_m_per_unit: 0.001
-    invalid_value: 0
-    valid_range_m:
-      min: 0.030031
-      max: 65.535
-    reliable_range_m:
-      min: 0.030031
-      max: 65.535
-    registration: color

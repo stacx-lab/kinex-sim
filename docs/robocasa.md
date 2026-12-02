@@ -5,11 +5,13 @@ RoboCasa365 kitchens, tasks, success predicates and PandaOmron mobile manipulato
 Franka Panda on a lift torso on an Omron holonomic base. The catalog holds all 365
 tasks (65 atomic, 300 composite), including upstream's 300 training and 50 evaluation
 tasks; a run's flags select the kitchen and objects (see
-[Scenes](#scenes-split-layout-and-style)). By default the robot is upstream's own: its
-composite controller, an operational-space arm commanded by flange poses, and RGB cameras.
-`--config basic` gives the arm and torso absolute joint targets and the cameras depth (see
-[Basic configuration](#basic-configuration)). `--config hexashell` gives every actuator goals in place of
-targets on topics, after HexaShell's RoboCasa tools, with RGB-D cameras and two function libraries (see
+[Scenes](#scenes-split-layout-and-style)). By default the robot runs upstream's own composite
+controller, with an operational-space arm. The arm and gripper take goals, as RoboDojo's do: the arm's
+`move` steps the gripper's TCP to a pose, and the gripper's `grasp` and `release` run the fingers (see
+[Goals](#goals)). The cameras are RGB-D, and the rig ships `kinex.lib.perception` (see
+[Perception library](#perception-library)). `--config basic` gives the arm and torso absolute joint targets
+and the gripper grip targets on topics, in place of goals (see [Basic configuration](#basic-configuration)).
+`--config hexashell` gives every actuator HexaShell's goals instead, with two function libraries (see
 [HexaShell configuration](#hexashell-configuration)):
 
 ```bash
@@ -54,11 +56,11 @@ KINEX_SIM_ASSET_SEED=DIR kinex-sim prepare robocasa
 | `world` | world | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
 | `base` | locomotion | `base/velocity`, `base/odometry`, `base/stop` |
 | `torso` | joint | `torso/joint_state`, `torso/joint_target`, `torso/stop` |
-| `arm` | joint | `arm/joint_state`, `arm/pose_target`, `arm/pose_state`, `arm/stop`; with `--config basic`, `arm/joint_target` instead of `arm/pose_target` and `arm/pose_state` |
-| `gripper` | gripper | `gripper/joint_state`, `gripper/target`, `gripper/stop` |
-| `camera_left`, `camera_right`, `camera_wrist` | rgb; rgbd with `--config basic` or `hexashell` | `<camera>/{image,camera_info}`; with `--config basic` or `hexashell`, also `<camera>/depth` |
+| `arm` | joint | `arm/joint_state`, `arm/pose_state`, `arm/move` (action), `arm/stop`; with `--config basic`, `arm/joint_target` instead of `arm/move` and `arm/pose_state` |
+| `gripper` | gripper | `gripper/joint_state`, `gripper/grasp` and `gripper/release` (actions), `gripper/stop`; with `--config basic`, `gripper/target` instead of the actions |
+| `camera_left`, `camera_right`, `camera_wrist` | rgbd | `<camera>/{image,depth,camera_info}` |
 
-With `--config hexashell` the actuators serve goals instead
+With `--config hexashell` every actuator serves HexaShell's goals instead
 ([HexaShell configuration](#hexashell-configuration)):
 
 | Device | Type | Interfaces |
@@ -79,9 +81,10 @@ camera on `arm:flange`. The base is an unlocalized root; nothing relates it to
 All parts use upstream's controllers at its 20 Hz control rate. By default they are
 upstream's composite controller as its `create_env` loads it (`default_pandaomron.json`),
 unchanged: `OSC_POSE` for the arm and `JOINT_POSITION` on delta input for the torso,
-with the native base and gripper commands. Each step the backend turns the arm's and
-torso's targets into the deltas that reach them, which upstream's controllers then
-take as a policy's. `--config basic` gives both joint parts absolute targets instead
+with the native base and gripper commands. Each step the backend turns the arm's
+flange pose (its goal's waypoint, or the pose it holds) and the torso's target into
+the deltas that reach them, which upstream's controllers then take as a policy's.
+`--config basic` gives both joint parts absolute targets instead
 ([Basic configuration](#basic-configuration)).
 
 - `base/velocity` (`geometry_msgs/msg/Twist`) carries upstream's normalized base
@@ -92,28 +95,27 @@ take as a policy's. `--config basic` gives both joint parts absolute targets ins
   `base/odometry` (`nav_msgs/msg/Odometry`) reports the measured body twist in m/s
   and rad/s at the chassis origin (21 cm ahead of the yaw axis) in `base/base`, and
   the planar pose relative to the episode start in `base/odom`.
-- `arm/pose_target` takes a `trajectory_msgs/msg/MultiDOFJointTrajectory` of absolute
-  `flange` poses in `arm/base` (robosuite's `robot0_right_hand` in `robot0_link0`, the
-  frame upstream's OSC works in), timed like joint trajectories and interpolated
-  linearly and by slerp at each 0.05 s step. `arm/pose_state` reports the measured
-  flange, and `arm/joint_state` the joints `robot0_joint1..7` (radians). OSC tracks the
-  grip site (`gripper0_right_grip_site`, the profile's `gripper/tcp`), so the backend
-  converts the flange target to that site and sends `OSC_POSE` the delta that reaches
-  it. Upstream's clip still limits each step to 5 cm and 0.5 rad per axis, and a target
-  the arm cannot reach is approached, not refused: the kitchen's cabinets stop the
-  arm as they stop upstream's.
+- The arm is commanded by flange poses in `arm/base` (robosuite's `robot0_right_hand` in
+  `robot0_link0`, the frame upstream's OSC works in), which its `move` goals give
+  ([Goals](#goals)). `arm/pose_state` reports the measured flange, and `arm/joint_state`
+  the joints `robot0_joint1..7` (radians). OSC tracks the grip site
+  (`gripper0_right_grip_site`), so the backend converts each flange pose to that site and
+  sends `OSC_POSE` the delta that reaches it. Upstream's clip still limits each step to
+  5 cm and 0.5 rad per axis, and a pose the arm cannot reach is approached, not refused:
+  the kitchen's cabinets stop the arm as they stop upstream's.
 - `torso/joint_target` takes position-only `JointTrajectory` points for
   `mobilebase0_joint_torso_height` (metres, 0 to 0.34), as for the other simulators.
   Each step the backend sends upstream's torso controller the delta from the measured
   lift to the target, which its clip limits to 5 cm.
-- `gripper/target` (`std_msgs/msg/Float64`) is robosuite's integrated gripper
-  command from -1 (open) to +1 (closed). Every control step the backend moves it by
-  the native 0.2 toward the target while that gets strictly closer, so -1 and +1 are
-  reached exactly within 10 steps; a native policy's gripper action `a` maps to the
-  target `sign(a)`. `gripper/joint_state` reports this command, not the measured
-  fingers: the URDF fingers mimic the position their actuators are commanded to,
-  so a closed grip may be stalled on an object. The command starts at 0, where
-  upstream's reset leaves it.
+- The gripper's grip joint is robosuite's integrated gripper command from -1 (open) to
+  +1 (closed), which its `grasp` and `release` goals command (`gripper/target` in
+  basic). Every control step the backend moves it by the native 0.2 toward the target
+  while that gets strictly closer, so -1 and +1 are reached exactly within 10 steps; a
+  native policy's gripper action `a` maps to the target `sign(a)`.
+  `gripper/joint_state` reports this command, not the measured fingers: the URDF
+  fingers mimic the position their actuators are commanded to, so a closed grip may be
+  stalled on an object. The goals judge the measured fingers instead. The command
+  starts at 0, where upstream's reset leaves it.
 - **Base mode.** Upstream's action ends with a mode flag, its policies' `control_mode`.
   In base mode the arm's goal moves from its previous goal, which keeps the hand where
   it is in the moving arm base; in arm mode it moves from where the hand is. No device
@@ -122,8 +124,9 @@ take as a policy's. `--config basic` gives both joint parts absolute targets ins
   delta is then from its previous target, so a move the clip cut short resumes once
   the base stops. A policy step in base mode with a zero base action runs here as an
   arm-mode step.
-- **Policies.** A policy trained on upstream's actions maps onto these targets, one
-  per 0.05 s step. The arm's target is the grip site measured in `arm/base` (in base
+- **Policies.** A policy trained on upstream's actions maps onto flange pose targets, one
+  per 0.05 s step, as the native suite gives them to the backend (no device takes them on
+  a topic). The arm's target is the grip site measured in `arm/base` (in base
   mode, the previous target) moved by the scaled delta, `p + 0.05 · d[:3]` and
   `R(0.5 · d[3:6]) · R`, and mapped to the flange. The torso's is the measured lift plus
   `0.05 · d`, the base's twist is the base action, and the gripper's target is the sign
@@ -135,15 +138,79 @@ take as a policy's. `--config basic` gives both joint parts absolute targets ins
 - **Start.** Each episode starts at upstream's stowed posture with its 0.02 rad
   initialization noise and the torso at 0. Upstream settles every new kitchen with
   zero actions before the episode starts, and the controllers stay as that leaves
-  them. Until its first command the arm idles as upstream's does, on zero deltas, and
+  them. Until its first goal the arm idles as upstream's does, on zero deltas, and
   the torso holds its starting lift.
 
-Each `stop` holds the arm's measured flange pose or the torso's measured lift, keeps the
-gripper's applied grip target (keeping any grip), or commands zero base velocity.
+Each `stop` ends the device's goal and holds the arm's measured flange pose (one never
+commanded keeps idling) or the torso's measured lift, keeps the gripper's applied grip
+target (keeping any grip), or commands zero base velocity.
+
+## Goals
+
+The arm and gripper take goals, the stepped, closed-loop counterparts of uni-robot-agent's `move`,
+`grasp` and `release` tools that RoboDojo's devices take ([RoboDojo](robodojo.md#goals)). They are
+`custom_interfaces/action/Json` actions: a goal, its feedback and its result are JSON objects, the backend
+advances each goal inside its step (`kinex_sim.core.goals`, shared with RoboDojo), and the world only
+carries them. A goal ends the other goals of its device, and a stop ends it. Nothing plans a path around
+objects.
+
+`arm/move` takes `{pose, profile, position_tolerance_m, orientation_tolerance_rad, max_steps}`: the pose of
+`gripper/tcp` to reach, `[x, y, z, qx, qy, qz, qw]` in `arm/base`; a gear; tolerances that replace the
+gear's, 0.001–0.1 m and 0.02–0.5 rad; and the most steps the goal takes, 1–60 and 60 by default.
+`gripper/tcp` is robosuite's `gripper0_right_eef`, 0.097 m from the flange.
+
+| `profile` | Most a 0.05 s waypoint lies from the TCP | Reached within |
+|---|---|---|
+| `standard` (default) | 4 cm | 0.03 m, 0.1 rad |
+| `approach` | 4 cm | 0.02 m, 0.05 rad |
+| `precision` | 1 cm | 0.005 m, 0.05 rad |
+
+1. Each step commands a waypoint, a TCP pose at most the gear's step from the measured one, as
+   RoboDojo's: the TCP turns toward the goal's orientation by at most the angle that sweeps the flange,
+   0.097 m away, through half the step, and moves on the straight line by what the sweep leaves.
+2. The waypoint's flange pose goes to upstream's `OSC_POSE`, as a flange pose target would (above).
+   There is no IK: OSC tracks the waypoint at its own gains (kp 150, critically damped) and covers
+   about a third of it in a step, so a move takes longer than RoboDojo's: in free space a standard 5 cm
+   move arrives in 3–4 steps and a precision one in about 20. That is why a goal has 60 steps (3 s)
+   here, not 24.
+3. After each step the goal is judged by the measured TCP, never before the first. It succeeds once
+   the TCP is within the tolerance of the pose (`reached`) or has taken `max_steps` steps (`max_steps`),
+   and aborts when it gains too little over four steps (`stalled`: against an obstacle, or short of a
+   pose the arm cannot reach) or moves away from the pose on two steps running (`diverging`).
+
+The result is `{stop_reason, pose, position_error_m, orientation_error_rad, steps}` with the measured TCP
+pose, and the feedback the errors and steps. Once a move ends the arm holds its last waypoint if it
+succeeded, else its measured flange pose. An invalid goal ends at once as `invalid`, commanding nothing.
+
+`gripper/grasp` (`{}`) commands the grip closed and keeps squeezing; `gripper/release` (`{opening}`, 0 to
+1, fully open by default) commands the grip joint to `1 − 2 · opening`. Both judge the fingers' measured
+opening, a fraction of their travel from 0 (touching) to 1 (at their stops); under a full command the
+fingers settle about 1.2 mm short of each stop, so a closed grip reaches 0.03 and an open one 0.96. A
+goal ends `reached` within 0.02 of its target, `stalled` when the fingers gain less than 0.005 over eight
+steps (a grasp that stalls, as on an object, has succeeded), or `late` after 24 steps. The result is
+`{stop_reason, opening, steps}`; the gripper keeps the goal's command once it ends.
+
+## Perception library
+
+With its standard devices, not in the basic configuration, the rig ships
+`kinex.lib.perception` (`lib/perception.py`, `.kinex/lib/perception.py` in an exported workspace):
+
+- `triangulate(views, frame)` is RoboDojo's ([RoboDojo](robodojo.md)): the pixels of one point in two
+  or more views, each `(camera, [u, v])` or `(camera, [u, v], image or stamp)`, give the point where
+  their rays meet. A camera's pose is its tf pose at the image's stamp, so the wrist camera serves from
+  any arm pose. The point is valid when the rays are at least 1° apart, it lies in front of every
+  camera, and it reprojects within 3 px of every pixel.
+- `locate(camera, pixel, frame, depth=None, window_px=2)` locates a point from one RGB-D camera: pass
+  the depth image `lib.images.camera_frame` returned with the image the pixel was read from (without
+  it, the camera's current frame). The depth is the median of the valid samples within `window_px` of
+  the pixel, and the point lies on the pixel's ray at that depth, from the camera's pose at the depth
+  image's stamp. The result is `{valid, reasons, pixel, depth_m, samples, spread_m, point}`; `reasons`
+  names `outside_image` or `no_depth`, and a large `spread_m` means the window straddles an edge.
 
 ## Basic configuration
 
-`--config basic` gives the arm and torso absolute joint targets, and the cameras depth:
+`--config basic` gives the arm and torso absolute joint targets, and the gripper grip targets, on topics in
+place of goals:
 
 ```bash
 kinex-sim setup robocasa/close-fridge --config basic --directory ../my-robocasa-basic
@@ -152,24 +219,27 @@ kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
 
 - The arm's controller is robosuite's `JOINT_POSITION` in place of `OSC_POSE`, and
   `arm/joint_target` takes position-only `JointTrajectory` points for
-  `robot0_joint1..7` (radians) in place of `arm/pose_target`; there is no
+  `robot0_joint1..7` (radians) in place of `arm/move`; there is no
   `arm/pose_state`.
 - Both joint parts take absolute input once the kitchen has settled: they take native
   delta input during upstream's zero-action settling, so the posture holds. A target
   is the controller's goal at once, without upstream's 5 cm torso clip.
 - The gripper's integrated command starts at the measured fingers' instead of 0.
+- `gripper/target` (`std_msgs/msg/Float64`) takes the grip joint directly, and there are
+  no `grasp` and `release` goals.
 - A `stop` holds the arm's measured joint positions.
-- The cameras are RGB-D ([Cameras](#cameras-recording-and-demo)).
+- The workspace ships no perception library.
 
-The base and the gripper's target are the same in both configurations.
+The base and the RGB-D cameras are the same in both configurations.
 
 ## HexaShell configuration
 
 `--config hexashell` serves the robot as [HexaShell](https://github.com/HexaFuture/HexaShell)'s RoboCasa tools
 move it (its `hexashell/benches/arm.py` and `benches/robocasa/control.py`, Apache License 2.0): every actuator
-takes goals, `custom_interfaces/action/Json` actions that the backend advances inside its step
-(`kinex_sim_robocasa.goals`), and no targets on a topic. The controllers are upstream's composite controller as
-`create_env` loads it, unchanged, as by default; the goals compute its inputs. The frames are the rig's own:
+takes its own goals, `custom_interfaces/action/Json` actions that the backend advances inside its step
+(`kinex_sim_robocasa.goals`), in place of the standard `move`, `grasp` and `release` and of the torso's and the
+base's targets on topics. The controllers are upstream's composite controller as `create_env` loads it,
+unchanged, as by default; the goals compute its inputs. The cameras are the standard RGB-D ones. The frames are the rig's own:
 a pose is of `gripper/tcp` (robosuite's `gripper0_right_eef`, the grip site OSC tracks) in `arm/base`, and a
 base pose is `[x, y, yaw]` in `base/odom`.
 
@@ -225,7 +295,8 @@ The workspace ships two function libraries, and no skills:
   `drive_by`, `turn_about`, `lift`, `rim_pick` (a round dish by the near side of its rim), `state`, and the
   conversions `in_arm`, `to_odom`, `from_odom` and `hand_rotation`. A motion returns its goal's result, also
   when the device aborted it.
-- `kinex.lib.perception` (`lib/perception.py`) measures from depth alone, without a segmentation model:
+- `kinex.lib.perception` (`lib/perception.py`), in place of the standard one, measures from depth alone,
+  without a segmentation model:
   `locate` (a point at a pixel), `triangulate`, `project` (a point's pixel), `cloud` and `scene` (depth points,
   the robot's own left out by its links' frames), `surface_under`, `measure` (the object in a pixel box),
   `rim_of`, and `annotate` and `tile` (pictures with a pixel grid, marks, boxes, crop and zoom).
@@ -341,11 +412,11 @@ the 2,500), and 30 of them exclude layout or style 11.
 
 ## Cameras, recording and demo
 
-Observation cameras are 256×256 RGB, as upstream's evaluation observes them, in frames
-`<camera>/base` (vertical FOV 60° for the agentview cameras and 75° for the wrist), with
-principal point `(width-1)/2, (height-1)/2`. With `--config basic` or `hexashell` they are RGB-D: RGB
-keeps robosuite's antialiased rendering, and depth comes from a separate single-sample
-renderer at pixel centres, in millimetres along the optical axis. The near clip plane
+Observation cameras are 256×256 RGB-D in frames `<camera>/base` (vertical FOV 60° for the
+agentview cameras and 75° for the wrist), with principal point `(width-1)/2, (height-1)/2`.
+RGB is upstream's evaluation observation, with robosuite's antialiased rendering; depth,
+which upstream's policies do not observe, comes from a separate single-sample renderer at
+pixel centres, in millimetres along the optical axis, registered to the image. The near clip plane
 scales with each kitchen's extent (about 2–3 cm). With `--record`, spectator views render
 `robot0_agentview_left` and `robot0_eye_in_hand` into `third_person.mp4` and `wrist.mp4`.
 
@@ -357,9 +428,10 @@ kinex-sim demo robocasa/prepare-veggie-dip --execution-mode realtime --seed 2
 kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4 --seed 0
 ```
 
-The finite ROS-only demo moves the flange 4 cm forward and back by pose (with
-`--config basic`, the first arm joint by a joint target), lifts the torso, closes and
-opens the gripper, turns the base and checks that it stops, and checks all three cameras.
+The finite ROS-only demo moves the TCP 6 cm forward and back by `move` goals and closes
+and opens the fingers by `grasp` and `release` (with `--config basic`, the first arm joint
+by a joint target and the gripper by grip targets), lifts the torso, turns the base and
+checks that it stops, and checks all three cameras.
 With `--config hexashell` it moves the TCP 6 cm forward and back by `move` goals, closes and
 opens the fingers by `grasp` and `release`, drives the base back from the counter and lifts
 the torso, each by its goal.
@@ -380,14 +452,15 @@ Native checks cover an atomic and a composite evaluation task and a task without
 dataset horizon, not all 365; that a split and seed build the same episode as upstream's
 `create_env` for the target and pretraining splits; kitchen ids overriding a split;
 invalid scene options and excluded kitchens; the default configuration's rollout beside an
-independent upstream kitchen under its composite controller, in arm and base mode, and its
-flange pose tracking; the basic configuration's joint controls and depth; and the hexashell
-configuration's goals (`test_robocasa_goals.py`): a move's line, speed and hold, malformed
-goals, a pose out of reach giving way, a stop, a push that meets nothing, the fingers, the
-lift, drives to a pose, round a point and into a counter, and the arm's torques. The graph
-tests launch every configuration, and `test_robocasa_kinex.py` (with `KINEX_PYTHON`) commands
-the hexashell graph through `kinex.lib.kitchen` over Kinex's own communication.
-`tests/kinex/unit/test_kitchen.py` checks both libraries with devices and frames stood in.
-`tests/kinex/native/test_robocasa.py` (with `KINEX_PYTHON`)
+independent upstream kitchen under its composite controller, in arm and base mode, its
+flange pose tracking, and its move, grasp and release goals; the basic configuration's
+joint controls and depth; and the hexashell configuration's goals (`test_robocasa_goals.py`):
+a move's line, speed and hold, malformed goals, a pose out of reach giving way, a stop, a push
+that meets nothing, the fingers, the lift, drives to a pose, round a point and into a counter,
+and the arm's torques. The graph tests launch every configuration, and `test_robocasa_kinex.py`
+(with `KINEX_PYTHON`) commands the hexashell graph through `kinex.lib.kitchen` over Kinex's own
+communication. `tests/kinex/unit/test_perception.py` checks the perception library, and
+`tests/kinex/unit/test_kitchen.py` the hexashell configuration's two libraries with devices and
+frames stood in. `tests/kinex/native/test_robocasa.py` (with `KINEX_PYTHON`)
 compares the exported rig's FK through base, torso and arm, and the reported flange pose,
 with MuJoCo.

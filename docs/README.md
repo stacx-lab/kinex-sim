@@ -37,8 +37,9 @@ or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--c
 `--record-type`. It requires preparation; launch never downloads assets.
 A simulator that serves alternative device sets names them in its manifest's
 `configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (RGB-D
-cameras) or its `hexashell` (HexaShell's goals for its arms and grippers), RoboCasa's `basic` (joint targets and RGB-D cameras) or its `hexashell` (goals for every
-actuator, RGB-D cameras and two function libraries). Without it the simulator serves
+cameras) or its `hexashell` (HexaShell's goals for its arms and grippers), RoboCasa's `basic` (joint and grip
+targets in place of goals) or its `hexashell` (HexaShell's goals for every actuator and two function libraries).
+Without it the simulator serves
 its standard devices. Launch refuses a name the
 simulator does not declare. `setup` takes the same flag, so export a workspace in the
 configuration you launch.
@@ -159,16 +160,17 @@ Arms accept `trajectory_msgs/msg/JointTrajectory` on `<arm>/joint_target`:
 position-only points over every arm joint, strictly increasing times ending within
 120 seconds, and a start that is now or later. Joint names are unique within a
 device; two arms may keep the same native names. An arm the simulator commands by the
-pose of its tip link, as HandsOn's arms, RoboCasa's and LIBERO's under `--config osc` are, takes instead a
+pose of its tip link, as HandsOn's arms and LIBERO's under `--config osc` are, takes instead a
 `trajectory_msgs/msg/MultiDOFJointTrajectory` of tip poses in `<arm>/base` on
 `<arm>/pose_target`, timed alike, and reports the measured tip on `<arm>/pose_state`
-(`sensor_msgs/msg/MultiDOFJointState`). RoboDojo's arms and grippers take goals instead, on Json
-actions of its own: `<arm>/move` steps the tip to a pose in a gear, and `<gripper>/grasp` and
-`<gripper>/release` run the fingers until they stop (see [Goals](robodojo.md#goals)); its
-`--config basic` takes the joint and grip targets of the others. Grippers accept a
+(`sensor_msgs/msg/MultiDOFJointState`). RoboDojo's and RoboCasa's arms and grippers take goals instead,
+on Json actions of their own: `<arm>/move` steps the gripper's TCP to a pose in a gear, and
+`<gripper>/grasp` and `<gripper>/release` run the fingers until they stop (see
+[RoboDojo's goals](robodojo.md#goals) and [RoboCasa's](robocasa.md#goals)); their `--config basic`
+takes the joint and grip targets of the others. Grippers accept a
 `std_msgs/msg/Float64` position on `<gripper>/target`, in each simulator's native
 command units (LIBERO's finger metres; the normalized 0..1 opening of ABC, RoboTwin
-and RoboDojo; RoboCasa's integrated -1..1 command; BEHAVIOR's smooth -1..1 R1Pro command).
+and RoboDojo; RoboCasa's integrated -1..1 command, under `--config basic`; BEHAVIOR's smooth -1..1 R1Pro command).
 Mobile bases (`locomotion` devices) accept a body-frame `geometry_msgs/msg/Twist` on `<base>/velocity`,
 held for 0.5 s of world time after the last one, and publish `nav_msgs/msg/Odometry`
 on `<base>/odometry`. Invalid targets are logged

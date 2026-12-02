@@ -1,5 +1,6 @@
 """Pinned RoboCasa acceptance on representative tasks: upstream splits and seeds, kitchen ids, rollout parity with
-upstream's composite controller, the basic configuration's joint controls, and rendering."""
+upstream's composite controller, the default devices' goals, the basic configuration's joint controls, and
+rendering."""
 import random
 
 import numpy as np
@@ -297,17 +298,20 @@ def test_default_targets_step_as_upstream_composite_controller_steps_a_policy():
             native.close()
 
 
-def test_default_arm_tracks_flange_poses_and_its_cameras_are_rgb():
+def test_default_arm_tracks_flange_poses_and_its_cameras_are_rgbd():
+    """The flange poses the arm's goals command, which the world passes as a pose group's: upstream's OSC tracks
+    them. The arm and gripper take no targets on topics."""
     sim = RoboCasaSim()
     try:
         sim.reset(sim.default_task, 0)
-        assert [group.tip for group in sim.layout.groups] == ['flange', None, None, None]
+        assert [(group.tip, group.targets) for group in sim.layout.groups] == [
+            ('flange', False), (None, False), (None, True), (None, True)]
         assert {device.name: device.kind for device in sim.devices} == {
             'arm': 'joint', 'gripper': 'gripper', 'torso': 'joint', 'base': 'locomotion',
-            'camera_left': 'rgb', 'camera_right': 'rgb', 'camera_wrist': 'rgb'}
+            'camera_left': 'rgbd', 'camera_right': 'rgbd', 'camera_wrist': 'rgbd'}
         assert sim.render('robot0_eye_in_hand').shape == (256, 256, 3)
-        with pytest.raises(KeyError):
-            sim.render_depth('robot0_eye_in_hand')
+        depth = sim.render_depth('robot0_eye_in_hand')
+        assert depth.shape == (256, 256) and (depth > 0).mean() > .9
         osc = sim.robot.part_controllers['right']
         arm_base = world(sim.env, 'body', 'robot0_link0')
         flange = np.linalg.inv(arm_base) @ world(sim.env, 'body', 'robot0_right_hand')
@@ -362,3 +366,80 @@ def test_default_arm_tracks_flange_poses_and_its_cameras_are_rgb():
         sim.close()
     with pytest.raises(ValueError, match="RoboCasa has no configuration 'depth'"):
         RoboCasaSim(configuration='depth')
+
+
+def follow(sim, operation, steps=80):
+    """Step a held robot while a goal executes, as the world does; the goal's report once it has ended."""
+    action = np.r_[sim.state()[0][:9], 0., 0., 0.]
+    for _ in range(steps):
+        goal = sim.goals[operation]
+        if goal['status']:
+            return goal
+        commands = goal['commands']
+        if 'gripper' in commands:
+            action[7] = commands['gripper'][0]
+        sim.step(action, {'arm': commands.get('arm')})
+    raise AssertionError(f'{operation} did not end in {steps} steps')
+
+
+def test_default_goals_move_the_tcp_and_grip_the_fingers():
+    """The arm's move steps gripper/tcp toward its pose in its gear's waypoints, which OSC tracks, and the
+    gripper's grasp and release run the fingers until they arrive; the goals report as the world reads them."""
+    sim = RoboCasaSim(cameras=())
+    try:
+        sim.reset(sim.default_task, 0)
+        assert [f'{action.device}/{action.name}' for action in sim.actions] == [
+            'arm/move', 'gripper/grasp', 'gripper/release']
+        # The TCP is the rig's gripper/tcp: robosuite's gripper0_right_eef in the arm base.
+        tcp = np.linalg.inv(world(sim.env, 'body', 'robot0_link0')) @ world(sim.env, 'body', 'gripper0_right_eef')
+        np.testing.assert_allclose(sim.tcp_pose(), pose(tcp), atol=1e-9)
+        start = sim.tcp_pose()
+        goal = np.r_[start[:3] + [-.05, 0., 0.], start[3:]]
+        sim.start('arm/move', {'pose': goal.tolist(), 'profile': 'precision'})
+        first = sim.goals['arm/move']
+        assert first['status'] is None and first['feedback']['steps'] == 0
+        # The first waypoint is a precision step, 1 cm, from the measured TCP, commanded as its flange's pose.
+        waypoint = matrix(first['commands']['arm']) @ np.linalg.inv(matrix(sim.tip_pose('arm'))) @ tcp
+        assert np.linalg.norm(waypoint[:3, 3] - start[:3]) == pytest.approx(.01, abs=1e-6)
+        done = follow(sim, 'arm/move')
+        assert done['status'] == 'succeeded' and done['result']['stop_reason'] == 'reached'
+        assert done['result']['position_error_m'] <= .005 and 'recovered' not in done['result']
+        assert np.linalg.norm(sim.tcp_pose()[:3] - goal[:3]) <= .005
+        # It holds its last waypoint, a precision step at most from where the TCP was before the last step.
+        tool = np.linalg.inv(matrix(sim.tip_pose('arm'))) @ matrix(sim.tcp_pose())
+        held = (matrix(done['commands']['arm']) @ tool)[:3, 3]
+        assert np.linalg.norm(held - goal[:3]) <= .01
+        # A newer goal replaces it; one that ends early holds the measured flange pose.
+        sim.start('arm/move', {'pose': np.r_[goal[:3] + [.1, 0., 0.], goal[3:]].tolist()})
+        sim.end('arm/move', 'stopped')
+        ended = sim.goals['arm/move']
+        assert ended['status'] == 'aborted' and ended['result']['stop_reason'] == 'ended'
+        assert ended['result']['message'].startswith('stopped: ')
+        assert ended['commands']['arm'] == pytest.approx(sim.tip_pose('arm'))
+        # An invalid goal commands nothing.
+        sim.start('arm/move', {'pose': [0., 0., 0.], 'max_steps': 61})
+        assert sim.goals['arm/move'] == {'status': 'aborted', 'feedback': None, 'commands': {}, 'result': {
+            'stop_reason': 'invalid', 'message': 'max_steps is an integer from 1 to 60'}}
+        # A grasp commands the grip closed (+1) and ends once the empty fingers have met; a release opens them.
+        sim.start('gripper/grasp', {})
+        assert sim.goals['gripper/grasp']['commands'] == {'gripper': [1.]}
+        closed = follow(sim, 'gripper/grasp')
+        assert closed['status'] == 'succeeded' and closed['result']['opening'] < .06 and sim.opening() < .06
+        sim.start('gripper/release', {'opening': .5})
+        assert sim.goals['gripper/release']['commands'] == {'gripper': [0.]}
+        half = follow(sim, 'gripper/release')
+        assert half['status'] == 'succeeded' and abs(half['result']['opening'] - .5) <= .02
+        sim.start('gripper/release', {})
+        opened = follow(sim, 'gripper/release')
+        assert opened['status'] == 'succeeded' and opened['result']['opening'] > .94
+        assert opened['commands'] == {'gripper': [-1.]}
+        assert not RoboCasaSim(cameras=(), configuration='basic').actions
+    finally:
+        sim.close()
+
+
+def matrix(values):
+    """[x, y, z, qx, qy, qz, qw] as a 4x4 transform."""
+    result = np.eye(4)
+    result[:3, :3], result[:3, 3] = Rotation.from_quat(values[3:]).as_matrix(), values[:3]
+    return result

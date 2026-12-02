@@ -22,23 +22,24 @@ source_url = "https://github.com/ARISE-Initiative/robosuite"
 source_revision = "5ce6643f3092639d08f7b0f90ed1c6a84f50552c"
 install = ["."]
 
-# The backend's device inventory; catalog rigs must declare exactly these devices.
+# The backend's device inventory; catalog rigs must declare exactly these devices. The arm and gripper take goals
+# (move, grasp, release) and the cameras are RGB-D.
 [devices]
 base = "locomotion"
 torso = "joint"
 arm = "joint"
 gripper = "gripper"
-camera_left = "rgb"
-camera_right = "rgb"
-camera_wrist = "rgb"
+camera_left = "rgbd"
+camera_right = "rgbd"
+camera_wrist = "rgbd"
 
 # Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above).
 # devices overrides kinds in [devices]; each rig holds configurations/NAME/ with its profile changes
 # (profiles.yaml); the backend takes configuration=NAME.
 [configurations.basic]
-description = "RGB-D cameras, and absolute joint targets for the arm and torso, which robosuite's JOINT_POSITION controller executes in place of upstream's OSC_POSE and delta torso"
-devices = { camera_left = "rgbd", camera_right = "rgbd", camera_wrist = "rgbd" }  # the arm stays a joint device
+description = "Absolute joint targets for the arm and torso, which robosuite's JOINT_POSITION controller executes in place of upstream's OSC_POSE and delta torso, and grip targets on topics, in place of the arm's and gripper's goals"
+devices = {}  # the same devices, commanded otherwise
 
 [configurations.hexashell]
-description = "RGB-D cameras, and goals in place of targets on topics, after HexaShell's RoboCasa tools: the arm's move and push, the gripper's grasp and release, the base's drive and the torso's move, which command upstream's OSC_POSE arm, delta torso and native base and gripper; the arm gives way before its elbow straightens or a motor strains. Ships kinex.lib.kitchen and kinex.lib.perception"
-devices = { camera_left = "rgbd", camera_right = "rgbd", camera_wrist = "rgbd" }  # the actuators keep their types
+description = "HexaShell's goals for every actuator, in place of the standard goals and targets on topics: the arm's move and push, the gripper's grasp and release, the base's drive and the torso's move, which command upstream's OSC_POSE arm, delta torso and native base and gripper; the arm gives way before its elbow straightens or a motor strains. Ships kinex.lib.kitchen and kinex.lib.perception"
+devices = {}  # the same devices, commanded otherwise

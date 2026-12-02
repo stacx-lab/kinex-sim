@@ -16,17 +16,6 @@ operations:
       reliability: reliable
       durability: transient_local
     timeout_s: 10
-  target:
-    description: Grip joint position (data), a normalized command, between closed and open. The applied command moves 0.2 toward it every 0.05 s. It persists until replaced or stopped; one out of range is refused, which the world's next wait reply reports.
-    transport: topic
-    direction: input
-    endpoint: /gripper/target
-    type: std_msgs/msg/Float64
-    qos:
-      depth: 1
-      reliability: reliable
-      durability: volatile
-    timeout_s: 10
   stop:
     description: Keep the commanded grip, so a held object stays gripped; before the first command, hold the measured opening.
     transport: service
@@ -38,12 +27,34 @@ operations:
       reliability: reliable
       durability: volatile
     timeout_s: 10
+  grasp:
+    description: 'Close the fingers and keep squeezing: {}, no fields. The goal succeeds once the fingers have closed (reached: nothing is between them) or have stopped short (stalled, as on an object), and aborts if they are still moving after 24 steps (late). Result: {stop_reason: reached | stalled | late | ended, opening, steps}, opening the fingers'' measured opening, 0 touching to 1 at their stops, which the grip joint does not state; feedback: opening and steps. A newer goal or a stop ends it.'
+    transport: action
+    direction: input
+    endpoint: /gripper/grasp
+    type: custom_interfaces/action/Json
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+  release:
+    description: 'Open the fingers: {opening}, a measured opening from 0 (closed) to 1 (open), fully open by default; it commands the grip joint to 1 - 2 x opening. The goal succeeds once the opening is reached and aborts when the fingers stall or are still moving after 24 steps (late). Result and feedback: as grasp''s. A newer goal or a stop ends it.'
+    transport: action
+    direction: input
+    endpoint: /gripper/release
+    type: custom_interfaces/action/Json
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
 loaded: true
 meta:
   created_at: '2026-10-24T00:00:00Z'
   updated_at: '2026-10-24T00:00:00Z'
 type: gripper
-description: Panda parallel two-finger gripper. Fingers close along the base x axis. The grip joint is the applied command, not a measured opening, so fingers stalled on an object do not show in it.
+description: Panda parallel two-finger gripper, commanded by its grasp and release goals. Fingers close along the base x axis. The grip joint is the applied command, not a measured opening, so fingers stalled on an object do not show in it.
 source: introspected
 calibrated_at: null
 method: introspection
