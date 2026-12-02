@@ -4,8 +4,10 @@ import time
 
 import rclpy
 from builtin_interfaces.msg import Duration
+from custom_interfaces.action import Json
 from geometry_msgs.msg import Transform, Twist, Vector3
 from nav_msgs.msg import Odometry
+from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState, MultiDOFJointState
@@ -17,6 +19,9 @@ from kinex_sim.clients import WorldClockClient
 from kinex_sim_runtime.devices import STREAM_QOS
 
 CAMERAS = ('camera_left', 'camera_right', 'camera_wrist')
+GOALS = ('arm/move', 'gripper/grasp', 'gripper/release', 'base/drive', 'torso/move')
+# gripper/tcp in the flange: the hand turned a quarter turn about the flange's z, and the TCP 0.097 m along it.
+TCP_M = .097
 
 
 class ControlDemo(Node):
@@ -37,6 +42,8 @@ class ControlDemo(Node):
         self.pose_target = self.create_publisher(MultiDOFJointTrajectory, 'arm/pose_target', 1)
         self.gripper_target = self.create_publisher(Float64, 'gripper/target', 1)
         self.velocity = self.create_publisher(Twist, 'base/velocity', 1)
+        # In the hexashell configuration every actuator takes goals instead.
+        self.goals = {name: ActionClient(self, Json, name) for name in GOALS}
         self.world = WorldClockClient(self)
 
     def on_image(self, camera, msg):
@@ -104,10 +111,68 @@ class ControlDemo(Node):
         odometry = self.last['base'].pose.pose.orientation
         return odometry.z, abs(self.last['base'].twist.twist.angular.z)
 
+    def goal(self, name, goal, limit=20.):
+        """Send a goal, wait on the world until it has ended, and return its result object; it must succeed."""
+        sent = self.goals[name].send_goal_async(Json.Goal(request=json.dumps(goal)))
+        self.wait(sent.done)
+        if not sent.result().accepted:
+            raise AssertionError(f'the world did not accept the {name} goal {goal}')
+        reply = sent.result().get_result_async()
+        for _ in range(round(limit / .25)):
+            if reply.done():
+                break
+            self.advance(.25)
+        self.wait(reply.done, 10.)
+        self.spin()
+        result = reply.result().result
+        if not result.success:
+            raise AssertionError(f'the {name} goal {goal} did not succeed: {result.message}')
+        return json.loads(result.response)
+
+    def run_goals(self):
+        """The hexashell configuration: a move of gripper/tcp forward and back, a grasp and a release, the lift
+        and a drive, by goals."""
+        self.advance(.2)
+        self.wait(lambda: all(k in self.last for k in ('arm', 'pose', 'torso', 'base')))
+        flange = self.last['pose'].transforms[0]
+        q = flange.rotation
+        # The flange's z axis, along which the TCP lies.
+        axis = (2 * (q.x * q.z + q.w * q.y), 2 * (q.y * q.z - q.w * q.x), 1 - 2 * (q.x * q.x + q.y * q.y))
+        s = .5 ** .5  # the TCP's frame is the flange's turned -90 degrees about z
+        turned = [s * (q.x - q.y), s * (q.x + q.y), s * (q.z - q.w), s * (q.w + q.z)]
+        tcp = [flange.translation.x + TCP_M * axis[0], flange.translation.y + TCP_M * axis[1],
+               flange.translation.z + TCP_M * axis[2], *turned]
+        forward = self.goal('arm/move', {'pose': [tcp[0] + .06, *tcp[1:]]})
+        back = self.goal('arm/move', {'pose': tcp, 'speed_m_s': .1})
+        if abs(forward['pose'][0] - tcp[0] - .06) > .01 or abs(back['pose'][0] - tcp[0]) > .01:
+            raise AssertionError(f'move goals were not reached: {forward=}, {back=}')
+        closed, opened = self.goal('gripper/grasp', {}), self.goal('gripper/release', {})
+        if closed['width_m'] > .004 or opened['width_m'] < .07:
+            raise AssertionError(f'the fingers did not close and open: {closed=}, {opened=}')
+        # Back from the counter first: the lift carries the arm, and under a cabinet the hand would press on it.
+        driven = self.goal('base/drive', {'pose': [-.25, 0., .4]})
+        self.advance(.5)
+        odometry = self.last['base']
+        if abs(odometry.pose.pose.position.x + .25) > .02 or abs(odometry.twist.twist.angular.z) > .05:
+            raise AssertionError(f'the base did not drive and stop: {driven=}')
+        lifted = self.goal('torso/move', {'height_m': .15})
+        if abs(self.last['torso'].position[0] - .15) > .005:
+            raise AssertionError(f'the lift did not reach its height: {lifted=}')
+        if not all(self.image_count.values()):
+            raise AssertionError('missing observation camera stream')
+        print(json.dumps({'result': 'PASS', 'tcp_forward_m': forward['pose'][0] - tcp[0],
+                          'move_steps': [forward['steps'], back['steps']],
+                          'gripper_width_m': {'closed': closed['width_m'], 'opened': opened['width_m']},
+                          'torso_m': lifted['height_m'], 'base_pose': driven['pose'],
+                          'image_count': self.image_count}), flush=True)
+
     def run(self):
         arm = (self.joint_target['arm'], self.pose_target)  # one of them, by configuration
-        self.wait(lambda: any(p.get_subscription_count() for p in arm) and all(
-            p.get_subscription_count() for p in (self.joint_target['torso'], self.gripper_target, self.velocity)))
+        targets = (self.joint_target['torso'], self.gripper_target, self.velocity)
+        self.wait(lambda: all(client.server_is_ready() for client in self.goals.values()) or (
+            any(p.get_subscription_count() for p in arm) and all(p.get_subscription_count() for p in targets)))
+        if all(client.server_is_ready() for client in self.goals.values()):
+            return self.run_goals()
         self.advance(.2)
         self.wait(lambda: all(k in self.last for k in ('arm', 'torso', 'gripper', 'base')))
         if self.pose_target.get_subscription_count():

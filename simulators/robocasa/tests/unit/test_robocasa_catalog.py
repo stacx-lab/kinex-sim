@@ -37,7 +37,7 @@ def test_manifest_scene_options_are_the_backend_reset_keywords():
 
 def test_manifest_configurations_are_the_backend_configurations():
     """RGB cameras and the flange-pose arm by default, as upstream's evaluation runs; basic makes the cameras RGB-D
-    and gives the arm joint targets."""
+    and gives the arm joint targets; hexashell makes them RGB-D and gives every actuator goals."""
     import ast
     from pathlib import Path
     from kinex_sim.catalog import simulator
@@ -45,10 +45,20 @@ def test_manifest_configurations_are_the_backend_configurations():
     source = Path(assets.__file__).with_name('backend.py').read_text()
     declared, = (node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
                  and isinstance(node.targets[0], ast.Name) and node.targets[0].id == 'CONFIGURATIONS')
-    assert [None, *manifest['configurations']] == list(ast.literal_eval(declared)) == [None, 'basic']
+    assert [None, *manifest['configurations']] == list(ast.literal_eval(declared)) == [None, 'basic', 'hexashell']
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
     assert set(cameras.values()) == {'rgb'}
-    assert manifest['configurations']['basic']['devices'] == dict.fromkeys(cameras, 'rgbd')
+    for configuration in ('basic', 'hexashell'):
+        assert manifest['configurations'][configuration]['devices'] == dict.fromkeys(cameras, 'rgbd')
+
+
+def test_the_hexashell_configuration_ships_its_libraries_and_no_skills():
+    """Its workspace content is the two function libraries its goals are used through; it ships no skills."""
+    from kinex_sim.catalog import simulator
+    root = simulator('robocasa')[0]
+    folder = root / 'catalog/robots/robocasa/robocasa-panda-omron/configurations/hexashell'
+    assert sorted(path.name for path in folder.iterdir() if path.name != '__pycache__') == ['lib', 'profiles.yaml']
+    assert sorted(path.name for path in (folder / 'lib').glob('*.py')) == ['kitchen.py', 'perception.py']
 
 
 def test_seeded_prepare_adopts_verified_archives_and_overlays_the_upstream_tree(tmp_path,

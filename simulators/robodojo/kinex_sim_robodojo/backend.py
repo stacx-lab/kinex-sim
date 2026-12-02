@@ -9,7 +9,9 @@ uni-robot-agent's tools do: an arm's move steps its gripper's TCP to a pose
 upstream's ee_pose action uses, checked as uni-robot-agent's RoboDojo adapter
 checks it, and a gripper's grasp and release run its fingers until they stop
 (kinex_sim_robodojo.grip). The basic configuration takes joint and grip targets
-on topics instead. Resets load upstream's saved evaluation layouts. Ported from
+on topics instead, and the hexashell configuration takes HexaShell's goals
+(kinex_sim_robodojo.hexa_goals): moves planned by its own inverse kinematics, sent
+as joint targets. Resets load upstream's saved evaluation layouts. Ported from
 RoboEnv's RoboDojo adapter.
 """
 import hashlib
@@ -215,10 +217,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth"):
+        if configuration not in (None, "basic", "depth", "hexashell"):
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
         self.depth = configuration == "depth"  # RGB-D cameras
         self.targets = configuration == "basic"  # joint and grip targets on topics, in place of goals
+        self.hexa = configuration == "hexashell"  # HexaShell's goals, in place of uni-robot-agent's
+        self._arms = None
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -231,8 +235,47 @@ class RoboDojoSim:
 
     @property
     def actions(self):
+        if self.hexa:
+            from .hexa_goals import Arms
+            return tuple(Action(*operation.split("/"), JSON) for operation in Arms.OPERATIONS)
         return () if self.targets else tuple(Action(f"{side}_{part}", name, JSON) for side in SIDES for part, name in (
             ("arm", "move"), ("gripper", "grasp"), ("gripper", "release")))
+
+    @property
+    def services(self):
+        """The hexashell configuration's plans: what an arm's move would do, asked without moving."""
+        if not self.hexa:
+            return ()
+        from .hexa_goals import Arms
+        return tuple(tuple(operation.split("/")) for operation in Arms.SERVICES)
+
+    def call(self, operation, request):
+        from .hexa_goals import Refused
+        try:
+            return self._arms.call(operation, request)
+        except Refused as error:
+            raise ValueError(str(error)) from None
+
+    @property
+    def grasped(self):
+        """In the hexashell configuration, whether each gripper holds what a close caught."""
+        if not self.hexa:
+            return {}
+        return {f"{side}_gripper": bool(self._arms.carrying(side)) if self._arms else False for side in SIDES}
+
+    def joints(self, side):
+        """An arm's measured joints."""
+        return self._joints(f"{side}_arm")
+
+    def reading(self, side):
+        """A gripper's reading, as upstream reports it to a policy: the opening it applied at the last step,
+        which it keeps within a fifth of the range of the fingers."""
+        robot, key, _, fingers = self._actuators[side]
+        manager = self.env.robot_manager
+        applied = manager.control_manager.prev_control[0].get(manager.process_name(robot.gripper_name))
+        if applied is None:  # before the first step: where the fingers are
+            return float(self._fraction(robot, values(key.data.joint_pos[0])[fingers[0]]))
+        return float(self._fraction(robot, float(applied["position"][0])))
 
     @property
     def devices(self):
@@ -303,6 +346,8 @@ class RoboDojoSim:
         self._index()
         self.steps, self.done, self.stop = 0, False, None
         self.goals, self._active = {}, {}  # each action's goal as the world reads it, and those that execute
+        if self.hexa:
+            self._hexashell()
         self._score()
         if self.spectators and not self._spectators:
             self._open_spectators()
@@ -337,6 +382,21 @@ class RoboDojoSim:
                                        targets=self.targets))
         self.layout = ActionLayout(tuple(names), tuple(groups))
 
+    def _hexashell(self):
+        """The hexashell configuration's arms: each one's chain from upstream's URDF, standing where its base
+        link is, on the table."""
+        from . import hexa
+        from .hexa_goals import Arms
+        chains = {}
+        for side in SIDES:
+            robot = self._actuators[side][0]
+            base = self._link(side, "base_link")
+            chains[side] = hexa.ArmChain(side, base, hexa.urdf_joints(runtime() / "Assets/Robots/x5/X5A.urdf",
+                                                                      list(robot.arm_joints_name)),
+                                         move.TCP, table_z=float(base[2, 3]))
+        self._arms = Arms(self, chains)
+        self.goals = self._arms.goals
+
     @property
     def time_s(self):
         return self.steps * self.period
@@ -363,6 +423,9 @@ class RoboDojoSim:
         if self.done:
             raise RuntimeError("episode is done")
         action = np.array(action, dtype=float)
+        if self.hexa:  # every group takes what its goal, or its hold, commands
+            for group, values in self._arms.commands().items():
+                action[list(next(g for g in self.layout.groups if g.name == group).indices)] = values
         for operation, active in self._active.items():  # a device with a goal takes the goal's step
             group = next(group for group in self.layout.groups if group.name == operation.partition("/")[0])
             action[list(group.indices)] = active.command
@@ -399,6 +462,9 @@ class RoboDojoSim:
             elif found or not self.max_steps or self.steps < self.max_steps:
                 self.stop = ("failure", found or "a task constraint failed")
         self.done = bool(self.env.end_flag[0] or (self.max_steps and self.steps >= self.max_steps))
+        if self.hexa:
+            self._arms.stepped()
+            return
         poses = {arm: self.tcp_pose(arm) for arm in before}
         moving = {operation.partition("/")[0] for operation in self._active if operation.endswith("/move")}
         unsafe = move.unsafe({arm: move.offset(before[arm], poses[arm]) for arm in before}, moving)
@@ -420,6 +486,8 @@ class RoboDojoSim:
         return self._fraction(robot, values(key.data.joint_pos[0])[fingers[0]])
 
     def start(self, operation, goal):
+        if self.hexa:
+            return self._arms.start(operation, goal)
         group, name = operation.split("/")
         self._active.pop(operation, None)
         arm = name == "move"
@@ -435,6 +503,8 @@ class RoboDojoSim:
         self._follow(operation)
 
     def end(self, operation, reason):
+        if self.hexa:
+            return self._arms.end(operation, reason)
         active = self._active.pop(operation, None)
         if active is not None:
             self._end(operation, active, "ended", reason)

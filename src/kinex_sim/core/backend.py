@@ -18,7 +18,8 @@ class CommandGroup:
     simulator's own Cartesian control executes. Its feedback stays joint positions,
     and its limits bound nothing it is commanded. A tip with joint_targets is a
     joint group that reports its tip's measured pose. Without targets, the group's
-    device serves no target topic: only its backend's actions command it.
+    device serves no target topic: only its backend's actions command it; so too a velocity group
+    without targets, a base its backend's actions drive.
     """
 
     name: str
@@ -136,6 +137,16 @@ class SimulatorBackend(Protocol):
     that commands no group}. The world takes these as the groups' commands, so a
     goal and a group's targets replace each other, and a goal's end leaves its
     groups where the backend puts them.
+
+    Optionally, services lists the (device, name) pairs of the Json services the
+    backend answers for its devices, `<device>/<name>`: call(operation, request)
+    takes the request's object and returns the reply's, at once and without a
+    step, such as the plan of a move; a ValueError says why there is none.
+
+    Optionally, effort_groups names the command groups whose joint_state carries
+    effort, and efforts() returns each channel's measured effort, in the layout's
+    order, NaN where there is none. Optionally, grasped maps a gripper's group to
+    whether its fingers hold something now, which its device publishes as `grasped`.
 
     Optionally, camera_rate_hz sets how many times per simulated second a
     subscribed camera renders (default 30), for a simulator whose renders are

@@ -16,9 +16,10 @@ def clock(t):
     return Clock(clock=t)
 
 
-def joint_state(t, names, positions, velocities):
+def joint_state(t, names, positions, velocities, efforts=None):
     from sensor_msgs.msg import JointState
-    msg = JointState(name=list(names), position=positions.tolist(), velocity=velocities.tolist())
+    msg = JointState(name=list(names), position=positions.tolist(), velocity=velocities.tolist(),
+                     effort=[] if efforts is None else efforts.tolist())
     msg.header.stamp = t
     return msg
 

@@ -33,6 +33,15 @@ TIP = {**OPERATIONS["joint"], "pose_state": POSE["pose_state"]}
 JSON = "custom_interfaces/action/Json"
 MOVE = {**POSE, "pose_target": None, "move": JSON}
 GRIP = {**OPERATIONS["gripper"], "target": None, "grasp": JSON, "release": JSON}
+# RoboCasa's hexashell configuration: every actuator takes its goals and no targets on a topic, the arm besides its
+# move a push, the gripper says whether it holds something, the base drives to poses and the lift moves to heights.
+HEXASHELL = {"arm": {**MOVE, "push": JSON}, "gripper": {**GRIP, "grasped": "std_msgs/msg/Bool"},
+             "base": {**OPERATIONS["locomotion"], "velocity": None, "drive": JSON},
+             "torso": {**OPERATIONS["joint"], "joint_target": None, "move": JSON}}
+# RoboDojo's hexashell configuration: an arm besides its move a home and the plan of a move, a Json service, and a
+# gripper that says whether it holds something.
+HEXADOJO = {"arm": {**MOVE, "home": JSON, "plan": "custom_interfaces/srv/Json"},
+            "gripper": {**GRIP, "grasped": "std_msgs/msg/Bool"}}
 # The world node also serves the geometry of a camera rendered through a lens.
 GEOMETRY = {op: "custom_interfaces/srv/Json" for op in ("geometry", "unproject", "project")}
 WORLD = {"now": ("/world/now", "custom_interfaces/srv/Now"),
@@ -87,8 +96,8 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     source = rig / "configurations" / configuration if configuration else rig
     shipped = {name for name in SHIPPED if (source / name).is_dir()}
     assert sorted(path.name for path in root.iterdir()) == sorted({"devices", "kinex.json", "workspace.yaml", *shipped})
-    if identifier == "robodojo/robodojo-arx-x5":  # its triangulation library is for its standard devices alone
-        assert (root / "lib/perception.py").is_file() == (configuration is None)
+    if identifier == "robodojo/robodojo-arx-x5":  # its standard devices and hexashell each ship a perception library
+        assert (root / "lib/perception.py").is_file() == (configuration in (None, "hexashell"))
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83
@@ -99,6 +108,14 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
                               if key in profile["operations"])
         if "grasp" in profile["operations"]:
             operations = GRIP
+        if (identifier, configuration) == ("robocasa/robocasa-panda-omron", "hexashell"):
+            operations = HEXASHELL.get(name, operations)
+            if profile["type"] == "locomotion":  # its drive mode accepts its goal, the one operation that moves it
+                assert profile["modes"]["drive"]["accepts"] == ["drive"]
+        elif profile["type"] == "locomotion":
+            assert profile["modes"]["drive"]["accepts"] == ["velocity"]
+        if (identifier, configuration) == ("robodojo/robodojo-arx-x5", "hexashell"):
+            operations = HEXADOJO.get(name.partition("_")[2], operations)
         if identifier.startswith("robodojo/"):  # goals command its devices, but for the basic configuration's topics
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
                 configuration == "basic" or profile["type"] not in ("joint", "gripper"))
@@ -344,8 +361,10 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
             for operation in ("joint_state", "joint_target", "pose_state", "velocity", "odometry", "image", "depth",
                               "camera_info"):
                 if operation in operations:
-                    assert operations[operation]["description"] == written["operations"][operation]["description"], (
-                        identifier, configuration, name, operation)
+                    text, template = operations[operation]["description"], written["operations"][operation]["description"]
+                    # A joint_state that carries effort says so after the template's words.
+                    effort = operation == "joint_state" and text.startswith(template + " Effort ")
+                    assert text == template or effort, (identifier, configuration, name, operation)
 
 
 def test_rig_builders_write_configurations_as_patches_that_merge_back():

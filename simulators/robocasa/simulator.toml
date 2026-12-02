@@ -38,3 +38,7 @@ camera_wrist = "rgb"
 [configurations.basic]
 description = "RGB-D cameras, and absolute joint targets for the arm and torso, which robosuite's JOINT_POSITION controller executes in place of upstream's OSC_POSE and delta torso"
 devices = { camera_left = "rgbd", camera_right = "rgbd", camera_wrist = "rgbd" }  # the arm stays a joint device
+
+[configurations.hexashell]
+description = "RGB-D cameras, and goals in place of targets on topics, after HexaShell's RoboCasa tools: the arm's move and push, the gripper's grasp and release, the base's drive and the torso's move, which command upstream's OSC_POSE arm, delta torso and native base and gripper; the arm gives way before its elbow straightens or a motor strains. Ships kinex.lib.kitchen and kinex.lib.perception"
+devices = { camera_left = "rgbd", camera_right = "rgbd", camera_wrist = "rgbd" }  # the actuators keep their types

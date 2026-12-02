@@ -206,6 +206,80 @@ clipping ranges as valid ranges:
 changes, so setup and launch must name the same configuration. Upstream's policy observations
 are unchanged: `vision.depth` stays off.
 
+### HexaShell configuration
+
+`--config hexashell` serves the arms and grippers as [HexaShell](https://github.com/HexaFuture/HexaShell)'s
+RoboDojo tools move them (its `hexashell/motion/driver.py`, `ik.py` and `chain.py`, Apache License 2.0), in
+place of uni-robot-agent's goals. The devices and the native action are the same: every 0.04 s step carries
+joint targets for both arms and an opening for both grippers. What differs is how a goal becomes those targets
+(`kinex_sim_robodojo.hexa` and `hexa_goals`), and that cuRobo is not asked. The cameras stay RGB, as
+upstream's policies see them. The frames are the rig's own: a pose is of `<side>_gripper/tcp` in
+`<side>_arm/base`.
+
+```bash
+kinex-sim setup robodojo/stack-bowls --config hexashell --directory ../my-robodojo-hexashell
+kinex-sim launch robodojo/stack-bowls --config hexashell --execution-mode stepped
+```
+
+| Operation | Type | What it does |
+|---|---|---|
+| `<side>_arm/move` | action | `{pose, path, gentle, contact, symmetric, steps, together}`: the TCP to a pose, on a straight line or a joint swing |
+| `<side>_arm/home` | action | `{}`: lift if low, then swing the joints back to where the episode started |
+| `<side>_arm/plan` | service | a move goal, and optionally `other`, the other arm's: what the move would do, without moving |
+| `<side>_gripper/grasp`, `release` | action | close and keep squeezing; `{opening}` |
+| `<side>_gripper/grasped` | topic (`std_msgs/msg/Bool`) | whether it holds what a close caught |
+
+- **Planning.** A move solves its pose once for the arm's joints: Levenberg-Marquardt on the TCP's pose error
+  from several starts (the joints now, the wrist half a turn round, the start posture, perturbations), keeping
+  to the joint ranges the arms reach and out of the table: no joint within 1.5 cm of the table top, nor the
+  fingertips, 1.3 cm beyond the TCP, within 1.5 mm. The nearest solution wins. A pose out of reach by at most
+  2 cm and 8° is taken as a `near_miss`; one at most 5 mm too low for the fingertips is raised (`raised_m`);
+  with `symmetric`, an open gripper pointing within 5° of straight down may arrive with its fingers half a turn
+  round (`flipped`). Otherwise the goal ends `unreachable` as it starts, moving nothing, with the `reason` and
+  the reachable `nearby`: the lowest height that clears the table, another height, a flatter pitch,
+  another yaw, or the other arm.
+- **Paths.** `line` solves the straight line waypoint by waypoint from the previous solution, and refuses one
+  that leaves the reach, runs into the table or passes a wrist singularity. `swing` interpolates the joints
+  straight to the solution, the TCP on a curve. `auto`, the default, takes the line, else a swing that stays
+  within 3 cm of it and dips at most 1 cm below its lower end. A step moves the TCP at most 2 cm and 8° and a
+  joint 0.15 rad at a motion's two end steps, and 4 cm, 12° and 0.22 rad between; `gentle` keeps the end pace
+  all the way. After the last waypoint the arm settles for up to 8 steps.
+- **Stops.** A move stops sending its plan when the arm stalls: its grasp point is more than 1.5 cm further
+  behind the command than the command's own step, for two steps running, and hardly moves (`stalled`). It
+  also stops when what it carries slips out, the gripper's reading falling to closed, except in the last 2 cm
+  of a descent (`dropped`), and when the other arm's `together` move stops (`partner`). The arm then holds
+  where it is. A move that ends more than 5 mm behind its command is `blocked`, and `held` says which way: up,
+  down, back along its path or sideways; `pushing_other_arm` says the other arm is off its own command.
+  `contact` turns the stops off, for a press or an insertion, and its `blocked` succeeds.
+- **Grippers.** A goal sends the opening and waits until the reading stops changing, 12 steps at most. The
+  reading is the opening upstream applied, which it keeps within a fifth of the range of the fingers, so fingers
+  stopped on something read wider than closed: `holding` is a closed reading over 0.01, `fingers_blocked` one of
+  0.78 or more, and `width_m` the gap estimated from it. A release that stops short and less than 2 cm wider
+  than what was held ends `caught`: the fingers may still be on it.
+- **Two arms.** Each arm has its own goal, so two moves run in the same steps. `plan` with `other` plans both
+  and says in `clash` when the arms' centre lines would come closer than they start, or than 8 cm. `steps`
+  stretches a move to a number of steps, so that both end together.
+- **Plan.** `<side>_arm/plan` is a `custom_interfaces/srv/Json` service the backend answers between steps
+  (`SimulatorBackend.services`): it runs the planning above on the measured joints and replies with the path,
+  its steps and the pose it would end at, or the reason and the poses nearby. It takes no world time.
+
+The workspace ships two function libraries, and no skills:
+
+- `kinex.lib.arms` (`configurations/hexashell/lib/arms.py`): `move`, `move_by`, `plan`, `both` (plans both
+  arms first, and with `together` stretches the shorter move), `home`, `grasp`, `release`, `grasped`, `state`,
+  and the conversions `in_arm`, `hand_rotation` and `hand_angles` (HexaShell's pitch, yaw and roll of the hand in
+  `world:base`). Targets are given in a frame, `world:base` by default; a motion returns its goal's result, also
+  when the device aborted it.
+- `kinex.lib.perception` (`lib/perception.py`), without depth: `triangulate`, `project`, `at_height` (where a
+  pixel's ray meets a level plane of known height, such as the table top), `annotate` and `tile`.
+
+What HexaShell's tools did that this configuration does not: its `find` and `measure` outline objects with
+SAM 3 and build their 3-D boxes from the outlines in several views; nothing here segments an image, so there
+are no measured things, and the checks that used them are not here either (a path going into a measured thing,
+which thing a blocked hand touches). Its session kept the angles last asked for and refused the first close
+after an open descent that ended with the fingertips resting on something; here a move's result says
+`fingertips_resting`, and a program decides.
+
 ## Timing and episodes
 
 Physics runs at 250 Hz and one control frame is ten substeps, 0.04 seconds. Each
@@ -257,6 +331,9 @@ pixi run --frozen -e robodojo test-ros
 kinex-sim demo robodojo --timeout 1800                # move, grasp and release goals
 kinex-sim demo robodojo --config basic --timeout 1800 # joint and grip targets
 ```
+
+`simulators/robodojo/tests/unit/test_robodojo_hexa.py` checks the hexashell configuration's kinematics, paths
+and goals on a stand-in pair of arms, without Isaac, and `tests/kinex/unit/test_arms.py` its libraries.
 
 The native checks run the backend in worker subprocesses because Isaac's shutdown
 ends its process. `tests/kinex/native/test_robodojo.py` (with `KINEX_PYTHON`) checks the

@@ -17,8 +17,8 @@ import numpy as np
 
 # Attributes the world reads from a backend. Static ones change only on reset.
 STATIC = ("default_task", "layout", "devices", "cameras", "period", "spectators", "camera_rate_hz", "distortion",
-          "description", "initialization", "actions", "finalizes")
-DYNAMIC = ("time_s", "task", "seed", "steps", "max_steps", "done", "reward", "success", "stop", "goals")
+          "description", "initialization", "actions", "finalizes", "effort_groups", "services")
+DYNAMIC = ("time_s", "task", "seed", "steps", "max_steps", "done", "reward", "success", "stop", "goals", "grasped")
 # Exceptions whose type the world interprets; others become RuntimeError.
 ERRORS = {error.__name__: error for error in (ValueError, KeyError, RuntimeError, NotImplementedError)}
 
@@ -188,6 +188,12 @@ class WorkerBackend:
 
     def tip_pose(self, group):
         return self._call("tip_pose", group)
+
+    def efforts(self):
+        return self._call("efforts")
+
+    def call(self, operation, request):
+        return self._call("call", operation, request)
 
     def start(self, operation, goal):
         return self._call("start", operation, goal)

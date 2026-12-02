@@ -1,0 +1,292 @@
+"""The hexashell configuration's arms without Isaac: the chain and its inverse kinematics, lines and swings and
+their steps, and the goals on a stand-in pair of arms whose joints follow their targets."""
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from kinex_sim_robodojo import hexa as H
+from kinex_sim_robodojo import hexa_goals as G
+from kinex_sim_robodojo import move
+
+URDF = Path(__file__).resolve().parents[4] / "catalog/robots/robodojo/robodojo-arx-x5/devices/left_arm/arm.urdf"
+JOINTS = H.urdf_joints(URDF, [f"joint{i}" for i in range(1, 7)])
+TABLE = .765
+
+
+def chain(side="left"):
+    x = -.3 if side == "left" else .3
+    return H.ArmChain(side, H.homogeneous(H.rot_z(math.pi / 2), (x, -.45, TABLE)), JOINTS, move.TCP, TABLE)
+
+
+class Station:
+    """Two arms whose joints go at most 0.2 rad a step toward their targets, and grippers whose reading goes a
+    fifth of the range a step toward the opening asked and stops on what is between the fingers (width, as a
+    reading). floor: a height the grasp point cannot go below, as something under the hand."""
+
+    def __init__(self):
+        self.q = {side: np.zeros(6) for side in G.SIDES}
+        self.grip = dict.fromkeys(G.SIDES, 1.)
+        self.width = dict.fromkeys(G.SIDES, 0.)
+        self.floor = {}
+        self.arms = G.Arms(self, {side: chain(side) for side in G.SIDES})
+
+    def joints(self, side):
+        return self.q[side].copy()
+
+    def reading(self, side):
+        return self.grip[side]
+
+    def step(self):
+        for side, values in self.arms.commands().items():
+            name = side.partition("_")[0]
+            if side.endswith("_arm"):
+                new = self.q[name] + np.clip(values - self.q[name], -.2, .2)
+                if self.arms.chains[name].grasp_pose(new)[2, 3] >= self.floor.get(name, -1.):
+                    self.q[name] = new
+            else:
+                moved = self.grip[name] + float(np.clip(values[0] - self.grip[name], -.2, .2))
+                self.grip[name] = max(self.width[name], moved) if values[0] < self.grip[name] else moved
+        self.arms.stepped()
+
+    def run(self, operation, goal, limit=200):
+        self.arms.start(operation, goal)
+        for _ in range(limit):
+            if self.arms.goals[operation]["status"]:
+                break
+            self.step()
+        report = self.arms.goals[operation]
+        assert report["status"] in ("succeeded", "aborted")
+        return report["result"]
+
+    def pose(self, side, xyz, pitch, yaw, roll=0.):
+        """A world pose, by its point and the hand's angles, as the arm's goals take it: in its base."""
+        world = H.homogeneous(H.rotation_of(pitch, yaw, roll), xyz)
+        return [float(v) for v in H.seven(np.linalg.inv(self.arms.chains[side].base) @ world)]
+
+
+def test_the_hand_points_as_its_angles_say_and_poses_convert_both_ways():
+    down = H.rotation_of(90, 0, 0)
+    assert down[:, 0] == pytest.approx([0, 0, -1], abs=1e-12)  # the hand's x, its pointing direction
+    assert down[:, 1] == pytest.approx([-1, 0, 0], abs=1e-12)  # the fingers close along world x at yaw 0
+    assert H.rotation_of(0, 0, 0)[:, 0] == pytest.approx([0, 1, 0], abs=1e-12)  # level, away from the robot
+    assert H.rotation_of(0, 90, 0)[:, 0] == pytest.approx([-1, 0, 0], abs=1e-12)  # to the robot's left
+    for angles in ((30., 40., -20.), (0., -120., 90.), (75., 10., 0.)):
+        assert H.angles_of(H.rotation_of(*angles)) == pytest.approx(angles, abs=1e-9)
+    assert H.angles_of(H.rotation_of(90, 35, 0)) == pytest.approx((90., 35., 0.), abs=1e-6)
+    pose = H.homogeneous(H.rotation_of(40, -70, 15), (.1, -.2, .9))
+    assert np.allclose(H.matrix(H.seven(pose)), pose, atol=1e-12)
+    half = H.homogeneous(H.rotation_of(0, 180, 0) @ H.rot_x(math.pi), (0, 0, 0))  # a half turn's quaternion
+    assert np.allclose(H.matrix(H.seven(half)), half, atol=1e-9)
+    assert H.angle_between(down, H.finger_flip(down)) == pytest.approx(math.pi)
+
+
+def test_the_arm_starts_level_over_the_table_and_its_kinematics_invert():
+    arm = chain()
+    start = arm.grasp_pose(np.zeros(6))
+    assert H.angles_of(start[:3, :3]) == pytest.approx((0., 0., 0.), abs=1e-6)
+    assert start[0, 3] == pytest.approx(-.3, abs=1e-3) and start[2, 3] > TABLE + .1
+    target = H.homogeneous(H.rotation_of(90, 0, 0), (-.2, -.2, .85))
+    best, found = H.solve(arm, target, np.zeros(6))
+    assert best.reached and best.clear and any(best is one for one in found) and np.allclose(arm.grasp_pose(best.q), target, atol=2e-3)
+    assert arm.within_range(best.q) and not arm.clearance_problems(best.q)
+    jac, pose = arm.jacobian(best.q)  # the Jacobian is the grasp point's
+    step = np.full(6, 1e-6)
+    assert np.allclose(arm.grasp_pose(best.q + step)[:3, 3] - pose[:3, 3], jac[:3] @ step, atol=1e-9)
+    # Out of reach: the closest miss, not a solution.
+    far, _ = H.solve(arm, H.homogeneous(H.rotation_of(90, 0, 0), (-.2, .6, .85)), np.zeros(6))
+    assert not far.reached and far.pos_err > .1
+    # Pointing down, the fingertips reach 1.3 cm beyond the grasp point: it clears the table from 1.5 cm up.
+    assert arm.lowest_z(H.rotation_of(90, 0, 0)) == pytest.approx(TABLE + .015)
+    low, _ = H.solve(arm, H.homogeneous(H.rotation_of(90, 0, 0), (-.2, -.2, TABLE + .005)), np.zeros(6))
+    assert low.problems == ["fingertips into the table"]
+    assert len(arm.link_points(np.zeros(6))) == len(arm.link_points(best.q))
+
+
+def test_a_line_keeps_the_grasp_point_on_it_and_a_swing_curves():
+    arm = chain()
+    start = np.zeros(6)
+    target = H.homogeneous(H.rotation_of(90, 0, 0), (-.2, -.2, .85))
+    goal, _ = H.solve(arm, target, start)
+    path, why = H.line_path(arm, start, goal.q, arm.grasp_pose(goal.q))
+    assert why == "" and path.kind == "line" and np.allclose(path.waypoints[-1], goal.q)
+    a, b = arm.grasp_pose(start)[:3, 3], target[:3, 3]
+    for q in path.waypoints:
+        p = arm.grasp_pose(q)[:3, 3]
+        t = float((p - a) @ (b - a)) / float((b - a) @ (b - a))
+        assert np.linalg.norm(p - (a + t * (b - a))) < 1e-3
+    gentle, fast = H.actions_for(path, H.GENTLE), H.actions_for(path, H.FAST)
+    assert np.allclose(gentle[-1], goal.q) and np.allclose(fast[-1], goal.q) and len(fast) <= len(gentle)
+    for actions, limit in ((gentle, H.GENTLE.line_m), (fast, H.FAST.cruise_m)):
+        points = [a] + [arm.grasp_pose(q)[:3, 3] for q in actions]
+        assert max(np.linalg.norm(np.diff(points, axis=0), axis=1)) <= limit + 2e-3
+    swing, why = H.swing_path(arm, start, goal.q)
+    off, dip = H.swing_curve(arm, start, goal.q)
+    assert why == "" and swing.kind == "swing" and off > 0 and dip >= 0
+    assert max(np.max(np.abs(np.diff([start, *H.actions_for(swing, H.GENTLE)], axis=0)), axis=1)) <= H.GENTLE.joint + 1e-9
+    # The same path in more steps, for two arms in step; never fewer.
+    assert len(H.stretch(gentle, start, len(gentle) + 5)) == len(gentle) + 5
+    assert np.allclose(H.stretch(gentle, start, len(gentle) + 5)[-1], goal.q) and H.stretch(gentle, start, 2) is gentle
+    # A line through the table is refused with the share of the way where it goes in.
+    under = H.homogeneous(H.rotation_of(90, 0, 0), (-.2, -.2, TABLE - .05))
+    q_under = H.refine(arm, under, goal.q).q
+    assert "runs into the table" in H.line_path(arm, goal.q, q_under, under)[1]
+
+
+def test_a_move_plans_its_steps_and_reaches_its_pose():
+    station = Station()
+    goal = station.pose("left", (-.2, -.2, .85), 90, 0)
+    plan = station.arms.call("left_arm/plan", {"pose": goal})
+    assert plan["reachable"] and plan["path"] == "line" and plan["reason"] == "" and plan["nearby"] == []
+    assert plan["pose"] == pytest.approx(goal, abs=2e-3) and not plan["near_other_arm"]
+    assert np.allclose(station.q["left"], 0)  # a plan moves nothing
+    result = station.run("left_arm/move", {"pose": goal})
+    assert result["stop_reason"] == "reached" and result["path"] == "line" and not result["flipped"]
+    assert result["steps"] == plan["steps"] - 2 == result["planned"] == result["sent"]
+    assert result["position_error_m"] < 2e-3 and result["lag_m"] < 1e-3 and result["held"] == ""
+    assert result["pose"] == pytest.approx(goal, abs=2e-3) and station.arms.goals["left_arm/move"]["status"] == "succeeded"
+    assert station.run("left_arm/move", {"pose": goal, "gentle": True})["steps"] <= 1  # already there
+    # A pose a few mm too low for the fingertips is raised to the lowest height that clears the table.
+    low = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, TABLE + .012), 90, 0)})
+    assert low["stop_reason"] == "reached" and low["raised_m"] == pytest.approx(.003)
+    assert station.arms.tcp("left")[2, 3] == pytest.approx(TABLE + .015, abs=1e-3)
+    home = station.run("left_arm/home", {})
+    assert home["stop_reason"] == "reached" and home["lifted_first"] is True and np.allclose(station.q["left"], 0, atol=.01)
+
+
+def test_a_pose_out_of_reach_moves_nothing_and_names_what_is_reachable():
+    station = Station()
+    far = station.run("left_arm/move", {"pose": station.pose("left", (-.2, .6, .85), 90, 0)})
+    assert far["stop_reason"] == "unreachable" and far["reason"].startswith("out of the left arm's reach")
+    assert far["steps"] == 0 and np.allclose(station.q["left"], 0) and "pose" not in far
+    assert station.arms.goals["left_arm/move"]["status"] == "aborted"
+    # Straight down too far forward: a flatter pitch at the same point gets there.
+    steep = station.arms.call("left_arm/plan", {"pose": station.pose("left", (-.3, .12, .85), 90, 0)})
+    assert not steep["reachable"] and {a["change"] for a in steep["nearby"]} >= {"pitch"}
+    offered = next(a for a in steep["nearby"] if a["change"] == "pitch")
+    assert station.arms.call("left_arm/plan", {"pose": offered["pose"]})["reachable"]
+    # Below the table top.
+    under = station.arms.call("left_arm/plan", {"pose": station.pose("left", (-.2, -.2, TABLE - .01), 90, 0)})
+    assert not under["reachable"] and "table top" in under["reason"]
+    assert under["nearby"][0]["change"] == "lowest_height"
+    for goal in ({}, {"pose": [0] * 6}, {"pose": [0] * 7}, {"pose": far.get("pose", [0, 0, .2, 0, 0, 0, 1]), "path": "arc"},
+                 {"pose": [0, 0, .2, 0, 0, 0, 1], "speed": 1}, {"pose": [0, 0, .2, 0, 0, 0, 1], "steps": 0}):
+        station.arms.start("left_arm/move", goal)
+        report = station.arms.goals["left_arm/move"]
+        assert report["result"]["stop_reason"] == "invalid" and report["commands"] == {}, goal
+    with pytest.raises(G.Refused):
+        station.arms.call("left_arm/plan", {"pose": [0] * 6})
+
+
+def test_an_arm_that_meets_something_stops_and_says_which_way_it_was_held():
+    station = Station()
+    assert station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .90), 90, 0)})["stop_reason"] == "reached"
+    station.floor["left"] = .86  # something under the hand
+    down = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .78), 90, 0)})
+    assert down["stop_reason"] == "stalled" and down["sent"] < down["planned"] and down["held"] == "up"
+    assert down["fingertips_resting"] and down["lag_m"] > G.STOP_LAG_M
+    assert station.arms.tcp("left")[2, 3] >= .86 - 1e-9
+    # It holds where it stopped, not pushing on: its command is where it is.
+    assert np.allclose(station.arms.command["left"], station.q["left"])
+    # A press meant to meet resistance is sent to its end, and its lag is its success.
+    press = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .84), 90, 0), "contact": True})
+    assert press["stop_reason"] == "blocked" and press["sent"] == press["planned"] and press["contact"]
+    assert station.arms.goals["left_arm/move"]["status"] == "succeeded"
+    assert G.held_way([0, 0, -.02], [0, 0, -.1]) == "up" and G.held_way([0, 0, .02], [0, 0, .1]) == "down"
+    assert G.held_way([.02, 0, 0], [.1, 0, 0]) == "back" and G.held_way([0, .02, 0], [.1, 0, 0]) == "sideways"
+
+
+def test_a_gripper_is_judged_by_its_reading_and_a_slip_stops_the_carry():
+    station = Station()
+    station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .82), 90, 0)})
+    empty = station.run("left_gripper/grasp", {})
+    assert empty["stop_reason"] == "reached" and not empty["holding"] and empty["reading"] == pytest.approx(0, abs=1e-9)
+    assert station.run("left_gripper/release", {})["reading"] == pytest.approx(1.)
+    station.width["left"] = .3  # something between the fingers: the reading stops on it
+    caught = station.run("left_gripper/grasp", {})
+    assert caught["holding"] and caught["reading"] == pytest.approx(.3) and not caught["fingers_blocked"]
+    assert caught["width_m"] == pytest.approx(G.finger_gap(.3, True)) and station.arms.carrying("left")
+    assert station.arms.commands()["left_gripper"] == [0.]  # it keeps squeezing
+    lifted = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .90), 90, 0)})
+    assert lifted["stop_reason"] == "reached" and lifted["holding"] and not lifted["dropped"]
+    # What it holds slips out on the way: the rest of the carry is not sent.
+    station.arms.start("left_arm/move", {"pose": station.pose("left", (-.05, -.3, .90), 90, 0)})
+    station.step()
+    station.width["left"], station.grip["left"] = 0., 0.
+    while not station.arms.goals["left_arm/move"]["status"]:
+        station.step()
+    slipped = station.arms.goals["left_arm/move"]["result"]
+    assert slipped["stop_reason"] == "dropped" and slipped["dropped"] and slipped["sent"] < slipped["planned"]
+    assert not station.arms.carrying("left")
+    # Fingers that hardly close are blocked; an open that stops short of what it held may still be on it.
+    station.run("left_gripper/release", {})
+    station.width["left"] = .9
+    assert station.run("left_gripper/grasp", {})["fingers_blocked"]
+    station.width["left"] = .3
+    station.run("left_gripper/release", {})
+    assert station.run("left_gripper/grasp", {})["holding"]
+    station.grip["left"], real = .3, station.step
+
+    def held(self=station):  # the fingers stay on it: the reading cannot open past it
+        real()
+        self.grip["left"] = min(self.grip["left"], .35)
+    station.step = held
+    stuck = station.run("left_gripper/release", {})
+    assert stuck["stop_reason"] == "caught" and stuck["opened_short"]
+    assert station.arms.goals["left_gripper/release"]["status"] == "aborted"
+    for operation, goal in (("left_gripper/grasp", {"opening": 0}), ("left_gripper/release", {"opening": 2})):
+        station.arms.start(operation, goal)
+        assert station.arms.goals[operation]["result"]["stop_reason"] == "invalid"
+
+
+def test_two_arms_move_in_the_same_steps_and_are_told_when_they_would_meet():
+    station = Station()
+    left, right = station.pose("left", (-.25, -.15, .90), 60, 0), station.pose("right", (.25, -.2, .85), 90, 0)
+    plan = station.arms.call("left_arm/plan", {"pose": left, "other": {"pose": right}})
+    assert plan["reachable"] and plan["other"]["reachable"] and plan["clash"] == ""
+    steps = max(plan["steps"], plan["other"]["steps"]) - 2
+    for side, pose in (("left", left), ("right", right)):
+        station.arms.start(f"{side}_arm/move", {"pose": pose, "steps": steps, "together": True})
+    count = 0
+    while not all(station.arms.goals[f"{side}_arm/move"]["status"] for side in G.SIDES):
+        station.step()
+        count += 1
+    results = {side: station.arms.goals[f"{side}_arm/move"]["result"] for side in G.SIDES}
+    assert {r["stop_reason"] for r in results.values()} == {"reached"} and count == steps
+    assert results["left"]["planned"] == results["right"]["planned"] == steps
+    # Both to the same place: they would meet on the way.
+    crossed = station.arms.call("left_arm/plan", {"pose": station.pose("left", (.0, -.2, .85), 90, 0),
+                                                 "other": {"pose": station.pose("right", (.0, -.2, .85), 90, 0)}})
+    assert "come within" in crossed["clash"]
+    # One arm stopping early stops the other that moves together with it.
+    station = Station()
+    for side, x in (("left", -.2), ("right", .2)):
+        assert station.run(f"{side}_arm/move", {"pose": station.pose(side, (x, -.2, .95), 90, 0)})["stop_reason"] == "reached"
+    station.floor["left"] = .90
+    for side, x in (("left", -.2), ("right", .2)):
+        station.arms.start(f"{side}_arm/move", {"pose": station.pose(side, (x, -.2, .78), 90, 0), "together": True,
+                                                "gentle": True})
+    for _ in range(60):
+        station.step()
+    results = {side: station.arms.goals[f"{side}_arm/move"]["result"] for side in G.SIDES}
+    assert results["left"]["stop_reason"] == "stalled" and results["right"]["stop_reason"] == "partner"
+    assert results["right"]["sent"] < results["right"]["planned"] and station.arms.tcp("right")[2, 3] > .80
+
+
+def test_a_goal_ended_holds_the_arm_where_it_is():
+    station = Station()
+    station.arms.start("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .85), 90, 0)})
+    for _ in range(3):
+        station.step()
+    station.arms.end("left_arm/move", "stopped")
+    report = station.arms.goals["left_arm/move"]
+    assert report["status"] == "aborted" and report["result"]["stop_reason"] == "ended"
+    assert report["result"]["message"] == "stopped" and np.allclose(report["commands"]["left_arm"], station.q["left"])
+    at = station.q["left"].copy()
+    for _ in range(5):
+        station.step()
+    assert np.allclose(station.q["left"], at)
+    assert list(station.arms.OPERATIONS)[:4] == ["left_arm/move", "left_arm/home", "left_gripper/grasp",
+                                                 "left_gripper/release"]
+    assert station.arms.SERVICES == ("left_arm/plan", "right_arm/plan")

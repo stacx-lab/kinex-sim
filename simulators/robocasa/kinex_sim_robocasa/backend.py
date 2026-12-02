@@ -1,5 +1,6 @@
 """Official RoboCasa kitchens with the PandaOmron's native composite controller: upstream's own OSC_POSE arm and
-delta torso, or in the basic configuration joint-position arm and torso on absolute targets; no ROS dependencies."""
+delta torso, in the basic configuration joint-position arm and torso on absolute targets, or in the hexashell
+configuration upstream's controllers commanded by goals (kinex_sim_robocasa.goals); no ROS dependencies."""
 import os
 import random
 
@@ -10,7 +11,7 @@ import numpy as np  # noqa: E402
 from scipy.spatial.transform import Rotation  # noqa: E402
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core import ActionLayout, CommandGroup
+from kinex_sim.core import Action, ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory, spectator_views
 from kinex_sim.project import project_root
 from .assets import check_task
@@ -22,8 +23,13 @@ CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'ca
 SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 # The arm's device base, which is also OSC's reference frame (its robot0_right_center site), and its flange.
 ARM_BASE, FLANGE = 'robot0_link0', 'robot0_right_hand'
-# Upstream's composite controller by default; basic replaces the arm's with absolute joint positions.
-CONFIGURATIONS = (None, 'basic')
+# Upstream's composite controller by default; basic replaces the arm's with absolute joint positions, and hexashell
+# commands upstream's controllers by goals in place of targets on topics.
+CONFIGURATIONS = (None, 'basic', 'hexashell')
+# The hexashell configuration's goals are free-form: each action's profile description states its objects.
+JSON = 'custom_interfaces/action/Json'
+TCP = 'gripper0_right_eef'  # the profile's gripper/tcp
+FINGERS = ('gripper0_right_finger_joint1', 'gripper0_right_finger_joint2')
 # Upstream's create_env(split=...) presets (robocasa/utils/env_utils.py:86-104), passed to the kitchen unchanged so
 # that the seed selects the kitchen, objects and the rest exactly as upstream does. No split passes nothing, as
 # create_env(split=None) does: every kitchen and object.
@@ -112,8 +118,18 @@ class RoboCasaSim:
         self.cameras, self.width, self.height = tuple(cameras), width, height
         self.max_steps = max_steps
         self.early_stop = early_stop
-        self.env = self._depth = self._spectator = None
+        self.env = self._depth = self._spectator = self._goals = None
         self.spectators = ()
+        self.goals = {}
+        self.arm_base = ARM_BASE
+
+    @property
+    def actions(self):
+        """The hexashell configuration's goals, which command its devices in place of targets on topics."""
+        if self.configuration != 'hexashell':
+            return ()
+        from .goals import Goals
+        return tuple(Action(*operation.split('/'), JSON) for operation in Goals.OPERATIONS)
 
     @property
     def robot(self):
@@ -130,8 +146,8 @@ class RoboCasaSim:
     @property
     def devices(self):
         cameras = {CAMERAS[camera]: camera for camera in self.cameras}
-        # RGB, as upstream's evaluation observes; basic adds depth registered to each image.
-        return device_inventory(self.layout, cameras, depth=tuple(cameras) if self.configuration == 'basic' else ())
+        # RGB, as upstream's evaluation observes; basic and hexashell add depth registered to each image.
+        return device_inventory(self.layout, cameras, depth=tuple(cameras) if self.configuration else ())
 
     def configure_spectators(self, width=960, height=720, views=None):
         self.spectators = spectator_views(SPECTATORS, width, height, views)
@@ -162,6 +178,8 @@ class RoboCasaSim:
             raise
         self.close()
         self.__dict__.update(candidate.__dict__)
+        if self._goals is not None:  # the goals read this backend, not the candidate that built them
+            self._goals.sim = self._goals.arm.sim = self._goals.base.sim = self
 
     def _initialize(self, spec, seed, scene):
         import robocasa  # noqa: F401  (registers the kitchen environments)
@@ -191,6 +209,8 @@ class RoboCasaSim:
             self._basic()
         self._grip_rate = 0.
         self._origin = self.data.xpos[self._base].copy(), self.data.xmat[self._base].reshape(3, 3).copy()
+        if self.configuration == 'hexashell':
+            self._hexashell()
         self.steps, self.done, self.success, self.reward = 0, False, False, 0.
         meta = self.env.get_ep_meta()
         # The kitchen the seed picked, or the one the ids pinned.
@@ -215,6 +235,23 @@ class RoboCasaSim:
         fingers = self.data.qpos[gripper.qpos_index]
         self.robot.gripper['right'].current_action = np.clip(
             2 * (fingers - gripper.actuator_min) / (gripper.actuator_max - gripper.actuator_min) - 1, -1, 1)
+        self._depth_renderer()
+
+    def _hexashell(self):
+        """The hexashell configuration's start: upstream's controllers as its reset leaves them, the goals that
+        command them from now on, and a depth renderer."""
+        from .goals import Goals
+        site = placement(self.data.site(self.robot.part_controllers['right'].ref_name))
+        # The grip site OSC tracks, in gripper/tcp and in the flange: both fixed.
+        self.tcp_in_site = np.linalg.inv(placement(self.data.body(TCP))) @ site
+        self.flange_in_site = np.linalg.inv(placement(self.data.body(FLANGE))) @ site
+        self._fingers = [(int(self.model.jnt_qposadr[j]), int(self.model.jnt_dofadr[j]))
+                         for j in (self.model.joint(name).id for name in FINGERS)]
+        self._goals = Goals(self)
+        self.goals = self._goals.goals
+        self._depth_renderer()
+
+    def _depth_renderer(self):
         # Pixel-center depth from a separate single-sample context; RGB keeps native antialiasing.
         quality = self.model.vis.quality
         samples, quality.offsamples = quality.offsamples, 0
@@ -235,12 +272,14 @@ class RoboCasaSim:
         arm, torso = (model.jnt_range[parts[name].joint_index] for name in ('right', 'torso'))
         low, high = parts['base'].control_limits
         # By default the arm takes poses of its flange, which upstream's OSC executes; basic takes joint targets.
+        # In hexashell every device takes its goals, and no targets on a topic.
         tip = None if self.configuration == 'basic' else 'flange'
+        targets = self.configuration != 'hexashell'
         self.layout = ActionLayout((*joints['right'], 'gripper', *joints['torso'], *joints['base']), (
-            CommandGroup('arm', tuple(range(7)), tuple(arm[:, 0]), tuple(arm[:, 1]), tip=tip),
-            CommandGroup('gripper', (7,), (-1.,), (1.,), scalar=True),
-            CommandGroup('torso', (8,), tuple(torso[:, 0]), tuple(torso[:, 1])),
-            CommandGroup('base', (9, 10, 11), tuple(low), tuple(high), velocity=True)))
+            CommandGroup('arm', tuple(range(7)), tuple(arm[:, 0]), tuple(arm[:, 1]), tip=tip, targets=targets),
+            CommandGroup('gripper', (7,), (-1.,), (1.,), scalar=True, targets=targets),
+            CommandGroup('torso', (8,), tuple(torso[:, 0]), tuple(torso[:, 1]), targets=targets),
+            CommandGroup('base', (9, 10, 11), tuple(low), tuple(high), velocity=True, targets=targets)))
         if tip:
             # The grip site OSC tracks (the gripper's tcp), fixed in the flange's frame, and where the last target
             # put it.
@@ -275,6 +314,48 @@ class RoboCasaSim:
         """The JOINT_POSITION delta input that moves the torso's goal from the measured lift to target."""
         torso = self.robot.part_controllers['torso']
         return normalized(torso, np.atleast_1d(target) - self.data.qpos[torso.qpos_index])
+
+    # The hexashell configuration's goals and measurements ----------------------------------
+
+    def start(self, operation, goal):
+        self._goals.start(operation, goal)
+
+    def end(self, operation, reason):
+        self._goals.end(operation, reason)
+
+    def to_odom(self):
+        """The transform from MuJoCo's world to base/odom, the base's frame where the episode started."""
+        position, rotation = self._origin
+        result = np.eye(4)
+        result[:3, :3], result[:3, 3] = rotation.T, -rotation.T @ position
+        return result
+
+    def finger_width(self):
+        """The gap between the finger pads' joints (m): 0 touching, 0.08 open."""
+        (one, _), (two, _) = self._fingers
+        return float(self.data.qpos[one] - self.data.qpos[two])
+
+    def finger_speed(self):
+        (_, one), (_, two) = self._fingers
+        return float(abs(self.data.qvel[one] - self.data.qvel[two]))
+
+    @property
+    def effort_groups(self):
+        """The arm's joint_state carries its motors' torques in the hexashell configuration."""
+        return ('arm',) if self.configuration == 'hexashell' else ()
+
+    def efforts(self):
+        """Each channel's measured effort: the arm's motor torques (N m), NaN elsewhere."""
+        return np.r_[self._goals.arm.torques(), np.full(len(self.layout.joint_names) - 7, np.nan)]
+
+    @property
+    def grasped(self):
+        """Whether the gripper's fingers hold something, as its goals found and its width since says."""
+        return {'gripper': bool(self._goals.holding)} if self._goals is not None else {}
+
+    def tcp_pose(self):
+        """The measured pose of gripper/tcp in arm/base, which the arm's goals move."""
+        return self._goals.tcp_pose()
 
     @property
     def time_s(self):
@@ -316,6 +397,10 @@ class RoboCasaSim:
         base = action[9:12]
         if self.configuration == 'basic':
             parts = {'right': action[:7], 'torso': action[8:9]}
+        elif self.configuration == 'hexashell':
+            # The arm's goal or hold gives OSC its input; always upstream's arm mode, in which the arm's goal is
+            # where the hand is plus the delta, so a hold keeps the hand in the moving arm base.
+            parts = {'right': self._goals.arm.command(), 'torso': self._torso(action[8]), 'base_mode': -1.}
         else:
             # Upstream's base mode while the base drives, as its demonstrations switch to it: the arm's goal then
             # updates from its previous goal, which keeps the hand there in the moving arm base.
@@ -332,6 +417,8 @@ class RoboCasaSim:
         self.steps += 1
         self.done = bool((self.max_steps and self.steps >= self.max_steps)
                          or (self.early_stop and self.success))
+        if self._goals is not None:
+            self._goals.stepped()
 
     @staticmethod
     def _quat(matrix):
@@ -357,7 +444,7 @@ class RoboCasaSim:
 
     def render_depth(self, camera):
         from kinex_sim.core.mujoco_rendering import render_depth
-        if camera not in self.cameras or self._depth is None:  # only basic's cameras are RGB-D
+        if camera not in self.cameras or self._depth is None:  # the standard devices' cameras are RGB
             raise KeyError(camera)
         options = self.env.sim._render_context_offscreen.vopt
         self._depth.update_scene(self.data, camera=camera, scene_option=options)

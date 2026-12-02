@@ -37,7 +37,8 @@ or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--c
 `--record-type`. It requires preparation; launch never downloads assets.
 A simulator that serves alternative device sets names them in its manifest's
 `configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (RGB-D
-cameras) or RoboCasa's `basic` (joint targets and RGB-D cameras). Without it the simulator serves
+cameras) or its `hexashell` (HexaShell's goals for its arms and grippers), RoboCasa's `basic` (joint targets and RGB-D cameras) or its `hexashell` (goals for every
+actuator, RGB-D cameras and two function libraries). Without it the simulator serves
 its standard devices. Launch refuses a name the
 simulator does not declare. `setup` takes the same flag, so export a workspace in the
 configuration you launch.

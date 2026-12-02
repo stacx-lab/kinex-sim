@@ -3,12 +3,14 @@ import json
 
 import numpy as np
 import psutil
+import pytest
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
 from rclpy.action import ActionClient
 from sensor_msgs.msg import CameraInfo, Image, JointState, MultiDOFJointState
-from std_msgs.msg import Float64
+from custom_interfaces.srv import Json as JsonService
+from std_msgs.msg import Bool, Float64
 from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
@@ -147,5 +149,65 @@ def test_the_basic_configuration_takes_joint_and_grip_targets_on_topics(tmp_path
         assert graph.wait(1.).success
         graph.spin(.1)
         assert abs(last["arm"].position[0] - target[0]) < .03 and last["gripper"].position[0] < opened - .5
+    finally:
+        graph.close()
+
+
+def test_the_hexashell_configuration_plans_and_moves_by_its_own_kinematics(tmp_path):
+    """In hexashell an arm serves move, home and the plan of a move, a gripper grasp, release and whether it holds
+    something; no device takes targets."""
+    graph = Graph(tmp_path, backend="robodojo", mode="stepped", startup_s=STARTUP_S, configuration="hexashell")
+    node, last = graph.node, {}
+    try:
+        for kind, topic, key in ((MultiDOFJointState, "left_arm/pose_state", "flange"),
+                                 (JointState, "left_gripper/joint_state", "gripper"),
+                                 (Bool, "left_gripper/grasped", "grasped")):
+            node.create_subscription(kind, topic, lambda msg, k=key: last.update({k: msg}), STREAM_QOS)
+        actions = {name: ActionClient(node, Json, name) for name in (
+            "left_arm/move", "left_arm/home", "right_arm/move", "left_gripper/grasp", "left_gripper/release")}
+        plan = node.create_client(JsonService, "left_arm/plan")
+        targets = [node.create_publisher(JointTrajectory, "left_arm/joint_target", 1),
+                   node.create_publisher(Float64, "left_gripper/target", 1)]
+        graph.until(lambda: all(client.server_is_ready() for client in actions.values()) and plan.service_is_ready(), 60.)
+        assert graph.wait(.04).success
+        graph.until(lambda: all(k in last for k in ("flange", "gripper", "grasped")))
+        assert not any(target.get_subscription_count() for target in targets) and last["grasped"].data is False
+
+        def run(name, goal, limit=20.):
+            handle = execute(graph, actions[name], Json.Goal(request=json.dumps(goal)))
+            assert graph.wait(None, 300., goals=[handle], limit=limit).finished == [True], name
+            status, success, text = ended(graph, handle)
+            graph.spin(.1)
+            return status, text, response(graph, handle)
+
+        def asked(request):
+            reply = graph.call(plan, JsonService.Request(request=json.dumps(request)), 60.)
+            assert reply.success, reply.message
+            return json.loads(reply.response)
+        # The TCP, 0.15 m along the flange's x, lifted 5 cm in the arm's base.
+        flange = last["flange"].transforms[0]
+        tcp = move.tcp(np.array([flange.translation.x, flange.translation.y, flange.translation.z,
+                                 flange.rotation.x, flange.rotation.y, flange.rotation.z, flange.rotation.w]))
+        goal = [float(v) for v in (tcp[0], tcp[1], tcp[2] + .05, *tcp[3:])]
+        time_before = graph.now().time_s
+        planned = asked({"pose": goal})
+        assert planned["reachable"] and planned["path"] == "line" and planned["pose"] == pytest.approx(goal, abs=3e-3)
+        beyond = asked({"pose": [goal[0] + 1., *goal[1:]]})
+        assert not beyond["reachable"] and "reach" in beyond["reason"]
+        assert not graph.call(plan, JsonService.Request(request=json.dumps({"pose": [0, 0]})), 60.).success
+        assert graph.now().time_s == time_before  # a plan takes no world time
+        status, text, lifted = run("left_arm/move", {"pose": goal})
+        assert status == GoalStatus.STATUS_SUCCEEDED and lifted["stop_reason"] == "reached", text
+        assert lifted["steps"] <= planned["steps"] + 8 and lifted["position_error_m"] < .01 and lifted["lag_m"] < .005
+        graph.spin(.1)
+        assert abs(last["flange"].transforms[0].translation.z - flange.translation.z - .05) < .01
+        status, text, refused = run("left_arm/move", {"pose": [goal[0] + 1., *goal[1:]]})
+        assert status == GoalStatus.STATUS_ABORTED and refused["stop_reason"] == "unreachable" and refused["steps"] == 0
+        # The empty fingers close fully: nothing held; they open again.
+        status, _, closed = run("left_gripper/grasp", {})
+        assert status == GoalStatus.STATUS_SUCCEEDED and not closed["holding"] and closed["reading"] < .05
+        assert run("left_gripper/release", {})[2]["reading"] > .9
+        status, _, homed = run("left_arm/home", {})
+        assert status == GoalStatus.STATUS_SUCCEEDED and homed["position_error_m"] < .01
     finally:
         graph.close()

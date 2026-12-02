@@ -87,15 +87,17 @@ def world(description):
 
 
 def joint(name, description, joints, home, base, *, tip="flange", model="arm.urdf", pose=None, tip_pose=False,
-          targets=True):
+          targets=True, effort=None):
     """A joint device; tip is its FK/IK link, None for trees such as hands. With pose, a sentence on how its
     controller tracks them, the device takes pose targets of its tip instead of joint targets. With tip_pose, it
-    reports its tip's measured pose. Without targets it takes no targets on a topic: its actions command it."""
+    reports its tip's measured pose. Without targets it takes no targets on a topic: its actions command it.
+    effort: a sentence on the effort its joint_state carries, starting "Effort"."""
     timing = ("with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero "
               "header stamp not in the past, runs")
     ops = {
         "joint_state": operation(
-            "Measured joint positions and velocities in URDF units, stamped at acquisition.",
+            "Measured joint positions and velocities in URDF units, stamped at acquisition."
+            + (f" {effort}" if effort else ""),
             "topic", "output", f"/{name}/joint_state", "sensor_msgs/msg/JointState",
             qos(durability="transient_local")),
     }
@@ -157,9 +159,10 @@ def gripper(name, description, joint, base, tcp, *, quantity="a normalized openi
                   grip={"joint": joint, "open": opened, "closed": closed})
 
 
-def locomotion(name, description, axes, base, *, timeout_s, units="normalized"):
+def locomotion(name, description, axes, base, *, timeout_s, units="normalized", goals=()):
     """A velocity-driven base: axes maps vx, vy, ... to (min, max) bounds, in [-1, 1] of the controller range
-    (normalized) or m/s and rad/s (si)."""
+    (normalized) or m/s and rad/s (si). With goals, the names of the actions that drive it, it takes no velocity
+    on a topic: its drive mode accepts the goals, which its builder adds."""
     ops = {
         "velocity": operation(
             f"Body velocity in {name}/base axes, in the units and bounds of the profile's velocity; other axes "
@@ -174,13 +177,15 @@ def locomotion(name, description, axes, base, *, timeout_s, units="normalized"):
         "stop": operation("Command zero velocity.", "service", "input", f"/{name}/stop",
                           "std_srvs/srv/Trigger"),
     }
+    if goals:
+        del ops["velocity"]
     return device(name, "locomotion", description, ops, observation="odometry",
                   velocity={"units": units,
                             "axes": {axis: {"min": clean(low), "max": clean(high)}
                                      for axis, (low, high) in axes.items()}},
                   posture=None,
-                  modes={"drive": {"description": "Drives on velocity commands.",
-                                   "accepts": ["velocity"], "transitions": []}},
+                  modes={"drive": {"description": "Drives to goals." if goals else "Drives on velocity commands.",
+                                   "accepts": list(goals) or ["velocity"], "transitions": []}},
                   limits="strict", stop={"behavior": "halt", "affected_devices": [name]},
                   frames={"base": base})
 

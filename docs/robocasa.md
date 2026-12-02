@@ -8,13 +8,16 @@ tasks; a run's flags select the kitchen and objects (see
 [Scenes](#scenes-split-layout-and-style)). By default the robot is upstream's own: its
 composite controller, an operational-space arm commanded by flange poses, and RGB cameras.
 `--config basic` gives the arm and torso absolute joint targets and the cameras depth (see
-[Basic configuration](#basic-configuration)):
+[Basic configuration](#basic-configuration)). `--config hexashell` gives every actuator goals in place of
+targets on topics, after HexaShell's RoboCasa tools, with RGB-D cameras and two function libraries (see
+[HexaShell configuration](#hexashell-configuration)):
 
 ```bash
 kinex-sim prepare robocasa
 kinex-sim tasks list --simulator robocasa
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --execution-mode stepped --record ../ros_robocasa/run
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --config basic --execution-mode stepped
+kinex-sim launch robocasa/pick-place-counter-to-cabinet --config hexashell --execution-mode stepped
 ```
 
 `robocasa` selects `robocasa/pick-place-counter-to-cabinet`; task IDs are the
@@ -53,7 +56,17 @@ KINEX_SIM_ASSET_SEED=DIR kinex-sim prepare robocasa
 | `torso` | joint | `torso/joint_state`, `torso/joint_target`, `torso/stop` |
 | `arm` | joint | `arm/joint_state`, `arm/pose_target`, `arm/pose_state`, `arm/stop`; with `--config basic`, `arm/joint_target` instead of `arm/pose_target` and `arm/pose_state` |
 | `gripper` | gripper | `gripper/joint_state`, `gripper/target`, `gripper/stop` |
-| `camera_left`, `camera_right`, `camera_wrist` | rgb; rgbd with `--config basic` | `<camera>/{image,camera_info}`; with `--config basic`, also `<camera>/depth` |
+| `camera_left`, `camera_right`, `camera_wrist` | rgb; rgbd with `--config basic` or `hexashell` | `<camera>/{image,camera_info}`; with `--config basic` or `hexashell`, also `<camera>/depth` |
+
+With `--config hexashell` the actuators serve goals instead
+([HexaShell configuration](#hexashell-configuration)):
+
+| Device | Type | Interfaces |
+| --- | --- | --- |
+| `base` | locomotion | `base/odometry`, `base/drive` (action), `base/stop` |
+| `torso` | joint | `torso/joint_state`, `torso/move` (action), `torso/stop` |
+| `arm` | joint | `arm/joint_state` with effort, `arm/pose_state`, `arm/move` and `arm/push` (actions), `arm/stop` |
+| `gripper` | gripper | `gripper/joint_state`, `gripper/grasped`, `gripper/grasp` and `gripper/release` (actions), `gripper/stop` |
 
 The cameras are upstream's `robot0_agentview_left`, `robot0_agentview_right` (on
 the torso lift) and `robot0_eye_in_hand`. The rig's frames chain the robot:
@@ -149,6 +162,78 @@ kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
 - The cameras are RGB-D ([Cameras](#cameras-recording-and-demo)).
 
 The base and the gripper's target are the same in both configurations.
+
+## HexaShell configuration
+
+`--config hexashell` serves the robot as [HexaShell](https://github.com/HexaFuture/HexaShell)'s RoboCasa tools
+move it (its `hexashell/benches/arm.py` and `benches/robocasa/control.py`, Apache License 2.0): every actuator
+takes goals, `custom_interfaces/action/Json` actions that the backend advances inside its step
+(`kinex_sim_robocasa.goals`), and no targets on a topic. The controllers are upstream's composite controller as
+`create_env` loads it, unchanged, as by default; the goals compute its inputs. The frames are the rig's own:
+a pose is of `gripper/tcp` (robosuite's `gripper0_right_eef`, the grip site OSC tracks) in `arm/base`, and a
+base pose is `[x, y, yaw]` in `base/odom`.
+
+```bash
+kinex-sim setup robocasa/close-fridge --config hexashell --directory ../my-robocasa-hexashell
+kinex-sim launch robocasa/close-fridge --config hexashell --execution-mode stepped
+```
+
+A goal, its feedback and its result are JSON objects; a result's `stop_reason` says how it ended, and only
+`reached` (a push's `angle`) succeeds. A device runs one goal at a time: a newer goal of the device or its
+`stop` ends the running one (`ended`), and a malformed goal ends as it starts (`invalid`), commanding nothing.
+The world's wait ends when a goal ends.
+
+| Operation | Goal | Ends as |
+|---|---|---|
+| `arm/move` | `{pose` or `poses`, `speed_m_s}`: the TCP through 1 to 512 poses on straight lines, rest to rest, at most 0.25 m/s and 60°/s | `reached` within 0.01 m and 3°; `blocked`; `short`; `strained`; `stretched` |
+| `arm/push` | `{center, axis, angle_rad, direction, press_m, tilt_rad}`: push a hinged part the hand touches around its hinge, without holding it | `angle`; `no_touch`; `slid`; `stalled`; `cycles`; `strained`; `stretched` |
+| `gripper/grasp` | `{}`: close and keep squeezing | `reached` once the fingers stop; `late` after 20 steps |
+| `gripper/release` | `{opening}`: 0 to 1 in steps of 0.1 | as `grasp` |
+| `base/drive` | `{pose}` straight to `[x, y, yaw]`, or `{about, turn_rad}` rigidly round a floor point, at most 0.4 m/s and 1 rad/s | `reached` within 0.01 m and 1°; `blocked`; `pushed`; `arm_strained`; `arm_stretched` |
+| `torso/move` | `{height_m, speed_m_s}`: the lift to a height, at most 0.1 m/s | `reached` within 0.003 m at rest; `stalled`; `arm_strained`; `arm_stretched` |
+
+- **Arm.** A move plans one trapezoidal profile along its poses, slower where the way leaves the elbow less
+  than 50° short of straight. OSC lags a moving goal by 0.16 s, so each step's delta aims past the planned pose:
+  feed-forward of the plan's velocity and acceleration, damping of the hand's velocity error and, at rest, a
+  slow integral of what is left. A 10 cm move takes about 15 steps. Nothing checks a way for reach or for
+  obstacles: the hand is `blocked` when it stays behind its plan without keeping up, and `short` when it comes to
+  rest more than 0.01 m or 3° from its pose. Between goals the arm holds the pose it last reached in `arm/base`,
+  in upstream's arm mode at every step, so the hand keeps its place in the moving arm base while the base drives
+  or the lift moves.
+- **Guards.** A goal or a hold gives way before the arm runs away. When a motor reaches 99 % of its torque
+  limit with the elbow less than 90° short of straight (`strained`), the hand goes 5 cm toward the shoulder;
+  when the elbow comes within 15° of straight (`stretched`), the arm goes back along its joints until it is 20°
+  more bent. A drive or a lift during which the arm it carries gives way ends as `arm_strained` or
+  `arm_stretched`. `arm/joint_state` carries the motors' torques as `effort` (N m; limits 80 for joints 1 to 5
+  and 12 for 6 and 7).
+- **Gripper.** Both goals wait for the measured fingers to stop and report the gap between them, `width_m`.
+  `holding` says whether a close stopped on something (more than 0.004 m apart); after a grasp that holds, a
+  release to an opening under the held width is a light hold. `gripper/grasped` (`std_msgs/msg/Bool`) repeats it
+  and turns false once the gap has closed on nothing: what the fingers held slipped out.
+- **Base.** A drive follows a trapezoidal path of the base's three joints with a term on the joint error, turned
+  into upstream's base action by inverting its velocity controller with the joints' friction added back. It is
+  `blocked` when the base stops moving short of its pose, and `pushed` when it is held 0.03 m or 3° off its path
+  for 3 steps, as against a counter; `off_path` then says where it is relative to its plan.
+- **Stops.** Each `stop` ends the device's goal: the arm then holds the measured pose, the lift its measured
+  height, the gripper its commanded grip, and the base rests.
+
+The workspace ships two function libraries, and no skills:
+
+- `kinex.lib.kitchen` (`configurations/hexashell/lib/kitchen.py`) composes the goals: `move`, `move_by`, `arc`
+  (a handle's way about its hinge, sent as poses), `push`, `home` (along the joints' straight line), `reachable`
+  (the arm's IK along a straight line, before a move), `grasp` (with `light`), `release`, `drive_to`,
+  `drive_by`, `turn_about`, `lift`, `rim_pick` (a round dish by the near side of its rim), `state`, and the
+  conversions `in_arm`, `to_odom`, `from_odom` and `hand_rotation`. A motion returns its goal's result, also
+  when the device aborted it.
+- `kinex.lib.perception` (`lib/perception.py`) measures from depth alone, without a segmentation model:
+  `locate` (a point at a pixel), `triangulate`, `project` (a point's pixel), `cloud` and `scene` (depth points,
+  the robot's own left out by its links' frames), `surface_under`, `measure` (the object in a pixel box),
+  `rim_of`, and `annotate` and `tile` (pictures with a pixel grid, marks, boxes, crop and zoom).
+
+What HexaShell's tools did that this configuration does not: its `find` and its mask-based `measure` segment
+images with SAM 3, and its robot mask is the simulator's segmentation render; neither is here. Its session kept
+the things measured and the angles last asked for; a library function keeps nothing between calls, so a
+program passes poses and measurements on itself.
 
 ## Episode timing and tasks
 
@@ -258,7 +343,7 @@ the 2,500), and 30 of them exclude layout or style 11.
 
 Observation cameras are 256×256 RGB, as upstream's evaluation observes them, in frames
 `<camera>/base` (vertical FOV 60° for the agentview cameras and 75° for the wrist), with
-principal point `(width-1)/2, (height-1)/2`. With `--config basic` they are RGB-D: RGB
+principal point `(width-1)/2, (height-1)/2`. With `--config basic` or `hexashell` they are RGB-D: RGB
 keeps robosuite's antialiased rendering, and depth comes from a separate single-sample
 renderer at pixel centres, in millimetres along the optical axis. The near clip plane
 scales with each kitchen's extent (about 2–3 cm). With `--record`, spectator views render
@@ -267,6 +352,7 @@ scales with each kitchen's extent (about 2–3 cm). With `--record`, spectator v
 ```bash
 kinex-sim demo robocasa --record ../ros_robocasa/demo
 kinex-sim demo robocasa --config basic
+kinex-sim demo robocasa --config hexashell
 kinex-sim demo robocasa/prepare-veggie-dip --execution-mode realtime --seed 2
 kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4 --seed 0
 ```
@@ -274,6 +360,9 @@ kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4
 The finite ROS-only demo moves the flange 4 cm forward and back by pose (with
 `--config basic`, the first arm joint by a joint target), lifts the torso, closes and
 opens the gripper, turns the base and checks that it stops, and checks all three cameras.
+With `--config hexashell` it moves the TCP 6 cm forward and back by `move` goals, closes and
+opens the fingers by `grasp` and `release`, drives the base back from the counter and lifts
+the torso, each by its goal.
 It reports measurements as JSON and shuts down the graph.
 
 Installed sources live in `.runtime/robocasa`, assets in `.runtime/assets/robocasa`,
@@ -283,7 +372,7 @@ and the ROS workspace in `.workspaces/robocasa`. The rig is rebuilt with
 ## Checks
 
 ```bash
-pixi run --frozen -e robocasa smoke      # representative tasks, both configurations' controls and rendering
+pixi run --frozen -e robocasa smoke      # representative tasks, every configuration's controls and rendering
 pixi run --frozen -e robocasa test-ros
 ```
 
@@ -292,7 +381,13 @@ dataset horizon, not all 365; that a split and seed build the same episode as up
 `create_env` for the target and pretraining splits; kitchen ids overriding a split;
 invalid scene options and excluded kitchens; the default configuration's rollout beside an
 independent upstream kitchen under its composite controller, in arm and base mode, and its
-flange pose tracking; and the basic configuration's joint controls and depth. The graph
-tests launch both configurations. `tests/kinex/native/test_robocasa.py` (with `KINEX_PYTHON`)
+flange pose tracking; the basic configuration's joint controls and depth; and the hexashell
+configuration's goals (`test_robocasa_goals.py`): a move's line, speed and hold, malformed
+goals, a pose out of reach giving way, a stop, a push that meets nothing, the fingers, the
+lift, drives to a pose, round a point and into a counter, and the arm's torques. The graph
+tests launch every configuration, and `test_robocasa_kinex.py` (with `KINEX_PYTHON`) commands
+the hexashell graph through `kinex.lib.kitchen` over Kinex's own communication.
+`tests/kinex/unit/test_kitchen.py` checks both libraries with devices and frames stood in.
+`tests/kinex/native/test_robocasa.py` (with `KINEX_PYTHON`)
 compares the exported rig's FK through base, torso and arm, and the reported flange pose,
 with MuJoCo.

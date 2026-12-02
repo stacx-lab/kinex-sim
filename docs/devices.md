@@ -31,9 +31,13 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `joint` commanded by its tip pose (HandsOn's arms, RoboCasa's arm, LIBERO's arm with `--config osc`) | `joint_state`, `pose_target` (`/<arm>/pose_target`, MultiDOFJointTrajectory in `<arm>/base`), `pose_state` (`/<arm>/pose_state`, MultiDOFJointState), `stop` |
 | `joint` commanded by its backend's action (RoboDojo's arms) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([Goals](robodojo.md#goals)): a newer goal replaces the active one, and a stop ends it |
 | `joint` that reports its tip (RoboDojo's arms with `--config basic`) | `joint_state`, `joint_target`, `pose_state`, `stop` |
+| `joint` that plans its own moves (RoboDojo's arms with `--config hexashell`) | `joint_state`, `pose_state`, `move` and `home` (Json actions), `plan` (`/<arm>/plan`, a Json service), `stop` ([HexaShell configuration](robodojo.md#hexashell-configuration)) |
+| `joint` commanded by its backend's actions (RoboCasa's arm and torso with `--config hexashell`) | the arm: `joint_state` with effort, `pose_state`, `move` and `push` (Json actions), `stop`; the torso: `joint_state`, `move`, `stop` ([HexaShell configuration](robocasa.md#hexashell-configuration)) |
 | `gripper` | `joint_state`, `target` (`/<gripper>/target`, Float64 position), `stop` |
 | `gripper` commanded by its backend's actions (RoboDojo's grippers) | `joint_state`, `grasp` and `release` (Json actions), `stop` |
+| `gripper` that says whether it holds something (RoboCasa's and RoboDojo's with `--config hexashell`) | `joint_state`, `grasped` (`/<gripper>/grasped`, Bool), `grasp` and `release` (Json actions), `stop` |
 | `locomotion` (base) | `velocity` (`/<base>/velocity`, Twist), `odometry` (`/<base>/odometry`, Odometry), `stop` |
+| `locomotion` driven by its backend's action (RoboCasa's base with `--config hexashell`) | `odometry`, `drive` (`/<base>/drive`, a Json action), `stop`; its drive mode accepts `drive`, and it takes no velocity |
 | `rgb` (camera) | `image` (`/<camera>/image`), `camera_info`, in frame `<camera>/base` |
 | `rgbd` (camera) | `image`, `depth` (`/<camera>/depth`, 16UC1 mm, same stamp as its image), `camera_info` |
 
@@ -117,7 +121,7 @@ with the simulator.
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
 | `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`), normalized grippers, RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
 | `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; `flange` move goals, or joint targets with `--config basic`), normalized grippers with grasp and release goals, RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
-| `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; `flange` pose targets, or joint targets with `--config basic`), integrated-command `gripper`, RGB (RGB-D with `--config basic`) `camera_left`, `camera_right`, `camera_wrist` | 365 |
+| `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; `flange` pose targets, joint targets with `--config basic`, or goals with `--config hexashell`), integrated-command `gripper`, RGB (RGB-D with `--config basic` or `hexashell`) `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
 | `bidex/bidex-fr3v2-sharpa-tabletop`, `bidex/bidex-fr3v2-sharpa-dexjoco` | `right_arm`, `left_arm` (Franka FR3v2, `<side>_fr3v2_joint1..7`), `right_hand`, `left_hand` (Sharpa Wave, 22 joints), RGB-D `head_camera`, `left_camera`, `right_camera` (480×360, on the flanges); the two differ in the base pose | 152, 40 |
@@ -163,9 +167,11 @@ into `.kinex/`, and it refuses a workspace that already has any of them. RoboDoj
 
 A simulator that serves alternative device sets declares each one in its manifest, as
 `[configurations.NAME]` with a `description` and the device kinds it changes (`devices`).
-RoboDojo's `depth` makes its cameras RGB-D, and RoboCasa's `basic` gives its arm joint targets and its
-cameras depth. Every rig of that simulator holds
-`configurations/NAME/`:
+RoboDojo's `depth` makes its cameras RGB-D and its `hexashell` moves its arms by HexaShell's goals
+([HexaShell configuration](robodojo.md#hexashell-configuration)), and RoboCasa's `basic` gives its arm joint targets and its
+cameras depth; its `hexashell` gives every actuator goals in place of targets on topics and ships two
+function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)). Every rig of that
+simulator holds `configurations/NAME/`:
 
 - an optional `profiles.yaml`, the configuration's profile changes by device, as JSON merge
   patches that the rig builder writes;

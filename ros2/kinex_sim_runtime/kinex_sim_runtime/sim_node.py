@@ -24,7 +24,7 @@ from unique_identifier_msgs.msg import UUID
 from kinex_sim.core import load_backend
 from kinex_sim.runtime.description import episode_record, logged, task_description
 from kinex_sim.runtime.world import WorldRuntime
-from .devices import Goals, device
+from .devices import Goals, Requests, device
 from .publishing import ObservationPublisher
 
 
@@ -63,6 +63,7 @@ class SimNode(Node):
         self.goals, self.starting, self.ended = {}, {}, []
         self.devices = [device(spec, self) for spec in self.sim.devices]
         self.actions = [Goals(action, self) for action in getattr(self.sim, "actions", ())]
+        self.requests = [Requests(service, self) for service in getattr(self.sim, "services", ())]
         self.declare_parameter("spectator_views", [v.name for v in self.sim.spectators],
                                ParameterDescriptor(read_only=True), ignore_override=True)
         self.observations = ObservationPublisher(self, p["spectator_rate_hz"], sync=sync)

@@ -1,0 +1,94 @@
+left_arm:
+  operations:
+    plan:
+      description: 'What a move goal would do, without moving: the request is a move goal, and optionally other, the other arm''s move goal to run in the same steps. Reply: {reachable, reason, path, steps, pose the TCP would end at, raised_m, flipped, near_miss, curve, near_other_arm (it comes within 8 cm of the other arm), nearby: reachable poses near an unreachable one, each {change: lowest_height | height | pitch | yaw | other_arm, pose} in left_arm/base (other_arm: in that arm''s base), and with other also other, its plan, and clash, why the two arms would meet on the way, or empty}. Nothing checks the way for objects.'
+      transport: service
+      direction: input
+      endpoint: /left_arm/plan
+      type: custom_interfaces/srv/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    stop:
+      description: End the goal and hold the measured posture.
+    move:
+      description: 'Move left_gripper/tcp to a pose: {pose: [x, y, z, qx, qy, qz, qw] of left_gripper/tcp in left_arm/base, path, gentle, contact, symmetric, steps, together}. The pose is solved once for the arm''s joints, from several starts, and the nearest solution that clears the table is taken; one within 0.02 m and 8 degrees is taken when the exact pose is out of reach (near_miss), and a pose at most 5 mm too low for the fingertips to clear the table is raised (raised_m). path: line moves the TCP on a straight line, turning on the way; swing moves the joints straight to the solution, the TCP on a curve; auto (the default) is the line, else a swing that stays within 0.03 m of it and dips at most 0.01 m below its lower end. A step moves the TCP at most 2 cm at a motion''s ends and 4 cm between, and a joint 0.15 and 0.22 rad; gentle (false by default) keeps the ends'' pace all the way, for loads that slip or swing. symmetric (false) lets an open gripper asked to point within 85 degrees of straight down arrive with its fingers half a turn round, the same grasp (flipped). steps stretches the motion to that many steps; together (false) stops it when the other arm''s together move stops early (partner). The goal succeeds once the TCP is within 0.01 m and 5 degrees of the pose (reached). It aborts unreachable, moving nothing, with reason and nearby (see plan); stalled when the arm stopped against something on the way and the rest was not sent; dropped when what it held slipped out on the way, except in the last 2 cm of a descent; blocked when it ended more than 5 mm behind its command; short otherwise. contact (false) is for a press, a push or an insertion meant to meet resistance: the motion is not stopped early, and blocked then succeeds. Result: {stop_reason: reached | blocked | stalled | dropped | partner | short | unreachable | ended | invalid, pose of the TCP, position_error_m, orientation_error_rad, lag_m behind its command, held: up | down | back | sideways (which way it was held), path, steps of 0.04 s, planned, sent, flipped, raised_m, near_miss, curve: {off_m, dip_m} of a swing, pushing_other_arm, fingertips_resting (an open, empty descent held up more than 10 mm: a close there pinches an edge), dropped, holding, shifted_m (what it holds changed width by more than 3 mm)}; feedback: {pose}. Once it ends the arm holds its last joint targets, or where it is when it was stopped. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+    home:
+      description: 'Bring the arm back to the joints it started with: {}, no fields. Below its start height it first lifts straight up, up to 6 cm, then the joints swing straight home, the TCP on a curve. Result: {stop_reason: reached | blocked | dropped | ended | invalid, pose, position_error_m, orientation_error_rad, lifted_first, dropped, holding, steps of 0.04 s}; feedback: {pose}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+      transport: action
+      direction: input
+      endpoint: /left_arm/home
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: 'ARX X5 six-joint left arm, moved by goals of left_gripper/tcp, which its own inverse kinematics turns into joint targets. Between goals it holds its last joint targets. The table top is at z 0 of left_arm/base: no joint goes within 1.5 cm of it, nor the fingertips, 1.3 cm beyond the TCP, within 1.5 mm.'
+left_gripper:
+  operations:
+    grasped:
+      description: 'Whether the gripper holds what a close caught (data): true from a grasp that stopped on something until it opens or the reading shows it closed fully.'
+      transport: topic
+      direction: output
+      endpoint: /left_gripper/grasped
+      type: std_msgs/msg/Bool
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: transient_local
+      timeout_s: 10
+    grasp:
+      description: 'Close the fingers and keep squeezing: {}, no fields. It ends once the reading stops changing, 12 steps at most. holding: the fingers stopped on something, reading more than 0.01; fingers_blocked: they hardly closed, reading 0.78 or more, pressed on the table or around something as wide as the open gripper. Result: {stop_reason: reached | caught | ended | invalid, reading, width_m: the gap between the pads estimated from the reading, holding, fingers_blocked, opened_short, something_between, steps of 0.04 s}; feedback: {reading}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+    release:
+      description: 'Set the fingers to an opening: {opening}, 0 (closed) to 1 (0.089 m between the pads), 1 by default. opened_short: the reading stopped more than 0.05 under the opening, the fingers blocked; caught, which aborts: they also stopped more than 0.15 short and less than 2 cm wider than what they held, so they may still be on it. something_between: a partial opening stopped more than 0.05 over it. Result: {stop_reason: reached | caught | ended | invalid, reading, width_m: the gap between the pads estimated from the reading, holding, fingers_blocked, opened_short, something_between, steps of 0.04 s}; feedback: {reading}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+  description: 'ARX X5 left parallel two-finger gripper, commanded by goals. A closed grip squeezes past the finger stop, and keeps squeezing. The TCP is the pad centre and approaches along +x; the fingers close along its y. A goal''s reading is the opening last applied, which stays within a fifth of the range of the fingers: fingers stopped on something read wider than closed.'
+right_arm:
+  operations:
+    plan:
+      description: 'What a move goal would do, without moving: the request is a move goal, and optionally other, the other arm''s move goal to run in the same steps. Reply: {reachable, reason, path, steps, pose the TCP would end at, raised_m, flipped, near_miss, curve, near_other_arm (it comes within 8 cm of the other arm), nearby: reachable poses near an unreachable one, each {change: lowest_height | height | pitch | yaw | other_arm, pose} in right_arm/base (other_arm: in that arm''s base), and with other also other, its plan, and clash, why the two arms would meet on the way, or empty}. Nothing checks the way for objects.'
+      transport: service
+      direction: input
+      endpoint: /right_arm/plan
+      type: custom_interfaces/srv/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    stop:
+      description: End the goal and hold the measured posture.
+    move:
+      description: 'Move right_gripper/tcp to a pose: {pose: [x, y, z, qx, qy, qz, qw] of right_gripper/tcp in right_arm/base, path, gentle, contact, symmetric, steps, together}. The pose is solved once for the arm''s joints, from several starts, and the nearest solution that clears the table is taken; one within 0.02 m and 8 degrees is taken when the exact pose is out of reach (near_miss), and a pose at most 5 mm too low for the fingertips to clear the table is raised (raised_m). path: line moves the TCP on a straight line, turning on the way; swing moves the joints straight to the solution, the TCP on a curve; auto (the default) is the line, else a swing that stays within 0.03 m of it and dips at most 0.01 m below its lower end. A step moves the TCP at most 2 cm at a motion''s ends and 4 cm between, and a joint 0.15 and 0.22 rad; gentle (false by default) keeps the ends'' pace all the way, for loads that slip or swing. symmetric (false) lets an open gripper asked to point within 85 degrees of straight down arrive with its fingers half a turn round, the same grasp (flipped). steps stretches the motion to that many steps; together (false) stops it when the other arm''s together move stops early (partner). The goal succeeds once the TCP is within 0.01 m and 5 degrees of the pose (reached). It aborts unreachable, moving nothing, with reason and nearby (see plan); stalled when the arm stopped against something on the way and the rest was not sent; dropped when what it held slipped out on the way, except in the last 2 cm of a descent; blocked when it ended more than 5 mm behind its command; short otherwise. contact (false) is for a press, a push or an insertion meant to meet resistance: the motion is not stopped early, and blocked then succeeds. Result: {stop_reason: reached | blocked | stalled | dropped | partner | short | unreachable | ended | invalid, pose of the TCP, position_error_m, orientation_error_rad, lag_m behind its command, held: up | down | back | sideways (which way it was held), path, steps of 0.04 s, planned, sent, flipped, raised_m, near_miss, curve: {off_m, dip_m} of a swing, pushing_other_arm, fingertips_resting (an open, empty descent held up more than 10 mm: a close there pinches an edge), dropped, holding, shifted_m (what it holds changed width by more than 3 mm)}; feedback: {pose}. Once it ends the arm holds its last joint targets, or where it is when it was stopped. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+    home:
+      description: 'Bring the arm back to the joints it started with: {}, no fields. Below its start height it first lifts straight up, up to 6 cm, then the joints swing straight home, the TCP on a curve. Result: {stop_reason: reached | blocked | dropped | ended | invalid, pose, position_error_m, orientation_error_rad, lifted_first, dropped, holding, steps of 0.04 s}; feedback: {pose}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+      transport: action
+      direction: input
+      endpoint: /right_arm/home
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: 'ARX X5 six-joint right arm, moved by goals of right_gripper/tcp, which its own inverse kinematics turns into joint targets. Between goals it holds its last joint targets. The table top is at z 0 of right_arm/base: no joint goes within 1.5 cm of it, nor the fingertips, 1.3 cm beyond the TCP, within 1.5 mm.'
+right_gripper:
+  operations:
+    grasped:
+      description: 'Whether the gripper holds what a close caught (data): true from a grasp that stopped on something until it opens or the reading shows it closed fully.'
+      transport: topic
+      direction: output
+      endpoint: /right_gripper/grasped
+      type: std_msgs/msg/Bool
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: transient_local
+      timeout_s: 10
+    grasp:
+      description: 'Close the fingers and keep squeezing: {}, no fields. It ends once the reading stops changing, 12 steps at most. holding: the fingers stopped on something, reading more than 0.01; fingers_blocked: they hardly closed, reading 0.78 or more, pressed on the table or around something as wide as the open gripper. Result: {stop_reason: reached | caught | ended | invalid, reading, width_m: the gap between the pads estimated from the reading, holding, fingers_blocked, opened_short, something_between, steps of 0.04 s}; feedback: {reading}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+    release:
+      description: 'Set the fingers to an opening: {opening}, 0 (closed) to 1 (0.089 m between the pads), 1 by default. opened_short: the reading stopped more than 0.05 under the opening, the fingers blocked; caught, which aborts: they also stopped more than 0.15 short and less than 2 cm wider than what they held, so they may still be on it. something_between: a partial opening stopped more than 0.05 over it. Result: {stop_reason: reached | caught | ended | invalid, reading, width_m: the gap between the pads estimated from the reading, holding, fingers_blocked, opened_short, something_between, steps of 0.04 s}; feedback: {reading}. A newer goal of the device or its stop ends it (ended); one that is malformed ends as it starts (invalid).'
+  description: 'ARX X5 right parallel two-finger gripper, commanded by goals. A closed grip squeezes past the finger stop, and keeps squeezing. The TCP is the pad centre and approaches along +x; the fingers close along its y. A goal''s reading is the opening last applied, which stays within a fifth of the range of the fingers: fingers stopped on something read wider than closed.'

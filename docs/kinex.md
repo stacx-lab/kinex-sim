@@ -26,7 +26,7 @@ simulator instead of relaying it. What Kinex adds runs in Kinex:
 The world's `now` is `custom_interfaces/srv/Now`, its `wait` is
 `custom_interfaces/srv/Wait`, and a lensed camera's `geometry`,
 `unproject` and `project` are `custom_interfaces/srv/Json`. A device's goals, such as RoboDojo's `move`,
-`grasp` and `release`, are `custom_interfaces/action/Json`. kinex-sim and Kinex each build an
+`grasp` and `release` and those of RoboCasa's `hexashell` configuration, are `custom_interfaces/action/Json`. kinex-sim and Kinex each build an
 identical copy of the package, from `ros2/custom_interfaces` here and from Kinex's own assets
 there, so the types are the same on the wire and neither project needs the other to build or
 to call them. The camera
@@ -40,7 +40,7 @@ run without it. They take Kinex Python from
 
 | Directory | Checks | Runs in |
 |---|---|---|
-| `tests/kinex/unit` | `custom_interfaces` is the same package here and in Kinex; Kinex's profile schema and readiness plan accept every rig; RoboDojo's shipped `kinex.lib.perception` triangulates | the default environment, next to a Kinex checkout |
+| `tests/kinex/unit` | `custom_interfaces` is the same package here and in Kinex; Kinex's profile schema and readiness plan accept every rig; RoboDojo's shipped `kinex.lib.perception` triangulates; the `kinex.lib.kitchen` and `kinex.lib.perception` of RoboCasa's `hexashell` configuration send their goals and measure from depth | the default environment, next to a Kinex checkout |
 | `tests/kinex/ros` | Kinex's ROS communication and device host on a kinex-sim overlay; `workspace.mjs`, an end-to-end program against a launched LIBERO run | a sourced simulator overlay |
 | `tests/kinex/native` | `test_<simulator>.py`: the exported rig's FK, mounts and camera frames, through Kinex's kinematics, against the simulator | that simulator's native environment |
 

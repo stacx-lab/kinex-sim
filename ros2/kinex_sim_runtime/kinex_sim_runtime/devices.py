@@ -13,7 +13,7 @@ from rclpy.task import Future
 from kinex_sim.core.lens import LensGeometry
 from custom_interfaces.srv import Json
 from sensor_msgs.msg import CameraInfo, Image, JointState, MultiDOFJointState
-from std_msgs.msg import Float64
+from std_msgs.msg import Bool, Float64
 from std_srvs.srv import Trigger
 from rosidl_runtime_py.convert import message_to_ordereddict
 from rosidl_runtime_py.utilities import get_action
@@ -36,7 +36,9 @@ JSON_ACTION = 'custom_interfaces/action/Json'
 class Actuator:
     """An arm (`joint_target`, or `pose_target` of its tip link with the measured `pose_state`) or gripper
     (`target`) with `joint_state` and `stop`. A joint group with a tip takes joint targets and reports `pose_state`.
-    A group without targets serves no target topic: its backend's actions command it."""
+    A group without targets serves no target topic: its backend's actions command it. A group among its backend's
+    effort_groups reports its joints' efforts in `joint_state`, and a gripper its backend says whether it holds
+    something publishes `grasped`."""
     stopped = 'holding the measured position'
 
     def __init__(self, spec, node):
@@ -56,6 +58,9 @@ class Actuator:
         self.state = node.create_publisher(JointState, f'{name}/joint_state', STREAM_QOS)
         if self.group.tip:
             self.pose_state = node.create_publisher(MultiDOFJointState, f'{name}/pose_state', STREAM_QOS)
+        self.efforts = self.group.name in getattr(node.sim, 'effort_groups', ())
+        self.grasped = (node.create_publisher(Bool, f'{name}/grasped', STREAM_QOS)
+                        if self.group.name in getattr(node.sim, 'grasped', {}) else None)
         if not self.group.targets:
             return
         kind, target, handler = (
@@ -65,7 +70,11 @@ class Actuator:
         self.command = node.create_subscription(kind, f'{name}/{target}', handler, 10, callback_group=callbacks)
 
     def publish(self, stamp, positions, velocities):
-        self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices], velocities[self.indices]))
+        efforts = self.node.sim.efforts()[self.indices] if self.efforts else None
+        self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices], velocities[self.indices],
+                                            efforts))
+        if self.grasped is not None:
+            self.grasped.publish(Bool(data=bool(self.node.sim.grasped[self.group.name])))
         if self.group.tip:
             self.pose_state.publish(conv.pose_state(stamp, f'{self.spec.name}/base', self.group.tip,
                                                     self.node.sim.tip_pose(self.group.name)))
@@ -194,14 +203,16 @@ class Goals:
 
 
 class Base(Actuator):
-    """A mobile base: body `velocity` (Twist) with a world-time watchdog, `odometry` and `stop`."""
+    """A mobile base: body `velocity` (Twist) with a world-time watchdog, `odometry` and `stop`. A group without
+    targets takes no velocity: its backend's actions drive it."""
     stopped = 'commanding zero velocity'
 
     def _endpoints(self, callbacks):
         node, name = self.node, self.spec.name
         self.odometry = node.create_publisher(Odometry, f'{name}/odometry', STREAM_QOS)
-        self.command = node.create_subscription(Twist, f'{name}/velocity', self.velocity, 10,
-                                                callback_group=callbacks)
+        if self.group.targets:
+            self.command = node.create_subscription(Twist, f'{name}/velocity', self.velocity, 10,
+                                                    callback_group=callbacks)
 
     def publish(self, stamp, positions, velocities):
         self.odometry.publish(conv.odometry(stamp, self.spec.name, positions[self.indices],
@@ -310,6 +321,25 @@ def json_handler(operation):
             response.message = f'{type(error).__name__}: {error}'
         return response
     return call
+
+
+class Requests:
+    """A backend's Json service, `<device>/<name>`: its request's object crosses to the backend, on the owner
+    thread and between steps, and the backend's reply comes back as the reply's object. A request the backend
+    cannot answer is a reply that says why."""
+
+    def __init__(self, service, node):
+        self.node, self.operation = node, '/'.join(service)
+        node.create_service(Json, self.operation, self.answer, callback_group=ReentrantCallbackGroup())
+
+    async def answer(self, request, response):
+        try:
+            fields = json.loads(request.request or '{}')
+            reply = await self.node.request(lambda: self.node.sim.call(self.operation, fields))
+            response.response, response.success = json.dumps(reply, allow_nan=False), True
+        except Exception as error:
+            response.message = f'{type(error).__name__}: {error}'
+        return response
 
 
 def device(spec, node):

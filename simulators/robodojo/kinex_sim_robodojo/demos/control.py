@@ -30,6 +30,8 @@ class GoalDemo(dual_arm_demo.ControlDemo):
                                      lambda msg, d=f"{side}_flange": self.last.update({d: msg}), STREAM_QOS)
         self.moves = {side: ActionClient(self, Json, f"{side}_arm/move") for side in SIDES}
         self.grips = {name: ActionClient(self, Json, f"right_gripper/{name}") for name in ("grasp", "release")}
+        # The hexashell configuration's arms also serve home, and their moves take no gear.
+        self.home = ActionClient(self, Json, "left_arm/home")
         self.goals = None  # whether the world serves goals rather than targets; None until it serves either
 
     def ready(self):
@@ -61,7 +63,8 @@ class GoalDemo(dual_arm_demo.ControlDemo):
     def target(self, side, positions):
         if not self.goals:
             return super().target(side, positions)
-        self.send(self.moves[side], {"pose": list(positions), "profile": "precision"})
+        gear = {} if self.home.server_is_ready() else {"profile": "precision"}
+        self.send(self.moves[side], {"pose": list(positions), **gear})
 
     def moved(self, side, start, offset):
         if not self.goals:
