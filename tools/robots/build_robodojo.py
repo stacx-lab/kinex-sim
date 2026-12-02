@@ -231,7 +231,7 @@ def main():
     rigs.write_rig(ROOT / "catalog/robots/robodojo/robodojo-arx-x5",
                    rigs.workspace("robodojo-arx-x5", "RoboDojo dual ARX X5", "arm", "ARX X5 (dual)"),
                    {name: devices[name] for name in order}, files,
-                   {"depth": depth, "basic": basic, "hexashell": hexashell})
+                   {"depth": depth, "basic": basic, "hexashell": hexashell, "v5": basic})  # v5 is basic with a library
     print("rig written", flush=True)
     np.set_printoptions(precision=4)
     sim.close()

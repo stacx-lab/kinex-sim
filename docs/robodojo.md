@@ -190,6 +190,15 @@ planner compiles its kernels through it.
 takes `<arm>/joint_target` and each gripper `<gripper>/target`, and no device serves a goal. The rig's
 `configurations/basic/profiles.yaml` holds these profile changes.
 
+### v5 configuration
+
+`--config v5` is the basic configuration's devices with a tool and skill library built on them in the
+workspace. Setup exports its five modules as `.kinex/lib/` (`kinex.lib.tabletop`, `wrists`, `stages`,
+`landmarks` and `fitcheck`) and its six skills as `.kinex/skills/<name>/SKILL.md` (`playbook`,
+`visual-registration`, `staged-transfer`, `precision-fit`, `coordinated-contact` and `contents-transfer`). The
+arms and grippers take basic's targets, and the backend runs it as basic. The rig's `configurations/v5/` holds
+a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
+
 ### Depth configuration
 
 `--config depth` makes all three cameras RGB-D, through upstream's own depth capture.

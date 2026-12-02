@@ -58,3 +58,7 @@ devices = {}  # the same devices, commanded otherwise
 [configurations.hexashell]
 description = "Goals after HexaShell's RoboDojo tools: an arm's move, planned by its own inverse kinematics on a straight line or a joint swing and stopped where it stalls or drops what it holds, its home, and the plan of a move asked without moving; a gripper's grasp and release, judged by its reading. RGB cameras. Ships kinex.lib.arms and kinex.lib.perception"
 devices = {}  # the same devices, commanded otherwise
+
+[configurations.v5]
+description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks and fitcheck, and 6 skills"
+devices = {}  # basic's
