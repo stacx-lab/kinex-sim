@@ -13,7 +13,7 @@ import tarfile
 import tempfile
 
 from kinex_sim.project import project_root
-from kinex_sim.catalog import preparation_tasks, simulator
+from kinex_sim.catalog import preparation_tasks, selected_task, simulator
 from kinex_sim.storage import local_environment
 
 
@@ -152,7 +152,7 @@ def main():
         for index, task in enumerate(selected, 1):
             print(f"[prepare] task {index}/{len(selected)}: {task['id']}", flush=True)
             try:
-                preparer(destination, task["native_task"])
+                preparer(destination, selected_task(config, task))
             except Exception as error:
                 raise RuntimeError(f"Asset preparation failed for {task['id']}: {error}") from error
 

@@ -195,10 +195,12 @@ def test_rigs_carry_their_calibration_in_profiles(tmp_path, variant, base):
 
 
 def test_every_task_names_an_exportable_rig_of_its_simulator():
-    from kinex_sim.catalog import tasks
+    from kinex_sim.catalog import simulator, tasks
     robots = list_robots(PROJECT)
     for task in tasks(PROJECT).values():
-        assert task["robot"] in robots and task["robot"].split("/")[0] == task["simulator"], task["id"]
+        # A variant such as robotwin-plus names the rigs of the simulator it shares (robot_namespace).
+        owner = simulator(task["simulator"], PROJECT)[2].get("robot_namespace", task["simulator"])
+        assert task["robot"] in robots and task["robot"].split("/")[0] == owner, task["id"]
 
 
 def test_every_libero_task_names_an_exportable_rig():

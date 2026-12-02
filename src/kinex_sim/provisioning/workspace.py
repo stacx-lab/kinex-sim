@@ -27,8 +27,10 @@ def main():
     command = [sys.executable, "-m", "colcon", "--log-base", str(workspace / "log"),
                "build", "--symlink-install", "--build-base", str(workspace / "build"),
                "--install-base", str(workspace / "install"),
-               # ros2/ holds kinex-sim's runtime and the interface package.
-               "--base-paths", str(root / "ros2"), str(directory),
+               # ros2/ holds kinex-sim's runtime and the interface package; a simulator variant such as
+               # robotwin-plus builds the ROS package of the simulator it shares (ros_source).
+               "--base-paths", str(root / "ros2"), str(root / config["ros_source"] if "ros_source" in config
+                                                       else directory),
                "--packages-up-to", config["ros_package"], "--cmake-args",
                f"-DPython3_EXECUTABLE={sys.executable}", f"-DPYTHON_EXECUTABLE={sys.executable}"]
     raise SystemExit(subprocess.call(command, cwd=root))

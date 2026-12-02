@@ -23,17 +23,52 @@ from kinex_sim.core.devices import device_inventory, spectator_views
 from kinex_sim.project import project_root
 from .assets import check_task
 
-# The seeds upstream's evaluation runs, by task, in order (tools/robotwin_seeds.py screens them).
-SEEDS = Path(__file__).resolve().parents[1] / "seeds.json"
+def seed_table(task_config="demo_clean", simulator="robotwin"):
+    """The seeds upstream's evaluation runs under a task configuration, by task, in order (tools/robotwin_seeds.py
+    screens them): RoboTwin's seeds.json for Clean's demo_clean and seeds-<configuration>.json for another, such as
+    Hard's; RoboTwin Plus's seeds-<configuration>.json for each of its configurations."""
+    simulators = Path(__file__).resolve().parents[2]
+    if simulator == "robotwin" and task_config == "demo_clean":
+        return simulators / "robotwin/seeds.json"
+    return simulators / simulator / f"seeds-{task_config}.json"
 
 
-def native_seed(task, seed):
-    """The native seed of upstream's evaluated episode `seed` of a task."""
-    seeds = json.loads(SEEDS.read_text())["tasks"].get(task, {}).get("seeds", [])
+SEEDS = seed_table()
+
+
+def native_seed(task, seed, task_config="demo_clean", simulator="robotwin"):
+    """The native seed of upstream's evaluated episode `seed` of a task under a task configuration."""
+    table = seed_table(task_config, simulator)
+    seeds = json.loads(table.read_text())["tasks"].get(task, {}).get("seeds", []) if table.is_file() else []
     if not 0 <= int(seed) < len(seeds):
-        raise ValueError(f"{task} has {len(seeds)} screened seeds; seed {seed} needs "
-                         f"tools/robotwin_seeds.py --count {int(seed) + 1}")
+        option = "" if simulator == "robotwin" else f" --simulator {simulator}"
+        option += "" if task_config == "demo_clean" else f" --task-config {task_config}"
+        raise ValueError(f"{task} has {len(seeds)} screened {task_config} seeds; seed {seed} needs "
+                         f"tools/robotwin_seeds.py --count {int(seed) + 1}{option}")
     return seeds[int(seed)]
+
+
+def scene_context(task, env, root):
+    """Public facts of an initialized scene that a harness's own goal wording names, from upstream's object
+    descriptions: the objects a task's goal refers to and adjust_bottle's assigned arm; {} for other tasks. Each
+    object is its raw name and the last of its seen descriptions."""
+    def described(model, identifier):
+        value = json.loads((root / "description/objects_description" / model / f"base{identifier}.json").read_text())
+        return {"name": value["raw_description"], "description": value["seen"][-1]}
+
+    if task == "scan_object":
+        return {"object": described("112_tea-box", env.object_id), "scanner": described("024_scanner", env.scanner_id)}
+    if task in {"put_object_cabinet", "place_object_scale", "place_object_stand"}:
+        return {"object": described(env.selected_modelname, env.selected_model_id)}
+    if task == "place_object_basket":
+        return {"object": described(env.object_name, env.object_id)}
+    if task == "adjust_bottle":
+        side = "left" if env.qpose_tag == 0 else "right"
+        return {"assigned_arm": side, "target_side": side, "bottle": described("001_bottle", env.model_id)}
+    if task in {"place_a2b_left", "place_a2b_right"}:
+        return {"objects": {role: described(getattr(env, f"selected_modelname_{role}"),
+                                             getattr(env, f"selected_model_id_{role}")) for role in ("A", "B")}}
+    return {}
 
 # Upstream's default evaluation size (eval_policy_xpolicylab.py test_num), which also caps an episode's instructions.
 EVALUATION_EPISODES = 100
@@ -47,14 +82,14 @@ SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
               ("right_wrist", "right_camera"))
 
 
-def runtime():
-    return project_root() / ".runtime/robotwin"
+def runtime(simulator="robotwin"):
+    return project_root() / ".runtime" / simulator
 
 
 @contextmanager
-def in_runtime():
+def in_runtime(simulator="robotwin"):
     """RoboTwin resolves ./assets and its configs relative to the working directory."""
-    root = runtime()
+    root = runtime(simulator)
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
     previous = os.getcwd()
@@ -70,9 +105,9 @@ def _yaml(path):
 
 
 def task_args(root, task_name, *, task_config="demo_clean", embodiment="aloha-agilex",
-              planner="mplib_RRT"):
+              planner="mplib_RRT", config_directory="env_cfg/task_config"):
     """Upstream collect_data.py configuration assembly, with absolute embodiment paths."""
-    configs = root / "env_cfg/task_config"
+    configs = root / config_directory
     args = _yaml(configs / f"{task_config}.yml")
     registry = _yaml(configs / "_embodiment_config.yml")
     robot_file = os.path.normpath(root / registry[embodiment]["file_path"])
@@ -119,6 +154,8 @@ def wxyz(rotation):
 
 
 class RoboTwinSim:
+    simulator = "robotwin"
+    config_directory = "env_cfg/task_config"
     default_task = "handover_block"
     period = SUBSTEPS * PHYSICS_DT
     width, height = 320, 240
@@ -143,10 +180,9 @@ class RoboTwinSim:
 
     def reset(self, task, seed, randomize=True):
         """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
-        spec = resolve("robotwin", task=task)[2]
-        check_task(runtime(), spec["native_task"])
-        candidate = RoboTwinSim(cameras=self.cameras, max_steps=self.max_steps,
-                                early_stop=self.early_stop)
+        spec = resolve(self.simulator, task=task)[2]
+        check_task(runtime(self.simulator), spec["id"].split("/", 1)[1], simulator=self.simulator)
+        candidate = type(self)(cameras=self.cameras, max_steps=self.max_steps, early_stop=self.early_stop)
         candidate.spectators = self.spectators
         # Native scene generation seeds process RNGs; a failed reset keeps the live
         # episode's future randomness.
@@ -165,13 +201,15 @@ class RoboTwinSim:
 
     def _initialize(self, spec, seed):
         self.task, self.seed = spec["native_task"], seed
-        self.native_seed = native = native_seed(self.task, seed)
-        with in_runtime() as root:
+        self.native_seed = native = native_seed(self.task, seed, spec.get("task_config", "demo_clean"),
+                                                self.simulator)
+        with in_runtime(self.simulator) as root:
             # Upstream reads ./assets while importing its action utilities.
             importlib.import_module("envs.utils.action")
             task_class = getattr(importlib.import_module(f"envs.{self.task}"), self.task)
             args = task_args(root, self.task, task_config=spec.get("task_config", "demo_clean"),
-                             embodiment=spec.get("embodiment", "aloha-agilex"))
+                             embodiment=spec.get("embodiment", "aloha-agilex"),
+                             config_directory=self.config_directory)
             self.env = task_class()
             self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True, **deepcopy(args))
             # Upstream's evaluation runs the expert once, then rebuilds the scene: the
@@ -185,12 +223,8 @@ class RoboTwinSim:
             self.expert_plan_success = bool(getattr(self.env, "plan_success", False))
             self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True,
                                  **{**deepcopy(args), "eval_mode": True})
-            # The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info.
-            if str(root / "scripts") not in sys.path:
-                sys.path.insert(0, str(root / "scripts"))
-            evaluation = importlib.import_module("eval_policy_xpolicylab")
-            self.description = {"instruction": evaluation.build_instruction(
-                args, episode_info, evaluation.resolve_eval_instruction({}, args), EVALUATION_EPISODES, native)}
+            self.description = {"instruction": self._instruction(root, args, episode_info, native),
+                                "context": scene_context(self.task, self.env, root)}
         # Device control records nothing through upstream's data-collection hook.
         self.env._take_picture = lambda: None
         scene_dt = float(self.env.scene.get_timestep())
@@ -208,6 +242,14 @@ class RoboTwinSim:
             for view in self.spectators:
                 self._open_spectator(view)
             self.render_spectators()
+
+    def _instruction(self, root, args, episode_info, native):
+        """The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info."""
+        if str(root / "scripts") not in sys.path:
+            sys.path.insert(0, str(root / "scripts"))
+        evaluation = importlib.import_module("eval_policy_xpolicylab")
+        return evaluation.build_instruction(
+            args, episode_info, evaluation.resolve_eval_instruction({}, args), EVALUATION_EPISODES, native)
 
     def _index(self):
         robot = self.env.robot

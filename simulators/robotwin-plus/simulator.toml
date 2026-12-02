@@ -1,0 +1,29 @@
+name = "robotwin-plus"
+source = "third_party/robotwin-plus"
+source_url = "https://github.com/Robot-Robustness/RoboTwin2.0-Plus.git"
+source_revision = "8f077616e5c3c1cb29b88db2323212d51243438a"
+patches = "patches/robotwin-plus"
+# Plus shares RoboTwin's backend package, ROS package, robot, Pixi environment and asset store.
+python_path = "simulators/robotwin"
+ros_source = "simulators/robotwin"
+robot_namespace = "robotwin"
+# RoboTwin Plus is a source tree, not an installable package; the backend imports it in place.
+install = []
+asset_preparer = "kinex_sim_robotwin.assets:prepare_plus"
+asset_checker = "kinex_sim_robotwin.assets:check_plus_task"
+default_task = "handover-block-aloha-agilex-clean"
+ros_package = "kinex_sim_robotwin"
+environment = "robotwin"
+task_catalog = "tasks.toml"
+# Every native task appears under each of Plus's eight configurations: launches name the catalog task.
+task_selector = "catalog"
+
+# The backend's device inventory; catalog rigs must declare exactly these devices.
+[devices]
+left_arm = "joint"
+left_gripper = "gripper"
+right_arm = "joint"
+right_gripper = "gripper"
+head_camera = "rgbd"
+left_camera = "rgbd"
+right_camera = "rgbd"

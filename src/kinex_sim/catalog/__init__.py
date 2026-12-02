@@ -74,6 +74,12 @@ def resolve(selection, project=None, task=None):
     raise ValueError(f"Unknown task {target!r}; run kinex-sim tasks list --simulator {name}")
 
 
+def selected_task(config, task):
+    """The name a simulator's backend, asset preparer and checker receive for a catalog task: its native task, or
+    its catalog ID without the simulator prefix where native tasks repeat (task_selector = "catalog")."""
+    return task["id"].split("/", 1)[1] if config.get("task_selector") == "catalog" else task["native_task"]
+
+
 def preparation_tasks(selection, project=None, task=None):
     """A bare simulator prepares its entire catalog; explicit selections narrow it."""
     root, config, selected = resolve(selection, project, task)

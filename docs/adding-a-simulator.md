@@ -88,7 +88,9 @@ simulators/<sim>/
 | Key | Meaning |
 |---|---|
 | `default_task`, `task_catalog`, `python_path` | the task `<sim>` alone selects, the catalog file, and the package directory |
+| `task_selector = "catalog"` | where catalog tasks share a native task (RoboTwin's Clean and Hard): `reset`, the asset preparer and checker receive the catalog ID without `<sim>/` instead of `native_task` |
 | `environment`, `ros_package` | the Pixi environment of the world node and the ROS package that holds the backend |
+| `ros_source`, `robot_namespace` | for a variant of another simulator, such as RoboTwin Plus, the directory of the ROS package and the robot catalog namespace it shares (defaults `simulators/<sim>`, `<sim>`) |
 | `install` | the generated tree's directories installed editable without dependencies (default `["."]`; `[]` imports it in place) |
 | `asset_preparer`, `asset_checker` | `module:function` hooks (step 7) |
 | `native_environment`, `native_backend` | a native worker (step 2) |

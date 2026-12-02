@@ -148,6 +148,8 @@ def test_describe_prints_the_task_description_of_the_live_run_on_a_domain(tmp_pa
                                                     task_id="robodojo/stack-bowls", source_revision="abc123"))
     from kinex_sim.runtime.description import instructions
     assert instructions(stated) == {name: description[name] for name in ("instruction", "detailed_instruction")}
+    # A backend's public scene context is not instruction text.
+    assert instructions(dict(stated, context={"object": {"name": "bottle"}})) == instructions(stated)
     assert main(["describe", "--domain-id", "46", "--project", str(tmp_path)]) == 0
     output = capsys.readouterr().out
     assert '\nEpisode:\n  execution_mode: "stepped"\n' in output and '  max_steps: 1875\n' in output

@@ -12,6 +12,8 @@ default_task = "handover_block"
 ros_package = "kinex_sim_robotwin"
 environment = "robotwin"
 task_catalog = "tasks.toml"
+# Clean and Hard share native task names: launches, preparation and checks name the catalog task.
+task_selector = "catalog"
 
 # The backend's device inventory; catalog rigs must declare exactly these devices.
 [devices]

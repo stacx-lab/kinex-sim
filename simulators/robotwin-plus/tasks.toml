@@ -1,0 +1,3203 @@
+# RoboTwin 2.0-Plus: the 50 RoboTwin evaluation tasks on the ALOHA AgileX embodiment under each of Plus's
+# eight evaluation configurations (task_config/), one catalog ID per task and configuration.
+# max_steps: a stepped episode's step limit, upstream's evaluation step_lim (task_config/_eval_step_limit.yml).
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-clean"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-clean"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-clean"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-clean"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-clean"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-clean"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-clean"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-clean"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-clean"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-clean"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-clean"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-clean"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-clean"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-clean"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-clean"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-clean"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-clean"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-clean"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-clean"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-clean"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-clean"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_clean"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-vision-noise"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-vision-noise"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-vision-noise"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-vision-noise"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-vision-noise"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-vision-noise"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-vision-noise"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-vision-noise"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-vision-noise"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-vision-noise"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-vision-noise"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-vision-noise"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-vision-noise"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-vision-noise"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-vision-noise"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-vision-noise"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-vision-noise"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-vision-noise"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-vision-noise"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-vision-noise"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-vision-noise"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_vision_noise"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-light"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-light"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-light"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-light"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-light"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-light"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-light"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-light"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-light"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-light"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-light"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-light"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-light"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-light"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-light"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-light"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-light"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-light"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-light"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-light"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-light"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_light"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-camera"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-camera"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-camera"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-camera"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-camera"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-camera"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-camera"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-camera"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-camera"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-camera"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-camera"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-camera"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-camera"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-camera"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-camera"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-camera"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-camera"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-camera"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-camera"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-camera"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-camera"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_camera"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-robot-state"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-robot-state"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-robot-state"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-robot-state"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-robot-state"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-robot-state"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-robot-state"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-robot-state"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-robot-state"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-robot-state"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-robot-state"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-robot-state"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-robot-state"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-robot-state"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-robot-state"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-robot-state"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-robot-state"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-robot-state"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-robot-state"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-robot-state"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-robot-state"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_robot_state"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-background-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-background-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-background-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-background-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-background-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-background-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-background-plus"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-background-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-background-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-background-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-background-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-background-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-background-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-background-plus"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-background-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-background-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-background-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-background-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-background-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-background-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-background-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_background_plus"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-objects-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-objects-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-objects-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-objects-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-objects-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-objects-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-objects-plus"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-objects-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-objects-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-objects-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-objects-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-objects-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-objects-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-objects-plus"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-objects-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-objects-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-objects-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-objects-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-objects-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-objects-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-objects-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_objects_plus"
+
+[[tasks]]
+id = "robotwin-plus/adjust-bottle-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "adjust_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/beat-block-hammer-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "beat_block_hammer"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-rgb-aloha-agilex-language-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_rgb"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/blocks-ranking-size-aloha-agilex-language-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "blocks_ranking_size"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-alarmclock-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_alarmclock"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/click-bell-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "click_bell"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/dump-bin-bigbin-aloha-agilex-language-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "dump_bin_bigbin"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/grab-roller-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "grab_roller"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-block-aloha-agilex-language-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_block"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/handover-mic-aloha-agilex-language-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "handover_mic"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/hanging-mug-aloha-agilex-language-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "hanging_mug"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/lift-pot-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "lift_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-can-pot-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_can_pot"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-pillbottle-pad-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_pillbottle_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-playingcard-away-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_playingcard_away"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/move-stapler-pad-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "move_stapler_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-laptop-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_laptop"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/open-microwave-aloha-agilex-language-plus"
+max_steps = 1500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "open_microwave"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-diverse-bottles-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_diverse_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/pick-dual-bottles-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "pick_dual_bottles"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-left-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_left"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-a2b-right-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_a2b_right"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-basket-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-bread-skillet-aloha-agilex-language-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_bread_skillet"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-burger-fries-aloha-agilex-language-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_burger_fries"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-can-basket-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_can_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-cans-plasticbox-aloha-agilex-language-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_cans_plasticbox"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-container-plate-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_container_plate"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-dual-shoes-aloha-agilex-language-plus"
+max_steps = 600
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_dual_shoes"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-empty-cup-aloha-agilex-language-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_empty_cup"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-fan-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_fan"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-mouse-pad-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_mouse_pad"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-basket-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_basket"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-scale-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_scale"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-object-stand-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_object_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-phone-stand-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_phone_stand"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/place-shoe-aloha-agilex-language-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "place_shoe"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/press-stapler-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "press_stapler"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-bottles-dustbin-aloha-agilex-language-plus"
+max_steps = 1700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_bottles_dustbin"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/put-object-cabinet-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "put_object_cabinet"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/rotate-qrcode-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "rotate_qrcode"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/scan-object-aloha-agilex-language-plus"
+max_steps = 500
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "scan_object"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/shake-bottle-horizontally-aloha-agilex-language-plus"
+max_steps = 700
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "shake_bottle_horizontally"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-three-aloha-agilex-language-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_three"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-blocks-two-aloha-agilex-language-plus"
+max_steps = 800
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_blocks_two"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-three-aloha-agilex-language-plus"
+max_steps = 1200
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_three"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/stack-bowls-two-aloha-agilex-language-plus"
+max_steps = 900
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stack_bowls_two"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/stamp-seal-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "stamp_seal"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"
+
+[[tasks]]
+id = "robotwin-plus/turn-switch-aloha-agilex-language-plus"
+max_steps = 400
+robot = "robotwin/robotwin-aloha-agilex"
+native_task = "turn_switch"
+embodiment = "aloha-agilex"
+task_config = "demo_language_plus"

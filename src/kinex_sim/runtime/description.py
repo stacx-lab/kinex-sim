@@ -2,15 +2,17 @@
 as the backend states them after its reset (its `description`), and the episode the run initialized (`episode`).
 
 The world node states it in the run log as one line when the episode starts, and `kinex-sim describe` reads that
-line back from the live run, so describing a run never opens its episode again. Everything but `task`, `seed` and
-`episode` is instruction text for the agent; `episode` is the operator's: how the run was launched and what the
-backend initialized, which a harness checks before it hands the agent its instructions.
+line back from the live run, so describing a run never opens its episode again. Everything but `task`, `seed`,
+`episode` and `context` is instruction text for the agent; `episode` is the operator's: how the run was launched and
+what the backend initialized, which a harness checks before it hands the agent its instructions. A backend may state
+`context`: public scene facts its instructions refer to, such as RoboTwin's object descriptions, for a harness that
+words the task itself.
 """
 import json
 
 PREFIX = "task description: "
 # Keys of a task description that are not instruction text.
-OWNER_KEYS = ("task", "seed", "episode")
+OWNER_KEYS = ("task", "seed", "episode", "context")
 
 
 def task_description(task, sim, episode):

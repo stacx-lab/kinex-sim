@@ -1,7 +1,8 @@
 # RoboTwin
 
 RoboTwin 2.0 runs its 50 evaluation tasks on the ALOHA AgileX dual-arm robot in
-SAPIEN, with the clean-background `demo_clean` configuration. The integration
+SAPIEN, with the clean-background `demo_clean` configuration (Clean) and upstream's
+domain-randomized `demo_randomized` configuration (Hard). The integration
 follows RoboEnv's RoboTwin device runtime. Upstream is pinned to
 `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f`; see the
 [design and CLI guide](README.md) for shared lifecycle and timing contracts.
@@ -15,7 +16,19 @@ kinex-sim setup robotwin/handover-block-aloha-agilex --directory ../my-robotwin-
 
 `robotwin` selects `handover_block`. Task IDs keep RoboEnv's embodiment suffix,
 for example `robotwin/stack-blocks-two-aloha-agilex`; native names such as
-`stack_blocks_two` also resolve.
+`stack_blocks_two` also resolve, to Clean.
+
+[RoboTwin 2.0-Plus](robotwin-plus.md) runs the same tasks under Plus's perturbation
+configurations on its own source tree.
+
+## Hard
+
+Hard IDs add `-hard`, for example `robotwin/stack-blocks-two-aloha-agilex-hard`. A Hard
+episode is the same task under upstream's `demo_randomized`: cluttered table, random
+backgrounds, lighting and table height, and the `unseen` instruction pool
+(`eval_instruction`), with Clean's step limits. Clean and Hard share native task names,
+so the manifest's `task_selector = "catalog"` makes launches, preparation and checks
+name the catalog task; the description and episode record still name the native task.
 
 ## Seeds
 
@@ -27,8 +40,10 @@ and evaluates a seed only once its expert check passes:
 - the scene is stable;
 - setup raises no error.
 
-`simulators/robotwin/seeds.json` lists those seeds per task. The episode record names
-the one in use as `native_seed`, and a seed past the table is refused.
+`simulators/robotwin/seeds.json` lists those seeds per task for Clean, and
+`seeds-demo_randomized.json` for Hard, screened under its own configuration. The episode
+record names the one in use as `native_seed`, and a seed past the table is refused.
+Hard's table is not yet screened, so a Hard launch is refused until it is.
 
 `tools/robotwin_seeds.py` writes the table with upstream's own code:
 
@@ -51,6 +66,8 @@ interrupted run, and a larger `--count` extends the table:
 ```bash
 pixi run --frozen -e robotwin-screen install-curobo   # once
 pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --gpus 0,1,2,4
+# Hard: prepare a Hard task first, for the background textures
+pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --task-config demo_randomized --gpus 0,1,2,4
 ```
 
 ## Environment, source and assets
@@ -67,7 +84,9 @@ and seed from `ROBOENV_PLANNER_*`.
 
 Preparation mounts the pinned `TianxingChen/RoboTwin2.0` packs
 (`785feb15aa4a4f532395ad2b1d2be5f28cb561ad`): `embodiments.zip` and
-`objects.zip`, each SHA-256 pinned. Randomized background textures are excluded.
+`objects.zip`, each SHA-256 pinned. Hard tasks also mount the pinned
+`background_texture.zip` (about 11 GB), so preparing all of `robotwin` includes it;
+preparing Clean IDs alone does not.
 With `KINEX_SIM_ASSET_SEED=DIR` naming a depot of the extracted packs, they
 are verified against their archives (every member's size and CRC) and moved into
 the store instead of being downloaded.
@@ -117,7 +136,10 @@ episode at the first success, as the evaluator does; RoboTwin has no failure ter
 The [task description](devices.md#task-description)'s `instruction` is the one upstream's
 evaluation then gives its policy (`build_instruction`): drawn for the native seed from the dry
 run's episode details, among the task config's `seen` instructions (`demo_clean`), as for
-upstream's default 100-episode evaluation.
+upstream's default 100-episode evaluation. Its `context` names, from upstream's object
+descriptions, the objects that scan_object, put_object_cabinet, place_object_basket,
+place_object_scale, place_object_stand and place_a2b_left/right act on (each raw name and its
+last `seen` description) and adjust_bottle's assigned arm; other tasks state `{}`.
 
 ## Recording and checks
 

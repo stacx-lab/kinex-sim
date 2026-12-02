@@ -197,9 +197,11 @@ line of JSON, and `kinex-sim describe` prints it for the live run on a ROS domai
 printed. It reads the line back, so it opens nothing and answers at once; `--json` prints the
 JSON. Nothing is published on ROS or written to a file.
 
-The instructions are the agent's: every key but `task`, `seed` and `episode`
-(`kinex_sim.runtime.description.instructions`). The seed and `episode` are the operator's, for
-a harness to check before it hands the agent its instructions:
+The instructions are the agent's: every key but `task`, `seed`, `episode` and `context`
+(`kinex_sim.runtime.description.instructions`). A backend may state `context`, public scene
+facts its instructions refer to, for a harness that words the task itself; RoboTwin states its
+object descriptions there. The seed and `episode` are the operator's, for a harness to check
+before it hands the agent its instructions:
 
 | `episode` field | What it states |
 |---|---|

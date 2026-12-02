@@ -13,7 +13,8 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["robotwin = kinex_sim_robotwin.backend:RoboTwinSim"],
+        "kinex_sim.backends": ["robotwin = kinex_sim_robotwin.backend:RoboTwinSim",
+                               "robotwin-plus = kinex_sim_robotwin.plus:RoboTwinPlusSim"],
         "console_scripts": ["control_demo = kinex_sim_robotwin.demos.control:main"],
     },
 )
