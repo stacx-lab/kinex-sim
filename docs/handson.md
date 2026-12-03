@@ -3,7 +3,7 @@
 HandsOn runs its 66 dexterous-manipulation tasks on two ROKAE AR5 arms with Wuji hands
 in Isaac Sim 5.1 and Isaac Lab, as its official PhysX evaluator builds them: Core-50
 (`t01`–`t50`) and Transfer-16 (`eval_comb01..06`, `eval_gen01..07`, `eval_flex01..03`).
-Upstream is pinned to `c9598b53fc2a01355e74837de397bd7b2b1ab602`, with Isaac Lab v2.3.2
+Upstream is pinned to `879b5344bfbfd432c6b9627c3d0f7249587f0b9c`, with Isaac Lab v2.3.2
 (`isaac-sim/IsaacLab@37ddf626`) as a nested source. See the [design and CLI
 guide](README.md) for shared lifecycle and timing contracts, and [HandsOn: known
 environment issues](handson-known-issues.md) for what is known to be wrong or surprising in
@@ -55,14 +55,15 @@ issues](handson-known-issues.md) gives the rule, the evidence and the rest.
 ## Episodes
 
 A launch builds the episode as upstream's `handson/evaluation/native.py:run_episode` does:
-- **Seed:** the launch's seed `k`, from 0 to 9, names the task's `k`-th native seed that a
-  pre-screen accepted (see [Seeds and the settle gate](#seeds-and-the-settle-gate)). For 16
-  Core tasks the native seed selects a setting and derives the reset seed.
+- **Seed:** the launch's seed `k` (0, 1, 2, …) is the task's candidate `k` of upstream's
+  `handson-eval-v1` protocol and runs at that candidate's public seed (see [Seeds and the
+  settle gate](#seeds-and-the-settle-gate)). For 16 Core tasks the public seed selects a
+  setting and derives the reset seed.
 - **Task contract:** the task's frozen contract replaces every `HANDSON_*` variable.
 - **Scene:** construction converts the task's MJCF scene into the run directory (about
   0.5 GB, removed when the run stops).
-- **Settle gate:** after the reset, a stable-origin gate settles the scene. The pre-screen
-  kept only native seeds it accepts.
+- **Settle gate:** after the reset, a stable-origin gate settles the scene. A candidate it
+  rejects fails the launch, and upstream's protocol skips it.
 - **Instruction:** the seeded instruction (canonical or paraphrased). Its `prompt` is the
   [task description](devices.md#task-description)'s `instruction`; the whole binding is
   upstream's `handson/PROMPT.json` receipt in the run's directory (`.cache/kinex-sim/runs/<id>/`).
@@ -101,24 +102,37 @@ diagnostic, as the evaluator does.
 
 ## Seeds and the settle gate
 
-Every task has ten seeds, 0–9. Seed `k` names the task's `k`-th native seed in
-`simulators/handson/seeds.json`, the table of a pre-screen. The pre-screen tried each task's
-native seeds in the order 0, 1, 2, … and kept the first ten that it accepts: upstream's
-settle gate accepts the reset, and every task body the native environment exposes ends the
-gate within 2 cm of where the reset put it. The gate checks only that the scene comes to
-rest. At native seed 0, for example, it accepts `t09_insert_peg` although its socket tray
-slides 6 cm while settling; across the gate, bodies that stay in place move at most a few
-millimetres. Both checks are deterministic, so a kept seed starts on every
-launch as it did in the screen. The table also records why each native seed before the last
-kept one was rejected: `settle_gate`, or `scene` with the bodies that moved. A seed outside
-0–9 fails the launch, as does a native seed that the gate rejects on another machine; neither
-is replaced. The episode record's `seed` is the launch's seed and `native_seed` the native one.
+Upstream's evaluation protocol, `handson-eval-v1` (`handson/evaluation/leaderboard.py` and
+`suite.py`), fixes the episodes it runs. Every task has one public, ordered list of candidates;
+candidate `i` runs at seed `sha256(["handson-eval-v1", "public", task, i])`, which selects the
+setting, reset layout, camera jitter, goal and instruction. A task's trials are its first
+candidates in that order whose reset succeeds. When the native reset raises
+`RecordingOriginStabilityError` before the policy acts, as the settle gate does, the candidate is
+skipped and the next one takes its trial; any other error is an error, never a skip. A task
+examines at most twice its planned trials. The `zero_shot` track, the one for prompted agents,
+plans ten trials per task.
 
-A native seed samples the layout, the table height and, where a task has one, its goal. `t24`
+A launch's seed `k` is the task's candidate `k`: it runs at that candidate's public seed, as
+upstream's evaluator runs `--seed public_seed(task, k)`. Any seed 0 or above launches; a
+`zero_shot` run of ten trials examines at most candidates 0–19. When the settle gate rejects the
+reset, the launch fails at once and is not replaced:
+
+```text
+WorkerError: native ResetRejected: upstream rejects the reset of t24_place_ball_in_bowl seed 1
+(initial_geometry_gate), a candidate its protocol skips; launch seed 2: ...
+```
+
+A harness that runs trials as upstream's suite does launches seeds 0, 1, 2, … in order and
+skips a launch that fails with `ResetRejected`, and no other, so a task's trials are its first
+accepted candidates. Which resets a GPU rejects can differ between machines, which upstream
+allows for. The episode record's `seed` is the candidate and `native_seed` its public seed,
+which `kinex-sim describe` states under `initialization`.
+
+A seed samples the layout, the table height and, where a task has one, its goal. `t24`
 always asks for the tennis ball and `t26` for the apple: only the constructor overrides of
 upstream's archived paper trials choose their targets, and kinex-sim does not use those
-trials. For the 16 tasks in upstream's `settings.json`, the native seed selects a setting and
-derives the reset seed. The instruction is fixed by task, native seed and goal: canonical for
+trials. For the 16 tasks in upstream's `settings.json`, the seed selects a setting and
+derives the reset seed. The instruction is fixed by task, seed and goal: canonical for
 about one seed in five, else one of 32 paraphrases. The task description holds only
 `PROMPT.json`'s `prompt`. Its `canonical_prompt` (the unparaphrased instruction), `goal` and
 `native_goal_readback` must not reach the agent; `eval_gen05`'s readback also gives the
@@ -136,35 +150,27 @@ knobs' initial angles. Every receipt in `<run>/handson/` is the judge's, not the
 The settle gate is upstream's, per task contract: a frozen stable-origin gate for 34 Core
 tasks, a checker-boundary gate for `t01`, `t15` and `t38`, and the current gate with its
 defaults for Transfer-16. Thirteen tasks have no settle gate: `t05`, `t12`, `t13`, `t20`, `t21`,
-`t30`, `t31`, `t32`, `t37`, `t42`, `t43`, `t45` and `t46`. It rejects a seed whose reset
-drifts more than 5 mm or 3° while settling, penetrates, or does not come to rest in time.
+`t30`, `t31`, `t32`, `t37`, `t42`, `t43`, `t45` and `t46`. It rejects a reset that drifts more
+than 5 mm or 3° while settling, penetrates, or does not come to rest in time. The checker-boundary
+gate fails with an ordinary error, not a rejection, so upstream's protocol does not skip it.
+The gate checks only that the scene comes to rest: it accepted `t09_insert_peg` at native seed 0
+although its socket tray slid 6 cm while settling ([known issues](handson-known-issues.md)).
 
-The screen reset 698 native seeds and rejected 38, in 14 tasks; the other 52 tasks keep native
-seeds 0–9. The same native seeds fail across tasks: 4 in 12 tasks, 6 in 10 and 8 in 7. `t23`
-and `t27` reject five seeds each (`t27` keeps native seeds up to 14), `eval_gen07` four, and
-`t09`'s native seed 0 is the only rejection of the scene check. Upstream rejects reset
-candidates too: in its archive of 45,000 accepted paper trials, 4.8 % of candidates were
-rejected, most for `t27`, `t23` and `t07`, and its campaign replaced each with the next
-candidate. Its public evaluator replaces none.
+*Measured* at the pin on one 8-GPU host, one reset per candidate in a process of its own: of
+570 candidates in 56 tasks, the gate rejected 23 (4.0 %), 21 for their initial geometry and 2
+for a stability timeout. `t27` rejected 8 of 18, `t23` and `t25` 3 of 13 each, `t07` 2 of 12,
+and `t04`, `t14`, `t19`, `t24`, `t26`, `t33` and `eval_comb03` one each; no candidate raised
+another error. A reset took 51 s at the median. On that host
+`t24`'s candidate 1 is rejected (its scene drifts 7.4 mm while settling), so seed 1 of `t24`
+fails to launch there.
 
-The table is the output of `tools/handson_seeds.py`:
-
-```bash
-pixi run --frozen -e handson-native env PYTHONPATH=src:simulators/handson:.runtime/handson \
-    python tools/handson_seeds.py --gpus 0,1,2,3,4,5,6,7 --per-gpu 2
-```
-
-It resets each candidate once in a process of its own, as a launch does but without ROS, and
-rewrites the table after every verdict. A rerun screens only what is missing, so it resumes an
-interrupted screen; `--count` extends every task to more seeds and `--tasks` narrows it. A
-reset whose error is not a verdict runs once more, and a second error leaves its task
-incomplete. Each GPU starts one reset at a time, and only while it has `--min-free-gb` (22 GB)
-free. Every run's detail goes to `seeds.json.log.jsonl`, which is not committed.
-
-Upstream's leaderboard (`docs/leaderboard.md` at the pin) also ranks two prompted agents on a
-palm-and-finger interface like kinex-sim's, GPT-6 and Fable 5.2, over ten fixed trials per
-task with a budget of model calls rather than steps. Its trials are not these seeds, so the
-two sets of results are not directly comparable.
+Upstream's leaderboard (`docs/leaderboard.md` at the pin) ranks three prompted agents, GPT-6,
+GPT-6.2 Astra and Fable 5.2, on a palm-and-finger interface like kinex-sim's, except that its
+`move_eef` plans the timing of each move, over ten trials per task with a budget of model calls
+rather than steps. Their results name ten fixed trials
+per task but no seeds, so their episodes need not be the protocol's trials. A submission to the
+`zero_shot` track runs the protocol's trials, but through upstream's own evaluator and its
+policy transports, not through kinex-sim.
 
 
 ## Devices
@@ -216,9 +222,17 @@ which predate the hold, and the five Core tasks upstream exempts from it (`t11`,
 Hands are `joint` devices of 20 joints, `<side>_finger1_joint1`..`<side>_finger5_joint4`.
 The order is finger-major from the thumb, the order of EEF52's hand20 values. Targets are
 absolute joint positions in radians that pass through the native hand path, including its
-target slewing. The rig `handson/handson-rokae-wuji`:
+target slewing. A hand's stop keeps the finger targets applied so far (the reset posture
+before the first command), as a gripper's keeps its grip under Kinex's grip contract: fingers
+stalled on an object sit short of their targets, so holding their measured posture would loosen
+the grasp, and Kinex stops every device a failed invocation commanded. The rig
+`handson/handson-rokae-wuji`:
 - holds the arm chains and hand trees from upstream's robot MJCF;
 - ends each arm at `palm` (`<side>_palm_link`), the pose EEF52 and `pose_target` command;
+- ends each finger at `<side>_finger<n>_tip`, the hand's `tip_links`: the fingertip centre of
+  upstream's task checks (`_wuji_fingertip_positions`), fixed in the distal link 3.13 cm along
+  it for the thumb and 2.67 cm for the other fingers, about 2 mm inside the fingertip's end, and
+  turned as that link. Kinex's FK and IK take a fingertip by name, `position_only` for a point;
 - mounts each hand and wrist camera on its arm's `palm`.
 
 Cameras are RGB and render through upstream's three-view RTX capture: its exposure per
@@ -268,5 +282,6 @@ pixi run --frozen -e handson-native env PYTHONPATH=src:simulators/handson:.runti
 The native checks drive both palms by pose and check, per task, that the exported workspace
 commands exactly the arms upstream drives, and that each camera's image lines up with the
 geometry its profile states. `tests/kinex/native/test_handson.py` (with `KINEX_PYTHON`)
-compares the exported workspace of `t24` at seed 0 (palm FK, the arm base mounts, fingertips
-and drawn camera mounts) with Isaac.
+compares the exported workspace of `t24` at seed 0 (palm FK, the arm base mounts, the distal
+finger links, the fingertips against upstream's own `_wuji_fingertip_positions`, and the drawn
+camera mounts) with Isaac.

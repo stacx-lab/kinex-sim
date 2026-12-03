@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- HandsOn Wuji right hand from rokae_wuji1_right.xml: base_link is the right_palm_link body frame. -->
+<!-- HandsOn Wuji right hand from rokae_wuji1_right.xml: base_link is the right_palm_link body frame, and each right_finger<n>_tip the fingertip centre in its distal link. -->
 <robot name="wuji_right_hand">
   <link name="base_link"/>
   <link name="right_finger1_link1"/>
@@ -22,6 +22,11 @@
   <link name="right_finger5_link2"/>
   <link name="right_finger5_link3"/>
   <link name="right_finger5_link4"/>
+  <link name="right_finger1_tip"/>
+  <link name="right_finger2_tip"/>
+  <link name="right_finger3_tip"/>
+  <link name="right_finger4_tip"/>
+  <link name="right_finger5_tip"/>
   <joint name="right_finger1_joint1" type="revolute">
     <parent link="base_link"/>
     <child link="right_finger1_link1"/>
@@ -161,5 +166,30 @@
     <origin xyz="0 -0.0002 0.0295" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
     <limit lower="-0.4683" upper="1.5735" effort="100" velocity="10"/>
+  </joint>
+  <joint name="right_finger1_tip_joint" type="fixed">
+    <parent link="right_finger1_link4"/>
+    <child link="right_finger1_tip"/>
+    <origin xyz="-0.00105 -0.0002 0.0313" rpy="0 0 0"/>
+  </joint>
+  <joint name="right_finger2_tip_joint" type="fixed">
+    <parent link="right_finger2_link4"/>
+    <child link="right_finger2_tip"/>
+    <origin xyz="-0.00105 0.0002 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="right_finger3_tip_joint" type="fixed">
+    <parent link="right_finger3_link4"/>
+    <child link="right_finger3_tip"/>
+    <origin xyz="-0.00104909 0.00020104 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="right_finger4_tip_joint" type="fixed">
+    <parent link="right_finger4_link4"/>
+    <child link="right_finger4_tip"/>
+    <origin xyz="-0.00105961 0.000190451 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="right_finger5_tip_joint" type="fixed">
+    <parent link="right_finger5_link4"/>
+    <child link="right_finger5_tip"/>
+    <origin xyz="-0.00104464 0.00021131 0.0267" rpy="0 0 0"/>
   </joint>
 </robot>

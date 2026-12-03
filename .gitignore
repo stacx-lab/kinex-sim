@@ -19,9 +19,7 @@ third_party/
 
 recordings/
 
-# Seed screens (HandsOn, RoboTwin): per-run detail and the table while it is rewritten
-simulators/handson/seeds.json.log.jsonl
-simulators/handson/seeds.json.partial
+# RoboTwin's seed screen: per-run detail and the table while it is rewritten
 simulators/robotwin/seeds.json.log.jsonl
 simulators/robotwin/seeds.json.partial
 simulators/robotwin/seeds.json.*.stderr

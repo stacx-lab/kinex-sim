@@ -72,8 +72,9 @@ stepped run has a budget; a realtime run replies NaN for both. Realtime observes
 advances only for a pending wait; shutdown interrupts it. Commands are
 validated on the simulator owner thread; invalid ones are logged and keep the held
 target. A device's `stop` holds the measured position, a gripper's keeps its applied grip
-target so a held object stays gripped (Kinex's grip contract), and a base's commands zero
-velocity; each stop is created after its command subscription, so a client that
+target so a held object stays gripped (Kinex's grip contract), a joint group a backend marks
+`keep_target` (HandsOn's hands) keeps its applied joint targets for the same reason, and a
+base's commands zero velocity; each stop is created after its command subscription, so a client that
 discovered `stop` reaches the device.
 Joint states and CameraInfo use transient-local reliable QoS. Images are reliable
 and volatile and render only for subscribers: once per camera sample (30 Hz of

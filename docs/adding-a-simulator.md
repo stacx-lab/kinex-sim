@@ -170,6 +170,9 @@ Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). Its docstring is
   - A joint group with a tip and `joint_targets` reports its tip's pose, `tip_pose(group)`.
   - A group with `targets=False` serves no target topic: only the backend's [actions](#actions)
     command it.
+  - A joint group with `keep_target` stops at its applied target, as a gripper does, not at its
+    measured positions: a hand, whose measured posture on an object would loosen its grasp. Give
+    its rig device `rigs.joint(..., keep_target=True)` so the profile's stop says so.
 - **Devices.** `devices` comes from `device_inventory(layout, cameras, depth=...)`. Each camera
   provides:
   - `intrinsics(camera)` (width, height, fx, fy, cx, cy in ROS pixel centres);
@@ -256,8 +259,10 @@ upstream's evaluation script, not only its environment, and match each item:
    - LIBERO: initial state k;
    - ABC: world k's seed;
    - BEHAVIOR: test instance k;
+   - HandsOn: candidate k of its `handson-eval-v1` protocol. A candidate its settle gate rejects
+     fails the launch as `ResetRejected`, and the caller skips it, as upstream's suite does;
    - RoboTwin: the k-th seed its expert check accepts. When that needs a screen, write a tool and a
-     committed table: `tools/robotwin_seeds.py`, `tools/handson_seeds.py`.
+     committed table: `tools/robotwin_seeds.py`.
 6. **Start.** Run the evaluator's own settle and initialization steps, with its seeding.
 
 Prove the items with native tests that drive an independent upstream environment the same way and

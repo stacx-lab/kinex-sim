@@ -37,10 +37,24 @@ def home(side):
     return [sign * q for sign, q in zip(signs, right)]
 
 
+def fingertips():
+    """Upstream's fingertip centres by side, {<side>_finger<n>_tip: (<side>_finger<n>_link4, offset in that link)}:
+    the points its task checks take as the fingertips (_wuji_fingertip_positions), from the tables of
+    abc_collection_env, which its frozen bases copy."""
+    source = ast.parse((PACKAGE / "sim/isaaclab/abc_collection_env.py").read_text())
+    tables = {node.targets[0].id: node.value for node in source.body
+              if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)}
+    # Each value is (link, np.asarray([x, y, z], ...)).
+    return {side: {key.value: (value.elts[0].value, ast.literal_eval(value.elts[1].args[0]))
+                   for key, value in zip(table.keys, table.values)}
+            for side, table in (("right", tables["_B02_WUJI_FINGERTIP_LOCAL_OFFSETS"]),
+                                ("left", tables["_B02_WUJI_LEFT_FINGERTIP_LOCAL_OFFSETS"]))}
+
+
 def main():
     cameras = current()["cameras"]  # the default profile
     devices = {"world": rigs.world("World time and waits of a bimanual assembly station.")}
-    files = {}
+    files, tips = {}, fingertips()
     for side in SIDES:
         model = mujoco.MjModel.from_xml_path(str(PACKAGE / f"sim/envs/xmls/rokae_wuji1_{side}.xml"))
         data = mujoco.MjData(model)
@@ -58,14 +72,20 @@ def main():
             f"HandsOn ROKAE AR5 {side} arm from rokae_wuji1_{side}.xml link0_{side}..{palm}; palm is "
             f"the {palm} body frame.", tip="palm")
         joints = [f"{side}_finger{finger}_joint{joint}" for finger in range(1, 6) for joint in range(1, 5)]
+        if list(tips[side]) != [f"{side}_finger{finger}_tip" for finger in range(1, 6)]:
+            raise ValueError(f"upstream's {side} fingertips are {list(tips[side])}")
         devices[f"{side}_hand"] = rigs.joint(
             f"{side}_hand",
-            f"Wuji 20-joint {side} hand; finger1 is the thumb and finger5 the little finger.",
+            f"Wuji 20-joint {side} hand; finger1 is the thumb and finger5 the little finger. Each finger ends at "
+            f"{side}_finger<n>_tip, its fingertip centre, about 2 mm inside the end of the fingertip and turned as "
+            "its distal link.",
             joints, [float(np.clip(0., *model.joint(joint).range)) for joint in joints],
-            rigs.frame(f"{side}_arm:palm", (0, 0, 0), (0, 0, 0, 1)), tip=None, model="hand.urdf")
+            rigs.frame(f"{side}_arm:palm", (0, 0, 0), (0, 0, 0, 1)), tip=None, model="hand.urdf",
+            keep_target=True, tip_links=list(tips[side]))
         files[f"devices/{side}_hand/hand.urdf"] = rigs.mujoco_tree(
             model, palm, f"wuji_{side}_hand",
-            f"HandsOn Wuji {side} hand from rokae_wuji1_{side}.xml: base_link is the {palm} body frame.")
+            f"HandsOn Wuji {side} hand from rokae_wuji1_{side}.xml: base_link is the {palm} body frame, and each "
+            f"{side}_finger<n>_tip the fingertip centre in its distal link.", tips=tips[side])
         camera = f"{side}_camera"
         spec = cameras[CAMERAS[camera]]
         devices[camera] = rigs.camera(

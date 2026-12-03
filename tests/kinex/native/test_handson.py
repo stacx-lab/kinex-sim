@@ -63,12 +63,17 @@ def test_rig_matches_native_palms_fingers_and_cameras(tmp_path, sim):
             np.testing.assert_allclose(in_world[0], measured[0], atol=1e-4)
             np.testing.assert_allclose(in_world[1], measured[1], atol=1e-4)
             hand = compose(palm, rig.mount(f"{side}_hand"))
+            fingertips = sim.native("fingertips", side)  # upstream's own fingertip centres
             for finger in range(1, 6):
                 link = f"{side}_finger{finger}_link4"
                 expected = compose(hand, rig.link(f"{side}_hand", q[offset + 7:offset + 27], link))
                 measured = sim.native("link_pose", side, link)
                 np.testing.assert_allclose(expected[0], measured[0], atol=1e-4)
                 np.testing.assert_allclose(expected[1], measured[1], atol=1e-4)
+                tip = f"{side}_finger{finger}_tip"
+                expected = compose(hand, rig.link(f"{side}_hand", q[offset + 7:offset + 27], tip))
+                np.testing.assert_allclose(expected[1], fingertips[tip], atol=1e-4)
+                np.testing.assert_allclose(expected[0], measured[0], atol=1e-4)  # turned as its distal link
         sim.render("head_camera")  # a capture places every camera at its drawn mount
         for camera, expected in (("head_camera", rig.mount("head_camera")),
                                  ("left_camera", compose(palms["left"], rig.mount("left_camera"))),

@@ -1,6 +1,15 @@
+import ast
+from pathlib import Path
 import re
+import xml.etree.ElementTree as ET
+
+import numpy as np
+import pytest
+import yaml
 
 from kinex_sim.catalog import resolve, simulator, tasks
+
+ROOT = Path(__file__).resolve().parents[4]
 
 
 def test_catalog_holds_core_50_and_transfer_16_on_one_rig():
@@ -23,3 +32,36 @@ def test_manifest_runs_isaac_lab_in_a_native_worker():
         ("third_party/IsaacLab", ["source/isaaclab"])]
     assert set(config["devices"]) == {f"{side}_{part}" for side in ("left", "right")
                                       for part in ("arm", "hand", "camera")} | {"head_camera"}
+
+
+def test_each_finger_ends_at_upstreams_fingertip_centre():
+    """The rig's <side>_finger<n>_tip links are the fingertip centres upstream's task checks use
+    (_wuji_fingertip_positions): fixed to the distal link at the offset of every copy of its tables, unturned."""
+    source = ROOT / ".runtime/handson/handson/handson/sim/isaaclab"
+    if not source.is_dir():
+        pytest.skip("needs kinex-sim prepare handson")
+    copies = []
+    for path in sorted(source.glob("*.py")):
+        if "FINGERTIP_LOCAL_OFFSETS" not in path.read_text():
+            continue
+        table = {}
+        for node in ast.parse(path.read_text()).body:
+            if (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name)
+                    and node.targets[0].id.endswith("FINGERTIP_LOCAL_OFFSETS")):
+                table.update({key.value: (value.elts[0].value, ast.literal_eval(value.elts[1].args[0]))
+                              for key, value in zip(node.value.keys, node.value.values)})
+        copies.append(table)
+    assert len(copies) >= 7 and all(table == copies[0] for table in copies)  # the shared base and frozen bases
+    devices = ROOT / "catalog/robots/handson/handson-rokae-wuji/devices"
+    for side in ("right", "left"):
+        tips = [f"{side}_finger{n}_tip" for n in range(1, 6)]
+        profile = yaml.safe_load((devices / f"{side}_hand/profile.yaml").read_text())
+        assert profile["model"]["tip_links"] == tips
+        joints = {joint.find("child").get("link"): joint
+                  for joint in ET.parse(devices / f"{side}_hand/hand.urdf").getroot().findall("joint")}
+        for tip in tips:
+            link, offset = copies[0][tip]
+            joint = joints[tip]
+            assert (joint.get("type"), joint.find("parent").get("link")) == ("fixed", link)
+            np.testing.assert_allclose(np.fromstring(joint.find("origin").get("xyz"), sep=" "), offset, atol=1e-12)
+            assert joint.find("origin").get("rpy") == "0 0 0"

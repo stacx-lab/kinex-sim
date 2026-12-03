@@ -55,6 +55,33 @@ def test_a_gripper_stop_keeps_its_grip_target_where_an_arm_stop_holds_the_measur
     assert commands.action(2).tolist()[0] == 1.
 
 
+def test_a_keep_target_stop_keeps_the_applied_joint_targets():
+    """A hand's stop keeps the finger targets applied so far, the last its trajectory sampled, as a gripper's does:
+    holding the measured posture at a contact would loosen the grasp. Before any command it keeps the reset
+    posture."""
+    layout = ActionLayout(("f1", "f2"), (CommandGroup("hand", (0, 1), (0., 0.), (1.6, 1.6), keep_target=True),))
+    commands = CommandBuffer(layout, [.1, .1])  # the reset posture
+    commands.stop("hand", [.2, .3])
+    assert commands.action(0).tolist() == [.1, .1]
+    commands.set_group("hand", [1.4, 1.4])  # close, and the fingers stall on an object
+    commands.stop("hand", [.9, .8])
+    assert commands.action(1).tolist() == [1.4, 1.4]
+    commands.set_trajectory("hand", 1, [2.], [[0., 0.]])  # open over 2 s, stopped halfway
+    assert commands.action(2).tolist() == pytest.approx([.7, .7])
+    commands.stop("hand", [.9, .9])
+    assert commands.action(4).tolist() == pytest.approx([.7, .7])
+
+
+@pytest.mark.parametrize("group", [
+    CommandGroup("g", (0,), (0.,), (1.,), scalar=True, keep_target=True),
+    CommandGroup("g", (0, 1, 2), (0.,) * 3, (1.,) * 3, velocity=True, keep_target=True),
+    CommandGroup("g", (0,), (0.,), (1.,), tip="palm", keep_target=True),
+])
+def test_keep_target_is_only_for_joint_groups(group):
+    with pytest.raises(ValueError, match="invalid command group"):
+        ActionLayout(("a", "b", "c"), (group,))
+
+
 def test_targets_within_a_tolerance_of_a_limit_are_held_at_it():
     """A measured position slightly past a limit, or a client's interpolation rounding past one, is a valid target;
     anything further out is still refused whole."""

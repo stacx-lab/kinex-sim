@@ -1,5 +1,5 @@
 <?xml version="1.0"?>
-<!-- HandsOn Wuji left hand from rokae_wuji1_left.xml: base_link is the left_palm_link body frame. -->
+<!-- HandsOn Wuji left hand from rokae_wuji1_left.xml: base_link is the left_palm_link body frame, and each left_finger<n>_tip the fingertip centre in its distal link. -->
 <robot name="wuji_left_hand">
   <link name="base_link"/>
   <link name="left_finger1_link1"/>
@@ -22,6 +22,11 @@
   <link name="left_finger5_link2"/>
   <link name="left_finger5_link3"/>
   <link name="left_finger5_link4"/>
+  <link name="left_finger1_tip"/>
+  <link name="left_finger2_tip"/>
+  <link name="left_finger3_tip"/>
+  <link name="left_finger4_tip"/>
+  <link name="left_finger5_tip"/>
   <joint name="left_finger1_joint1" type="revolute">
     <parent link="base_link"/>
     <child link="left_finger1_link1"/>
@@ -161,5 +166,30 @@
     <origin xyz="0 -0.0002 0.0295" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
     <limit lower="-0.4683" upper="1.5735" effort="100" velocity="10"/>
+  </joint>
+  <joint name="left_finger1_tip_joint" type="fixed">
+    <parent link="left_finger1_link4"/>
+    <child link="left_finger1_tip"/>
+    <origin xyz="-0.00105 0.0002 0.0313" rpy="0 0 0"/>
+  </joint>
+  <joint name="left_finger2_tip_joint" type="fixed">
+    <parent link="left_finger2_link4"/>
+    <child link="left_finger2_tip"/>
+    <origin xyz="-0.0010521 0.000210869 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="left_finger3_tip_joint" type="fixed">
+    <parent link="left_finger3_link4"/>
+    <child link="left_finger3_tip"/>
+    <origin xyz="-0.0010504 0.000202672 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="left_finger4_tip_joint" type="fixed">
+    <parent link="left_finger4_link4"/>
+    <child link="left_finger4_tip"/>
+    <origin xyz="-0.00104998 0.000202557 0.0267" rpy="0 0 0"/>
+  </joint>
+  <joint name="left_finger5_tip_joint" type="fixed">
+    <parent link="left_finger5_link4"/>
+    <child link="left_finger5_tip"/>
+    <origin xyz="-0.00105041 0.000201047 0.0267" rpy="0 0 0"/>
   </joint>
 </robot>

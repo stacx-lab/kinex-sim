@@ -72,9 +72,9 @@ def test_handson_graph_serves_its_devices_from_a_native_worker(tmp_path, monkeyp
             node.create_subscription(kind, topic, lambda msg, k=key: last.update({k: msg}), STREAM_QOS)
         arm_target = node.create_publisher(MultiDOFJointTrajectory, "left_arm/pose_target", 1)
         hand_target = node.create_publisher(JointTrajectory, "right_hand/joint_target", 1)
-        stop = node.create_client(Trigger, "left_arm/stop")
+        stop, hand_stop = (node.create_client(Trigger, f"{name}/stop") for name in ("left_arm", "right_hand"))
         graph.until(lambda: arm_target.get_subscription_count() and hand_target.get_subscription_count()
-                    and stop.service_is_ready())
+                    and stop.service_is_ready() and hand_stop.service_is_ready())
         assert graph.wait(.2, WAIT_S).success
         graph.until(lambda: all(k in last for k in ("arm", "palm", "hand", "info", "spectator")))
         assert last["arm"].name == [f"joint{i}_left" for i in range(1, 8)]
@@ -110,6 +110,8 @@ def test_handson_graph_serves_its_devices_from_a_native_worker(tmp_path, monkeyp
         assert np.linalg.norm(np.subtract(pose(last["palm"])[:3], goal[:3])) < .01
         assert abs(last["hand"].position[4] - hand[4]) < .1
         assert graph.call(stop, Trigger.Request()).success
+        stopped = graph.call(hand_stop, Trigger.Request())  # a hand keeps its fingers' targets, so a grasp holds
+        assert stopped.success and stopped.message == "keeping the applied target"
         image, _ = graph.frame("left_camera", timeout=WAIT_S)
         assert image.header.frame_id == "left_camera/base" and (image.width, image.height) == (848, 480)
         assert np.frombuffer(bytes(image.data), np.uint8).std() > 1

@@ -3,14 +3,15 @@ only the arms and hands upstream drives.
 
 The catalog rig holds the default camera profile at its nominal mounts. A task and seed change each camera's
 intrinsics to the task's profile and its mount by the episode's drawn offset (kinex_sim_handson.cameras), at the
-native seed the launch's seed names (seeds.json). In the HELD tasks the left arm and hand declare no commands.
+public seed of the candidate the launch's seed names (kinex_sim_handson.seeds). In the HELD tasks the left arm and
+hand declare no commands.
 """
 from pathlib import Path
 import sys
 
 from kinex_sim.catalog.cameras import clean, color
-from .cameras import CAMERAS, camera_seed, contract, distortion, lens, matrix_xyzw, mounts, offsets
-from .seeds import screened_seed
+from .cameras import CAMERAS, camera_seed, contract, distortion, lens, mounts, offsets
+from .seeds import native_seed
 
 PARENTS = {"head_camera": "world:base", "left_camera": "left_arm:palm", "right_camera": "right_arm:palm"}
 # Single-arm tasks whose control path holds the left arm and hand at home and never asks for their targets
@@ -23,12 +24,13 @@ HELD = ("eval_comb01_cover_pitcher_and_box", "eval_gen01_cover_lunchbox", "eval_
 def profiles(runtime, task, seed, catalog=None):
     """Profile changes by device for a task and launch seed: each camera's color geometry (its pinhole and lens)
     and base frame, and in a HELD task no command operations on the left arm and hand."""
+    from scipy.spatial.transform import Rotation
     source = Path(runtime) / "handson"
     if not (source / "handson/evaluation/camera_contracts.py").is_file():
         raise ValueError("HandsOn's cameras need its upstream source; run kinex-sim prepare handson")
     if str(source) not in sys.path:  # pure-Python upstream modules; nothing imports Isaac
         sys.path.append(str(source))
-    native = screened_seed(task, seed)
+    native = native_seed(task, seed)
     value = contract(task)
     mount = mounts(value, offsets(task, camera_seed(task, native)))
     result = {}
@@ -39,7 +41,8 @@ def profiles(runtime, task, seed, catalog=None):
         result[device] = {
             "color": geometry,
             "frames": {"base": {"translation_m": [clean(v) for v in mount[device][:3, 3]],
-                                "rotation_xyzw": [clean(v) for v in matrix_xyzw(mount[device][:3, :3])],
+                                "rotation_xyzw": [clean(v) for v in Rotation.from_matrix(
+                                    mount[device][:3, :3]).as_quat(canonical=True)],  # w >= 0, as the rig's
                                 "parent": PARENTS[device]}}}
     if task in HELD:
         result["left_arm"] = {"operations": {"pose_target": None, "stop": None}}

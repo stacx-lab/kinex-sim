@@ -46,6 +46,8 @@ class Actuator:
         self.group = next(g for g in node.sim.layout.groups if g.name == spec.source)
         if self.group.scalar:
             self.stopped = 'keeping the grip target'  # the command buffer keeps a gripper's applied target
+        elif self.group.keep_target:
+            self.stopped = 'keeping the applied target'  # and a keep_target group's, such as a hand's
         self.indices = list(self.group.indices)
         self.names = [node.sim.layout.joint_names[i] for i in self.indices]
         callbacks = ReentrantCallbackGroup()

@@ -1,6 +1,6 @@
 # HandsOn: known environment issues
 
-This page lists the problems known in HandsOn's 66 dexterous-manipulation tasks as kinex-sim runs them: upstream `TsinghuaC3I/HandsOn` pinned at `c9598b53fc2a01355e74837de397bd7b2b1ab602`, in Isaac Sim 5.1 and Isaac Lab v2.3.2, with Core-50 (`t01`–`t50`) and Transfer-16 (`eval_comb01..06`, `eval_gen01..07`, `eval_flex01..03`). Upstream's only commit after `fee28452`, where these were found, publishes its leaderboard and changes no simulation code, so every upstream entry still holds. [HandsOn](handson.md) describes how kinex-sim runs the simulator, including the corrections preparation applies. Problems of a harness that runs agents, outside this repository, are not listed.
+This page lists the problems known in HandsOn's 66 dexterous-manipulation tasks as kinex-sim runs them: upstream `TsinghuaC3I/HandsOn` pinned at `879b5344bfbfd432c6b9627c3d0f7249587f0b9c`, in Isaac Sim 5.1 and Isaac Lab v2.3.2, with Core-50 (`t01`–`t50`) and Transfer-16 (`eval_comb01..06`, `eval_gen01..07`, `eval_flex01..03`). Upstream's commits after `fee28452`, where these were found, publish its leaderboard and its `handson-eval-v1` evaluation protocol and change no simulation code, so every upstream entry still holds. [HandsOn](handson.md) describes how kinex-sim runs the simulator, including the corrections preparation applies. Problems of a harness that runs agents, outside this repository, are not listed.
 
 ## What kinex-sim fixes
 
@@ -19,7 +19,7 @@ kinex-sim reproduces the pinned evaluator: its physics, success and failure, bud
 - *inferred*: reasoning from measured or read facts, not itself run;
 - *recorded*: seen in recorded agent episodes, with counts.
 
-Unless stated otherwise, native runs used seed 0. A *positive control* is a scripted native test that reached the task's own success through client commands only, with no state written.
+Seeds here are native seeds, the seed upstream's evaluator takes, not a launch's seed, which is a `handson-eval-v1` candidate number ([HandsOn](handson.md#seeds-and-the-settle-gate)). Unless stated otherwise, native runs used native seed 0. A *positive control* is a scripted native test that reached the task's own success through client commands only, with no state written.
 
 **Paths.** Upstream paths are relative to `.runtime/handson/handson/handson/`, the prepared upstream package (for example `sim/isaaclab/p002_contract.py:64`). Upstream's repository-level `configs/` and `docs/` are relative to `.runtime/handson/`. Isaac Lab paths are relative to `.runtime/handson/third_party/IsaacLab/source/isaaclab/isaaclab/`. *The instruction bank* is upstream's `tasks/assets/language_bank.json`, from which each episode's instruction is drawn. *The config prompt* is the `prompt` of upstream's `configs/multi_task/<task>.yaml`, a separate text; where it states a rule the instruction bank omits, the entry says so.
 
@@ -49,8 +49,8 @@ Nothing has been reported to HandsOn yet. Section 14 lists the reports worth fil
 | 2.6 | 11 tasks | Upstream's palm limits and guards were skipped on arm joint targets | kinex-sim |
 | 2.7 | `t22` | Upstream's IK joint limits did not bound joint targets | kinex-sim (no longer applies) |
 | 2.8 | 15 Core tasks | Tasks declared single-arm move the left arm natively | left as is |
-| 3.1 | 14 Core tasks reject seeds | A seed the settle gate rejects failed the launch like any error | kinex-sim |
-| 3.2 | `t09` | The gate accepts a scene whose socket tray slid while settling | kinex-sim (pre-screen) |
+| 3.1 | tasks with a settle gate | A seed the settle gate rejects failed the launch like any error | kinex-sim |
+| 3.2 | `t09` | The gate accepts a scene whose socket tray slid while settling | upstream |
 | 3.3 | 13 tasks; Transfer-16 | No settle gate; default gate parameters | property |
 | 3.4 | `t24`, `t26` | Seed-only mode always asks for the tennis ball and the apple | left as is |
 | 3.5 | all | Receipts beside the instruction are for the judge | kinex-sim (documents) |
@@ -165,11 +165,11 @@ Upstream's `t22` IK keeps joints within operational limits (`sim/envs/rokae_wuji
 
 ### 3.1 A seed the settle gate rejects failed the launch like any other error
 
-After the reset a stable-origin gate settles the scene and fails closed with `RecordingOriginStabilityError` if the reset drifts more than 5 mm or 3° from its authored pose or contacts penetrate (`sim/isaaclab/recording_origin.py`). Upstream's evaluator does not retry; the paper replaced a rejected candidate with the next accepted one. *Read*: upstream's archive of 45,000 accepted paper trials records 4.8 % of reset candidates rejected, all in tasks with the native recording gate (`t27` 43.0 %, `t23` 25.2 %, `t07` 19.9 %, then `t14`, `t19`, `t24`, `t04`, `t25`, `t26`, `t09`, `t48`, `t36`, `t40`, `t11`). Status: kinex-sim. A launch's seed `k` names the task's `k`-th native seed that a pre-screen accepted (`simulators/handson/seeds.json`); see [HandsOn](handson.md).
+After the reset a stable-origin gate settles the scene and fails closed with `RecordingOriginStabilityError` if the reset drifts more than 5 mm or 3° from its authored pose or contacts penetrate (`sim/isaaclab/recording_origin.py`). Upstream's evaluator does not retry; the paper replaced a rejected candidate with the next accepted one, and upstream's `handson-eval-v1` protocol does the same: a task's trials are its first public candidates whose reset raises no `RecordingOriginStabilityError` (`evaluation/leaderboard.py: assign`). *Read*: upstream's archive of 45,000 accepted paper trials records 4.8 % of reset candidates rejected, all in tasks with the native recording gate (`t27` 43.0 %, `t23` 25.2 %, `t07` 19.9 %, then `t14`, `t19`, `t24`, `t04`, `t25`, `t26`, `t09`, `t48`, `t36`, `t40`, `t11`). Status: kinex-sim. A launch's seed `k` is the task's candidate `k`, run at its public seed; a candidate the gate rejects fails the launch with `ResetRejected`, which a harness skips as upstream's suite does; see [HandsOn](handson.md#seeds-and-the-settle-gate).
 
 ### 3.2 The settle gate accepts a scene whose socket tray slid while settling: `t09_insert_peg`
 
-At native seed 0 the gate accepts a reset in which the socket tray slides 6.1 cm while settling (*measured* by the pre-screen, identical on four GPUs). An earlier report of the tray thrown 6 m to the floor was not reproduced. Status: kinex-sim. The pre-screen also rejects a native seed whose gate moved a task body more than 2 cm, which only this one did, so no launch seed names it; launches do not repeat the check. Upstream: the gate tests stillness, not that the scene is intact.
+At native seed 0 the gate accepts a reset in which the socket tray slides 6.1 cm while settling (*measured* by an earlier pre-screen, identical on four GPUs). An earlier report of the tray thrown 6 m to the floor was not reproduced. Status: upstream. The gate tests stillness, not that the scene is intact; upstream's protocol runs every candidate the gate accepts, and so does kinex-sim.
 
 ### 3.3 13 tasks have no settle gate, and Transfer-16 uses default gate parameters
 
@@ -538,6 +538,7 @@ None has been filed.
 | U15 | `eval_gen06`'s budget copied from `t50` (10.1) | `evaluation/budgets.json:309-313` |
 | U16 | `eval_comb06`'s stream drawn on a miss (9.2); `t49`'s invisible grip boxes (11.5) | A salt pour 8.6 cm off the axis draws into the pot |
 | U17 | `apply_lens` authors OpenCV's K on Isaac's lens schema, which places the principal point with pixel corners at integers: the cameras render half a pixel off their calibration (11.6) | Compare a camera with an undistorted pinhole at its pose |
+| U18 | `t09`'s settle gate accepts a reset whose socket tray slid while settling (3.2) | Native seed 0: the tray moves 6.1 cm across the gate |
 
 ## 15. Not investigated
 

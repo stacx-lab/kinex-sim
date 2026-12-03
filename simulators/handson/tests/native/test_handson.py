@@ -13,7 +13,7 @@ import yaml
 
 from kinex_sim.catalog import tasks
 from kinex_sim.catalog.robots import setup
-from kinex_sim.core.worker import WorkerBackend
+from kinex_sim.core.worker import WorkerBackend, WorkerError
 
 # The default task: both arms move freely.
 TASK, STEPS = "t24_place_ball_in_bowl", 150
@@ -157,7 +157,9 @@ def test_cameras_render_the_geometry_their_profiles_state(tmp_path, sim):
         if camera == "head_camera":
             edges = np.abs(shifts[:, 0] - color["projection"]["cx"]) > 300
             assert np.median(size[edges]) < .35
+            # Matched through the pinhole, the patches found differ: their edges are their own.
             without = lined_up(image, spectator, sim.spectator_intrinsics(view), pinhole.reshape(height, width, 3))
+            edges = np.abs(without[:, 0] - color["projection"]["cx"]) > 300
             assert np.median(np.hypot(*without[edges][:, 2:].T)) > 1.
 
 
@@ -170,17 +172,32 @@ def test_episode_ends_at_its_step_limit_and_serves_one_episode(sim):
         sim.step(hold, IDLE)
     with pytest.raises(ValueError, match="one episode"):
         sim.reset(TASK, 0)
-    assert sim.native("measures") == {"native_seed": 0}
+    from kinex_sim_handson.seeds import native_seed
+    assert sim.native("measures") == {"native_seed": native_seed(TASK, 0)}
+
+
+def accepted(task):
+    """A worker reset at the task's first candidate that upstream's reset accepts, and its seed: upstream's suite
+    skips a candidate its settle gate rejects, and the rejections differ across GPUs."""
+    for seed in range(4):
+        sim = native()
+        try:
+            sim.reset(task, seed)
+            return sim, seed
+        except WorkerError as error:
+            sim.close()
+            if getattr(error, "kind", None) != "ResetRejected":
+                raise
+    pytest.fail(f"upstream rejects the first four candidates of {task}")
 
 
 @pytest.mark.parametrize("task", SELECTED)
 def test_catalog_task_loads_steps_and_commands_the_arms_upstream_drives(task, tmp_path):
-    sim = native()
+    sim, seed = accepted(task)
     try:
-        sim.reset(task, 0)
         assert sim.description["instruction"]
         held = sim.native("held_arms")
-        setup(ALL[task], tmp_path, seed=0)
+        setup(ALL[task], tmp_path, seed=seed)
         operations = {name: yaml.safe_load((tmp_path / ".kinex/devices" / name / "profile.yaml").read_text())
                       ["operations"] for name in ("right_arm", "right_hand", "left_arm", "left_hand")}
         for side, _ in SIDES:

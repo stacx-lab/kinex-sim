@@ -1,10 +1,10 @@
 """HandsOn tasks on the bimanual ROKAE AR5 rig with Wuji hands; runs in the native worker.
 
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
-kinex_sim.core.worker. A launch's seed k names the task's k-th native seed that a
-pre-screen accepted (seeds.json, written by tools/handson_seeds.py). A reset replays the
+kinex_sim.core.worker. A launch's seed i is the task's candidate i of upstream's
+handson-eval-v1 protocol, run at its public seed (kinex_sim_handson.seeds). A reset replays the
 PhysX branch of upstream's official evaluator (handson/evaluation/native.py:run_episode)
-at that native seed: the frozen task contract, the seeded setting, native construction,
+at that seed: the frozen task contract, the seeded setting, native construction,
 reset, the stable-origin settle gate and the seeded instruction, whose prompt is the task
 description and whose receipt PROMPT.json stays in the run directory. Every 1/30 s step passes upstream's own command: each arm's palm pose
 target, which upstream's EEF52 actions command (the <side>_palm_link world pose), and the
@@ -30,7 +30,7 @@ from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory, spectator_views
 from .cameras import CAMERAS, OPENGL_TO_OPTICAL, camera_seed, contract, distortion, lens, offsets
-from .seeds import screened_seed
+from .seeds import native_seed
 
 SIDES = ("right", "left")
 SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
@@ -42,8 +42,9 @@ RENDER_PASSES, SPECTATOR_PASSES = 6, 2
 FAILURE_INFO = ("fail", "reason")
 
 
-class SettleGateRejected(RuntimeError):
-    """Upstream's stable-origin settle gate rejected a reset. Deterministic for a task and native seed."""
+class ResetRejected(RuntimeError):
+    """Upstream rejected a reset before its episode began (RecordingOriginStabilityError): its protocol skips such a
+    candidate, and the next one takes its trial. Deterministic for a task and candidate on one machine."""
 
 
 def values(value):
@@ -136,22 +137,8 @@ class HandsOnSim:
     # Episode lifecycle ------------------------------------------------------------------
 
     def reset(self, task, seed, randomize=True):
-        """The episode at the task's seed-th screened native seed, as the official evaluator builds it; randomize
-        has no effect. Isaac hosts one episode per process.
-        """
-        task = resolve("handson", task=task)[2]["native_task"]
-        native_seed = screened_seed(task, seed)
-        try:
-            self._reset(task, seed, native_seed)
-        except SettleGateRejected as error:
-            # The screen accepted this native seed, so the gate decides differently on this machine.
-            raise SettleGateRejected(f"seed {seed} names native seed {native_seed}, which the pre-screen accepted, "
-                                     f"but the settle gate rejected it here: {error}") from error
-
-    def _reset(self, task, seed, native_seed):
-        """The native episode at native_seed, recorded as seed; tools/handson_seeds.py screens native seeds with it.
-
-        The settle gate may reject the native seed: SettleGateRejected.
+        """The task's candidate seed, as the official evaluator builds it; randomize has no effect. Upstream may
+        reject its reset: ResetRejected. Isaac hosts one episode per process.
         """
         if self.env is not None:
             raise ValueError("a HandsOn worker serves one episode; start another run for another")
@@ -163,7 +150,8 @@ class HandsOnSim:
         from handson.tasks.registry import TASKS
         from kinex_sim.core.gpu import single_gpu
 
-        self.task, self.seed, self.native_seed = resolve("handson", task=task)[2]["native_task"], seed, native_seed
+        self.task, self.seed = resolve("handson", task=task)[2]["native_task"], seed
+        self.native_seed = public = native_seed(self.task, seed)
         # Upstream's receipts and PROMPT.json stay with a managed run; tests use a temporary directory.
         run = os.environ.get("KINEX_SIM_RUN_DIR")
         if not run:
@@ -187,30 +175,30 @@ class HandsOnSim:
         self._adapter.prepare_cameras()
         task_contracts.install_native_trace(self.task, out)
         self._adapter.prepare(out)
-        selection = setting_runtime.prepare(self.task, native_seed, out)
+        selection = setting_runtime.prepare(self.task, public, out)
         setting_runtime.configure_solver(selection)
-        reset_seed = selection["seeds"]["reset"] if selection else native_seed
+        reset_seed = selection["seeds"]["reset"] if selection else public
         # The episode's camera draw, as run_episode seeds render_probe.
-        self._camera_seed = selection["seeds"]["camera"] if selection else native_seed
-        assert self._camera_seed == camera_seed(self.task, native_seed)
+        self._camera_seed = selection["seeds"]["camera"] if selection else public
+        assert self._camera_seed == camera_seed(self.task, public)
         self._offsets = offsets(self.task, self._camera_seed)
-        self.env, self._wrapped, _ = native.construct(self.task, reset_seed, selection=selection)
-        env = self.env
-        if not env._cameras:
-            env._init_recording_cameras()
-        observation, info = env.reset(seed=reset_seed)
         try:
+            self.env, self._wrapped, _ = native.construct(self.task, reset_seed, selection=selection)
+            env = self.env
+            if not env._cameras:
+                env._init_recording_cameras()
+            observation, info = env.reset(seed=reset_seed)
             task_contracts.initialize(env, self._wrapped, observation, info, contract, out)
         except Exception as error:
-            settle = out / "TASK_BOUNDARY_SETTLE.json"
-            if type(error).__name__ == "RecordingOriginStabilityError" or (
-                    settle.is_file() and not json.loads(settle.read_text())["passed"]):
-                # Upstream's stable-origin gate rejected this reset; its evaluator reports the rejection and
-                # substitutes no other seed. It is deterministic for a task and native seed.
-                raise SettleGateRejected(f"{self.task} native seed {native_seed}: {str(error)[:300]}") from error
+            # Upstream's protocol skips a candidate whose reset raises this before the episode begins
+            # (leaderboard.py: attempt_state); any other error is an error.
+            if type(error).__name__ == "RecordingOriginStabilityError":
+                phase = (getattr(error, "diagnostics", None) or {}).get("failure_phase") or "unspecified phase"
+                raise ResetRejected(f"upstream rejects the reset of {self.task} seed {seed} ({phase}), a candidate "
+                                    f"its protocol skips; launch seed {seed + 1}: {str(error)[:300]}") from error
             raise
         # Upstream's instruction receipt, which also holds the goal and must stay the judge's; the agent gets its prompt.
-        language = bind(env, self.task, native_seed)
+        language = bind(env, self.task, public)
         (out / "PROMPT.json").write_text(json.dumps(language, indent=2) + "\n")
         self.description = {"instruction": language["prompt"]}
         if self._adapter.spec.force_scoring:  # t10 scores support, lift and hold; force is diagnostic
@@ -218,7 +206,7 @@ class HandsOnSim:
             self._tracker = install(env, out / "CARTON_RAW_FORCE_000")
         self.period = float(env._control_dt)
         env._time_limit = self.max_steps * self.period if self.max_steps else math.inf
-        self.initialization = {"native_seed": int(self.native_seed)}
+        self.initialization = {"native_seed": int(public)}
         env.hz = 0  # the world paces wall time; upstream would sleep to 30 Hz
         self._index()
         # Arm pose targets are palm poses in the arm base (link0), which Isaac places in the world here.
@@ -238,9 +226,11 @@ class HandsOnSim:
                 names += [joints[i] for i in ids]
                 self._ids[side] += ids
                 self._slices[side].append(slice(offset, len(names)))
+                # A hand's stop keeps its applied finger targets: at a contact its measured posture would loosen
+                # the grasp, and Kinex stops every device a failed invocation commanded.
                 groups.append(CommandGroup(f"{side}_{part}", tuple(range(offset, len(names))),
                                            tuple(limits[ids, 0]), tuple(limits[ids, 1]),
-                                           tip="palm" if part == "arm" else None))
+                                           tip="palm" if part == "arm" else None, keep_target=part == "hand"))
         self.layout = ActionLayout(tuple(names), tuple(groups))
 
     @property
@@ -313,6 +303,12 @@ class HandsOnSim:
         """A robot body's world pose (rotation, translation), for geometry checks."""
         transform = self._body(side, link)
         return transform[:3, :3], transform[:3, 3]
+
+    def fingertips(self, side):
+        """Upstream's fingertip centres in the world, {<side>_finger<n>_tip: [x, y, z]}, as its task checks place
+        them (_wuji_fingertip_positions), for geometry checks."""
+        raw = getattr(self.env, "_raw", self.env)
+        return {name: [float(v) for v in position] for name, position in raw._wuji_fingertip_positions(side).items()}
 
     # Cameras ----------------------------------------------------------------------------
 
