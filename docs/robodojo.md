@@ -199,6 +199,14 @@ workspace. Setup exports its five modules as `.kinex/lib/` (`kinex.lib.tabletop`
 arms and grippers take basic's targets, and the backend runs it as basic. The rig's `configurations/v5/` holds
 a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
 
+### v8 configuration
+
+`--config v8` is v5 with a later version of its library: the same devices, basic's targets, run as basic.
+Setup exports eleven modules as `.kinex/lib/`, v5's five (`kinex.lib.tabletop`, `wrists`, `stages`, `landmarks`
+and `fitcheck`) and `banked`, `cap_contact`, `contact_stages`, `edgefit`, `leadmark` and `passive`, and seven
+skills as `.kinex/skills/<name>/SKILL.md`, v5's six and `ordered-contacts`. The rig's `configurations/v8/`
+holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
+
 ### Depth configuration
 
 `--config depth` makes all three cameras RGB-D, through upstream's own depth capture.

@@ -62,3 +62,7 @@ devices = {}  # the same devices, commanded otherwise
 [configurations.v5]
 description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks and fitcheck, and 6 skills"
 devices = {}  # basic's
+
+[configurations.v8]
+description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, banked, cap_contact, contact_stages, edgefit, leadmark and passive, and 7 skills"
+devices = {}  # basic's

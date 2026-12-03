@@ -69,21 +69,26 @@ def test_files_verify_by_lfs_sha256_or_git_blob_and_seeds_must_match_exactly(tmp
     assert json.dumps(entries)
 
 
-def test_v5_is_the_basic_devices_with_a_library_and_skills():
-    """v5 copies basic's profile changes, so its devices take joint and grip targets on topics, and ships five
-    library modules and six skills; the backend runs it as basic."""
+@pytest.mark.parametrize("configuration, modules, skills", [
+    ("v5", ["fitcheck", "landmarks", "stages", "tabletop", "wrists"], 6),
+    ("v8", ["banked", "cap_contact", "contact_stages", "edgefit", "fitcheck", "landmarks", "leadmark", "passive",
+            "stages", "tabletop", "wrists"], 7),
+])
+def test_library_configurations_are_the_basic_devices_with_a_library_and_skills(configuration, modules, skills):
+    """v5 and v8 copy basic's profile changes, so their devices take joint and grip targets on topics, and ship
+    their library modules and skills; the backend runs them as basic."""
     from kinex_sim.catalog import simulator
     from kinex_sim_robodojo.backend import RoboDojoSim
     root, _, manifest = simulator("robodojo")
-    assert manifest["configurations"]["v5"]["devices"] == manifest["configurations"]["basic"]["devices"] == {}
+    assert manifest["configurations"][configuration]["devices"] == manifest["configurations"]["basic"]["devices"] == {}
     folder = root / "catalog/robots/robodojo/robodojo-arx-x5/configurations"
-    assert (folder / "v5/profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes()
-    assert sorted(path.stem for path in (folder / "v5/lib").glob("*.py")) == [
-        "fitcheck", "landmarks", "stages", "tabletop", "wrists"]
-    skills = sorted((folder / "v5/skills").glob("*/SKILL.md"))
-    assert len(skills) == 6 and all(path.read_text().startswith("---\nname: " + path.parent.name) for path in skills)
-    for configuration in ("basic", "v5"):
-        sim = RoboDojoSim(configuration=configuration)
+    assert (folder / configuration / "profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes()
+    assert sorted(path.stem for path in (folder / configuration / "lib").glob("*.py")) == modules
+    shipped = sorted((folder / configuration / "skills").glob("*/SKILL.md"))
+    assert len(shipped) == skills
+    assert all(path.read_text().startswith("---\nname: " + path.parent.name) for path in shipped)
+    for name in ("basic", configuration):
+        sim = RoboDojoSim(configuration=name)
         assert sim.targets and not sim.depth and not sim.hexa and sim.actions == ()
     with pytest.raises(ValueError, match="has no configuration"):
         RoboDojoSim(configuration="v6")
