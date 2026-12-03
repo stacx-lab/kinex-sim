@@ -216,6 +216,13 @@ targets, run as basic. Setup exports sixteen modules as `.kinex/lib/`, v5's five
 `.kinex/skills/<name>/SKILL.md`, v5's six and `metered-contact`. The rig's `configurations/v10/` holds a copy of
 basic's `profiles.yaml`, `lib/` and `skills/`.
 
+### v13 configuration
+
+`--config v13` is v10 with a later version of its library, from the same run: the same devices, basic's targets,
+run as basic. Setup exports seventeen modules as `.kinex/lib/`, v10's sixteen and `rigidview`, and v10's seven
+skills as `.kinex/skills/<name>/SKILL.md`. The rig's `configurations/v13/` holds a copy of basic's
+`profiles.yaml`, `lib/` and `skills/`.
+
 ### Depth configuration
 
 `--config depth` makes all three cameras RGB-D, through upstream's own depth capture.

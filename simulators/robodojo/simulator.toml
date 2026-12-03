@@ -70,3 +70,7 @@ devices = {}  # basic's
 [configurations.v10]
 description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, axialmotion, contactmarks, contactpath, entrypoints, fixedaxis, gripmarks, liftmarks, stageview, stepbudget, stereomarks and trackmarks, and 7 skills"
 devices = {}  # basic's
+
+[configurations.v13]
+description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, axialmotion, contactmarks, contactpath, entrypoints, fixedaxis, gripmarks, liftmarks, rigidview, stageview, stepbudget, stereomarks and trackmarks, and 7 skills"
+devices = {}  # basic's

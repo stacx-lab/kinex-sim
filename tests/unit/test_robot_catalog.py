@@ -119,7 +119,7 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             operations = HEXADOJO.get(name.partition("_")[2], operations)
         if identifier.startswith("robodojo/"):  # goals command its devices, but for the basic configuration's topics
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration in ("basic", "v5", "v8", "v10") or profile["type"] not in ("joint", "gripper"))
+                configuration in ("basic", "v5", "v8", "v10", "v13") or profile["type"] not in ("joint", "gripper"))
         operations = operations and {op: kind for op, kind in operations.items() if kind}
         lens = profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
         if lens:
