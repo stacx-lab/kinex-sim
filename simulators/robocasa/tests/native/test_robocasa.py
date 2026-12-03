@@ -1,6 +1,6 @@
 """Pinned RoboCasa acceptance on representative tasks: upstream splits and seeds, kitchen ids, rollout parity with
-upstream's composite controller, the default devices' goals, the basic configuration's joint controls, and
-rendering."""
+upstream's composite controller, the default devices' goals, the basic configuration's joint controls, which v10
+runs, and rendering."""
 import random
 
 import numpy as np
@@ -8,7 +8,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from kinex_sim.catalog import resolve
-from kinex_sim_robocasa.backend import ROBOT, RoboCasaSim
+from kinex_sim_robocasa.backend import ROBOT, RoboCasaSim, controller_config
 
 
 TARGET_KITCHENS = [(i, i) for i in range(1, 11)]
@@ -144,6 +144,13 @@ def test_kitchen_ids_override_the_split_and_failed_resets_keep_the_episode(monke
             sim.step(sim.state()[0])
     finally:
         sim.close()
+
+
+def test_the_v10_configuration_runs_as_basic():
+    """v10 is basic's devices with a library in the workspace: basic's controllers, targets and no goals."""
+    assert controller_config('v10') == controller_config('basic') != controller_config()
+    sim = RoboCasaSim(cameras=(), configuration='v10')
+    assert sim.basic and not sim.hexa and sim.actions == ()
 
 
 def test_basic_joint_controls_follow_the_device_semantics():

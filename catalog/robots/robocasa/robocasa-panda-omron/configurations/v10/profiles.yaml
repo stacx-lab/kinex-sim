@@ -1,0 +1,34 @@
+arm:
+  operations:
+    pose_state: null
+    move: null
+    joint_target:
+      description: Position trajectory naming every joint once, without velocities, accelerations or effort, with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero header stamp not in the past, runs linearly from the current target and replaces the active command. One that is malformed or leaves the joint limits is refused, which the world's next wait reply reports.
+      transport: topic
+      direction: input
+      endpoint: /arm/joint_target
+      type: trajectory_msgs/msg/JointTrajectory
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    stop:
+      description: Stop motion and hold the measured posture.
+  description: Franka Panda seven-joint arm.
+gripper:
+  operations:
+    grasp: null
+    release: null
+    target:
+      description: Grip joint position (data), a normalized command, between closed and open. The applied command moves 0.2 toward it every 0.05 s. It persists until replaced or stopped; one out of range is refused, which the world's next wait reply reports.
+      transport: topic
+      direction: input
+      endpoint: /gripper/target
+      type: std_msgs/msg/Float64
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: Panda parallel two-finger gripper. Fingers close along the base x axis. The grip joint is the applied command, not a measured opening, so fingers stalled on an object do not show in it.

@@ -1,6 +1,7 @@
 """Official RoboCasa kitchens with the PandaOmron's native composite controller: upstream's own OSC_POSE arm and
-delta torso, in the basic configuration joint-position arm and torso on absolute targets, or in the hexashell
-configuration upstream's controllers commanded by HexaShell's goals (kinex_sim_robocasa.goals); no ROS dependencies.
+delta torso, in the basic configuration joint-position arm and torso on absolute targets, as in v10, basic with a
+library in the workspace, or in the hexashell configuration upstream's controllers commanded by HexaShell's goals
+(kinex_sim_robocasa.goals); no ROS dependencies.
 
 By default the arm and gripper take goals, as RoboDojo's do (kinex_sim.core.goals): the arm's move steps the
 gripper's TCP to a pose, each step's waypoint a flange pose that upstream's OSC_POSE tracks, and the gripper's grasp
@@ -27,9 +28,11 @@ CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'ca
 SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 # The arm's device base, which is also OSC's reference frame (its robot0_right_center site), and its flange.
 ARM_BASE, FLANGE = 'robot0_link0', 'robot0_right_hand'
-# Upstream's composite controller in every configuration but basic, which replaces the arm's with absolute joint
-# positions; hexashell commands upstream's controllers by its own goals, for every actuator.
-CONFIGURATIONS = (None, 'basic', 'hexashell')
+# Upstream's composite controller in every configuration but basic and v10, which replace the arm's with absolute
+# joint positions; hexashell commands upstream's controllers by its own goals, for every actuator.
+CONFIGURATIONS = (None, 'basic', 'hexashell', 'v10')
+# Those that run as basic: basic, and v10, basic's devices with a library in the workspace.
+BASIC = ('basic', 'v10')
 # The gripper's TCP, its rig's gripper/tcp: robosuite's gripper0_right_eef, fixed in the flange's frame.
 TCP = 'gripper0_right_eef'
 FINGERS = ('gripper0_right_finger_joint1', 'gripper0_right_finger_joint2')
@@ -81,15 +84,15 @@ def excluded(task, env, layout_id, style_id):
 
 def controller_config(configuration=None):
     """Upstream's composite controller as its create_env loads it (default_pandaomron.json): OSC_POSE arm and
-    JOINT_POSITION torso on delta input, native base velocity and gripper. The basic configuration replaces the
-    arm's with JOINT_POSITION.
+    JOINT_POSITION torso on delta input, native base velocity and gripper. The basic configuration, and v10,
+    replace the arm's with JOINT_POSITION.
 
     Both joint parts start with native delta input, so the zero actions with which a
     kitchen settles during reset hold the initial posture; in basic, reset then makes them absolute.
     """
     from robosuite.controllers import load_composite_controller_config, load_part_controller_config
     config = load_composite_controller_config(controller=None, robot=ROBOT)
-    if configuration == 'basic':
+    if configuration in BASIC:
         parts = config['body_parts']
         parts['right'] = {**load_part_controller_config(default_controller='JOINT_POSITION'),
                           'gripper': parts['right']['gripper']}
@@ -131,7 +134,7 @@ class RoboCasaSim:
         if configuration not in CONFIGURATIONS:
             raise ValueError(f'RoboCasa has no configuration {configuration!r}')
         self.configuration = configuration
-        self.basic, self.hexa = configuration == 'basic', configuration == 'hexashell'
+        self.basic, self.hexa = configuration in BASIC, configuration == 'hexashell'
         self.cameras, self.width, self.height = tuple(cameras), width, height
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -224,7 +227,7 @@ class RoboCasaSim:
                 raise ValueError(f'unknown camera: {camera}')
         self._index()
         # By default every controller stays as upstream's reset leaves it.
-        if self.configuration == 'basic':
+        if self.basic:
             self._basic()
         self._depth = self._depth_renderer()
         self.goals, self._active = {}, {}  # each action's goal as the world reads it, and those that execute
@@ -487,7 +490,7 @@ class RoboCasaSim:
         direction = float(np.sign(error)) if abs(action[7] - after) < abs(error) else 0.
         # In kitchens the native (legacy) base controller already takes body-frame velocity.
         base = action[9:12]
-        if self.configuration == 'basic':
+        if self.basic:
             parts = {'right': action[:7], 'torso': action[8:9]}
         elif self.hexa:
             # The arm's goal or hold gives OSC its input; always upstream's arm mode, in which the arm's goal is

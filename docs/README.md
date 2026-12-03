@@ -39,7 +39,8 @@ A simulator that serves alternative device sets names them in its manifest's
 `configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (basic with RGB-D
 cameras), its `hexashell` (HexaShell's goals for its arms and grippers) or its `v10` (basic with a
 tool and skill library), RoboCasa's `basic` (joint and grip
-targets in place of goals) or its `hexashell` (HexaShell's goals for every actuator and two function libraries).
+targets in place of goals), its `hexashell` (HexaShell's goals for every actuator and two function libraries) or
+its `v10` (basic with a tool and skill library).
 Without it the simulator serves
 its standard devices. Launch refuses a name the
 simulator does not declare. `setup` takes the same flag, so export a workspace in the

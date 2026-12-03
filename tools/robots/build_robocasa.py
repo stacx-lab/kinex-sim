@@ -1,6 +1,7 @@
 """Measure the RoboCasa PandaOmron rig from MuJoCo and write catalog/robots/robocasa/robocasa-panda-omron: its
 standard devices, an arm and gripper commanded by goals and RGB-D cameras, the basic configuration's
-joint-target arm and grip-target gripper, and the hexashell configuration's actuators, which take HexaShell's goals.
+joint-target arm and grip-target gripper, which v10 shares, and the hexashell configuration's actuators, which take
+HexaShell's goals.
 
 Run in the RoboCasa environment after `kinex-sim prepare robocasa`:
     pixi run --frozen -e robocasa python tools/robots/build_robocasa.py
@@ -250,7 +251,9 @@ def main():
     rigs.write_rig(ROOT / "catalog/robots/robocasa/robocasa-panda-omron",
                    rigs.workspace("robocasa-panda-omron", "RoboCasa Panda Omron", "mobile",
                                   "Franka Panda on an Omron mobile base"),
-                   {name: devices[name] for name in order}, files, {"basic": basic, "hexashell": hexashell})
+                   {name: devices[name] for name in order}, files,
+                   # v10 is basic with a library in the workspace.
+                   {"basic": basic, "hexashell": hexashell, "v10": basic})
     sim.close()
 
 

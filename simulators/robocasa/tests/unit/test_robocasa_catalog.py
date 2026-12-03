@@ -35,21 +35,45 @@ def test_manifest_scene_options_are_the_backend_reset_keywords():
     assert simulator('robocasa')[2]['scene_options'] == [arg.arg for arg in reset.args.kwonlyargs]
 
 
-def test_manifest_configurations_are_the_backend_configurations():
-    """RGB-D cameras and goal-driven arm and gripper by default; basic gives them joint and grip targets on topics,
-    and hexashell gives every actuator HexaShell's goals, both with the same device kinds."""
+def backend_constant(name):
+    """A module constant of the backend, read from its source: the backend imports MuJoCo, which the CLI
+    environment lacks."""
     import ast
     from pathlib import Path
+    source = Path(assets.__file__).with_name('backend.py').read_text()
+    value, = (node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
+              and isinstance(node.targets[0], ast.Name) and node.targets[0].id == name)
+    return ast.literal_eval(value)
+
+
+def test_manifest_configurations_are_the_backend_configurations():
+    """RGB-D cameras and goal-driven arm and gripper by default; basic gives them joint and grip targets on topics,
+    hexashell gives every actuator HexaShell's goals and v10 is basic with a library, all with the same device
+    kinds."""
     from kinex_sim.catalog import simulator
     manifest = simulator('robocasa')[2]
-    source = Path(assets.__file__).with_name('backend.py').read_text()
-    declared, = (node.value for node in ast.parse(source).body if isinstance(node, ast.Assign)
-                 and isinstance(node.targets[0], ast.Name) and node.targets[0].id == 'CONFIGURATIONS')
-    assert [None, *manifest['configurations']] == list(ast.literal_eval(declared)) == [None, 'basic', 'hexashell']
+    assert [None, *manifest['configurations']] == list(backend_constant('CONFIGURATIONS')) == [
+        None, 'basic', 'hexashell', 'v10']
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
     assert len(cameras) == 3 and set(cameras.values()) == {'rgbd'}
-    for configuration in ('basic', 'hexashell'):
+    for configuration in ('basic', 'hexashell', 'v10'):
         assert manifest['configurations'][configuration]['devices'] == {}
+
+
+def test_the_v10_configuration_is_the_basic_devices_with_a_library_and_skills():
+    """v10 copies basic's profile changes, so the arm and gripper take joint and grip targets on topics, and ships
+    kinex.lib.kitchen and its skills; the backend runs it as basic."""
+    from kinex_sim.catalog import simulator
+    folder = simulator('robocasa')[0] / 'catalog/robots/robocasa/robocasa-panda-omron/configurations'
+    assert (folder / 'v10/profiles.yaml').read_bytes() == (folder / 'basic/profiles.yaml').read_bytes()
+    assert sorted(path.name for path in (folder / 'v10').iterdir()) == ['lib', 'profiles.yaml', 'skills']
+    assert sorted(path.name for path in (folder / 'v10/lib').glob('*.py')) == ['kitchen.py']
+    shipped = sorted((folder / 'v10/skills').glob('*/SKILL.md'))
+    assert [path.parent.name for path in shipped] == [
+        'kitchen-controls', 'kitchen-doors-drawers', 'kitchen-lids', 'kitchen-navigation', 'kitchen-perception',
+        'kitchen-pick-place', 'kitchen-playbook']
+    assert all(path.read_text().startswith('---\nname: ' + path.parent.name) for path in shipped)
+    assert backend_constant('BASIC') == ('basic', 'v10')
 
 
 def test_the_hexashell_configuration_ships_its_libraries_and_no_skills():

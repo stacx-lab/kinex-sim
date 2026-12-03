@@ -12,7 +12,8 @@ controller, with an operational-space arm. The arm and gripper take goals, as Ro
 [Perception library](#perception-library)). `--config basic` gives the arm and torso absolute joint targets
 and the gripper grip targets on topics, in place of goals (see [Basic configuration](#basic-configuration)).
 `--config hexashell` gives every actuator HexaShell's goals instead, with two function libraries (see
-[HexaShell configuration](#hexashell-configuration)):
+[HexaShell configuration](#hexashell-configuration)), and `--config v10` is basic with a tool and skill library in
+the workspace (see [v10 configuration](#v10-configuration)):
 
 ```bash
 kinex-sim prepare robocasa
@@ -20,6 +21,7 @@ kinex-sim tasks list --simulator robocasa
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --execution-mode stepped --record ../ros_robocasa/run
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --config basic --execution-mode stepped
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --config hexashell --execution-mode stepped
+kinex-sim launch robocasa/pick-place-counter-to-cabinet --config v10 --execution-mode stepped
 ```
 
 `robocasa` selects `robocasa/pick-place-counter-to-cabinet`; task IDs are the
@@ -231,6 +233,24 @@ kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
 - The workspace ships no perception library.
 
 The base and the RGB-D cameras are the same in both configurations.
+
+## v10 configuration
+
+`--config v10` is the basic configuration's devices with a tool and skill library built on them in the workspace:
+version V10 of a library distilled over RoboCasa's tasks on `--config basic`. Setup exports `kinex.lib.kitchen` as
+`.kinex/lib/kitchen.py` and its seven skills as `.kinex/skills/<name>/SKILL.md` (`kitchen-playbook`,
+`kitchen-perception`, `kitchen-navigation`, `kitchen-pick-place`, `kitchen-doors-drawers`, `kitchen-lids` and
+`kitchen-controls`). The arm, torso and gripper take basic's targets, and the backend runs it as basic, so its
+controllers and scoring are basic's:
+
+```bash
+kinex-sim setup robocasa/close-fridge --config v10 --directory ../my-robocasa-v10
+kinex-sim launch robocasa/close-fridge --config v10 --execution-mode stepped
+```
+
+Its `kinex.lib.kitchen` is not the hexashell configuration's: it publishes basic's joint, grip and base velocity
+targets and reads the cameras' depth itself, and the workspace ships no `kinex.lib.perception`. The rig's
+`configurations/v10/` holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
 
 ## HexaShell configuration
 
@@ -454,9 +474,9 @@ dataset horizon, not all 365; that a split and seed build the same episode as up
 invalid scene options and excluded kitchens; the default configuration's rollout beside an
 independent upstream kitchen under its composite controller, in arm and base mode, its
 flange pose tracking, and its move, grasp and release goals; the basic configuration's
-joint controls and depth; and the hexashell configuration's goals (`test_robocasa_goals.py`):
-a move's line, speed and hold, malformed goals, a pose out of reach giving way, a stop, a push
-that meets nothing, the fingers, the lift, drives to a pose, round a point and into a counter,
+joint controls and depth, and v10 running as basic; and the hexashell configuration's goals
+(`test_robocasa_goals.py`): a move's line, speed and hold, malformed goals, a pose out of reach
+giving way, a stop, a push that meets nothing, the fingers, the lift, drives to a pose, round a point and into a counter,
 and the arm's torques. The graph tests launch every configuration, and `test_robocasa_kinex.py`
 (with `KINEX_PYTHON`) commands the hexashell graph through `kinex.lib.kitchen` over Kinex's own
 communication. `tests/kinex/unit/test_perception.py` checks the perception library, and

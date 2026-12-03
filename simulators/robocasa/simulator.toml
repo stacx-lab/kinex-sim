@@ -43,3 +43,7 @@ devices = {}  # the same devices, commanded otherwise
 [configurations.hexashell]
 description = "HexaShell's goals for every actuator, in place of the standard goals and targets on topics: the arm's move and push, the gripper's grasp and release, the base's drive and the torso's move, which command upstream's OSC_POSE arm, delta torso and native base and gripper; the arm gives way before its elbow straightens or a motor strains. Ships kinex.lib.kitchen and kinex.lib.perception"
 devices = {}  # the same devices, commanded otherwise
+
+[configurations.v10]
+description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.kitchen and 7 skills"
+devices = {}  # basic's

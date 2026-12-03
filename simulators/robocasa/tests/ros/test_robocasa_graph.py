@@ -1,9 +1,10 @@
 """The RoboCasa graph: base velocity and odometry, torso, the arm's move and the gripper's grasp and release goals,
-and RGB-D; in the basic configuration the arm's joint targets and the gripper's grip targets; in the hexashell
-configuration every actuator's own goals."""
+and RGB-D; in the basic configuration, and v10, the arm's joint targets and the gripper's grip targets; in the
+hexashell configuration every actuator's own goals."""
 import json
 
 import numpy as np
+import pytest
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
@@ -146,10 +147,11 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
     assert 'layout_id=4 split=target style_id=4' in log
 
 
-def test_robocasa_basic_graph_serves_joint_targets_and_rgbd(tmp_path):
-    """In basic the arm takes joint targets and the gripper grip targets, and neither takes goals; the cameras are
-    RGB-D as by default."""
-    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='basic')
+@pytest.mark.parametrize('configuration', ['basic', 'v10'])
+def test_robocasa_basic_graph_serves_joint_targets_and_rgbd(tmp_path, configuration):
+    """In basic, and v10, which runs as basic, the arm takes joint targets and the gripper grip targets, and neither
+    takes goals; the cameras are RGB-D as by default."""
+    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration=configuration)
     node, last = graph.node, {}
     try:
         node.create_subscription(JointState, 'arm/joint_state', lambda msg: last.update(arm=msg), STREAM_QOS)
