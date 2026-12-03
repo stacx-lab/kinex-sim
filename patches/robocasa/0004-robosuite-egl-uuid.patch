@@ -1,0 +1,84 @@
+diff --git a/robosuite/robosuite/renderers/context/egl_context.py b/robosuite/robosuite/renderers/context/egl_context.py
+--- a/robosuite/robosuite/renderers/context/egl_context.py
++++ b/robosuite/robosuite/renderers/context/egl_context.py
+@@ -17,6 +17,8 @@
+ import atexit
+ import ctypes
+ import os
++from pathlib import Path
++import subprocess
+ 
+ PYOPENGL_PLATFORM = os.environ.get("PYOPENGL_PLATFORM")
+ 
+@@ -33,14 +35,54 @@
+ from OpenGL import error
+ 
+ 
++def _egl_devices_for_gpu_uuid(gpu_uuid, devices):
++    """Match the NVIDIA card and EGL DRM device by PCI address, not by ordinal."""
++    from OpenGL.EGL.EXT.device_query import eglQueryDeviceStringEXT
++
++    try:
++        # nvidia-smi prints an eight-digit domain, while sysfs uses four digits.
++        pci = subprocess.check_output(
++            ["nvidia-smi", "-i", gpu_uuid, "--query-gpu=pci.bus_id", "--format=csv,noheader"],
++            text=True,
++            stderr=subprocess.DEVNULL,
++            timeout=5,
++        ).strip().lower()
++    except (OSError, subprocess.SubprocessError):
++        return []
++    domain, separator, slot = pci.partition(":")
++    if not separator or "\n" in pci or len(domain) != 8 or not domain.startswith("0000"):
++        return []
++    pci = f"{domain[4:]}:{slot}"
++
++    matches = []
++    for device in devices:
++        try:
++            drm = eglQueryDeviceStringEXT(device, 0x3233)  # EGL_DRM_DEVICE_FILE_EXT
++        except error.GLError:
++            continue
++        if drm:
++            path = Path("/sys/class/drm") / Path(os.fsdecode(drm)).name / "device"
++            if path.is_symlink() and path.resolve().name.lower() == pci:
++                matches.append(device)
++    return matches
++
++
+ def create_initialized_egl_device_display(device_id=0):
+     """Creates an initialized EGL display directly on a device."""
+     all_devices = EGL.eglQueryDevicesEXT()
+-    selected_device = (
+-        os.environ.get("CUDA_VISIBLE_DEVICES", None)
+-        if os.environ.get("MUJOCO_EGL_DEVICE_ID", None) is None
+-        else os.environ.get("MUJOCO_EGL_DEVICE_ID", None)
+-    )
++    selected_device = os.environ.get("MUJOCO_EGL_DEVICE_ID")
++    if selected_device is None:
++        selected_device = os.environ.get("CUDA_VISIBLE_DEVICES")
++        tokens = selected_device.split(",") if selected_device else []
++        if any(token.strip().startswith("GPU-") for token in tokens):
++            if len(tokens) == 1:
++                matching_devices = _egl_devices_for_gpu_uuid(tokens[0].strip(), all_devices)
++                if matching_devices:
++                    return _initialize_egl_display(matching_devices)
++            raise ValueError(
++                "Could not match the GPU UUID in CUDA_VISIBLE_DEVICES to an EGL device. "
++                "Set MUJOCO_EGL_DEVICE_ID to the EGL index for the allocated GPU."
++            )
+     if selected_device is None:
+         candidates = all_devices
+         if device_id == -1:
+@@ -62,7 +104,10 @@
+                 f"The MUJOCO_EGL_DEVICE_ID environment variable must be an integer "
+                 f"between 0 and {len(all_devices)-1} (inclusive), got {device_idx}."
+             )
+-    candidates = all_devices[device_idx : device_idx + 1]
++    return _initialize_egl_display(all_devices[device_idx : device_idx + 1])
++
++
++def _initialize_egl_display(candidates):
+     for device in candidates:
+         display = EGL.eglGetPlatformDisplayEXT(EGL.EGL_PLATFORM_DEVICE_EXT, device, None)
+         if display != EGL.EGL_NO_DISPLAY and EGL.eglGetError() == EGL.EGL_SUCCESS:
