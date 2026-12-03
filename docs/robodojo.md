@@ -207,6 +207,15 @@ and `fitcheck`) and `banked`, `cap_contact`, `contact_stages`, `edgefit`, `leadm
 skills as `.kinex/skills/<name>/SKILL.md`, v5's six and `ordered-contacts`. The rig's `configurations/v8/`
 holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
 
+### v10 configuration
+
+`--config v10` is v5 with another later version of its library, from a separate run: the same devices, basic's
+targets, run as basic. Setup exports sixteen modules as `.kinex/lib/`, v5's five (`kinex.lib.tabletop`, `wrists`,
+`stages`, `landmarks` and `fitcheck`) and `axialmotion`, `contactmarks`, `contactpath`, `entrypoints`, `fixedaxis`,
+`gripmarks`, `liftmarks`, `stageview`, `stepbudget`, `stereomarks` and `trackmarks`, and seven skills as
+`.kinex/skills/<name>/SKILL.md`, v5's six and `metered-contact`. The rig's `configurations/v10/` holds a copy of
+basic's `profiles.yaml`, `lib/` and `skills/`.
+
 ### Depth configuration
 
 `--config depth` makes all three cameras RGB-D, through upstream's own depth capture.

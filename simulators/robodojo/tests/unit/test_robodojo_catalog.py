@@ -73,9 +73,12 @@ def test_files_verify_by_lfs_sha256_or_git_blob_and_seeds_must_match_exactly(tmp
     ("v5", ["fitcheck", "landmarks", "stages", "tabletop", "wrists"], 6),
     ("v8", ["banked", "cap_contact", "contact_stages", "edgefit", "fitcheck", "landmarks", "leadmark", "passive",
             "stages", "tabletop", "wrists"], 7),
+    ("v10", ["axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
+             "landmarks", "liftmarks", "stages", "stageview", "stepbudget", "stereomarks", "tabletop", "trackmarks",
+             "wrists"], 7),
 ])
 def test_library_configurations_are_the_basic_devices_with_a_library_and_skills(configuration, modules, skills):
-    """v5 and v8 copy basic's profile changes, so their devices take joint and grip targets on topics, and ship
+    """v5, v8 and v10 copy basic's profile changes, so their devices take joint and grip targets on topics, and ship
     their library modules and skills; the backend runs them as basic."""
     from kinex_sim.catalog import simulator
     from kinex_sim_robodojo.backend import RoboDojoSim

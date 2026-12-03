@@ -9,7 +9,7 @@ uni-robot-agent's tools do: an arm's move steps its gripper's TCP to a pose
 upstream's ee_pose action uses, checked as uni-robot-agent's RoboDojo adapter
 checks it, and a gripper's grasp and release run its fingers until they stop
 (kinex_sim_robodojo.grip). The basic configuration takes joint and grip targets
-on topics instead, as do v5 and v8, basic with a library in the workspace, and the
+on topics instead, as do v5, v8 and v10, basic with a library in the workspace, and the
 hexashell configuration takes HexaShell's goals (kinex_sim_robodojo.hexa_goals):
 moves planned by its own inverse kinematics, sent as joint targets. Resets load upstream's saved evaluation layouts. Ported from
 RoboEnv's RoboDojo adapter.
@@ -217,12 +217,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth", "hexashell", "v5", "v8"):
+        if configuration not in (None, "basic", "depth", "hexashell", "v5", "v8", "v10"):
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
         self.depth = configuration == "depth"  # RGB-D cameras
-        # Joint and grip targets on topics, in place of goals: basic, or v5 and v8, basic's devices with a library in
-        # the workspace.
-        self.targets = configuration in ("basic", "v5", "v8")
+        # Joint and grip targets on topics, in place of goals: basic, or v5, v8 and v10, basic's devices with a library
+        # in the workspace.
+        self.targets = configuration in ("basic", "v5", "v8", "v10")
         self.hexa = configuration == "hexashell"  # HexaShell's goals, in place of uni-robot-agent's
         self._arms = None
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
