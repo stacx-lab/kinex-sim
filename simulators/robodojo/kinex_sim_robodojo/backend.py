@@ -9,7 +9,7 @@ uni-robot-agent's tools do: an arm's move steps its gripper's TCP to a pose
 upstream's ee_pose action uses, checked as uni-robot-agent's RoboDojo adapter
 checks it, and a gripper's grasp and release run its fingers until they stop
 (kinex_sim_robodojo.grip). The basic configuration takes joint and grip targets
-on topics instead, as do v5, v8, v10 and v13, basic with a library in the workspace, and the
+on topics instead, as do depth, basic with RGB-D cameras, and v10, basic with a library in the workspace, and the
 hexashell configuration takes HexaShell's goals (kinex_sim_robodojo.hexa_goals):
 moves planned by its own inverse kinematics, sent as joint targets. Resets load upstream's saved evaluation layouts. Ported from
 RoboEnv's RoboDojo adapter.
@@ -217,12 +217,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth", "hexashell", "v5", "v8", "v10", "v13"):
+        if configuration not in (None, "basic", "depth", "hexashell", "v10"):
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
-        self.depth = configuration == "depth"  # RGB-D cameras
-        # Joint and grip targets on topics, in place of goals: basic, or v5, v8, v10 and v13, basic's devices with a
-        # library in the workspace.
-        self.targets = configuration in ("basic", "v5", "v8", "v10", "v13")
+        self.depth = configuration == "depth"  # basic with RGB-D cameras
+        # Joint and grip targets on topics, in place of goals: basic, depth, or v10, basic's devices with a library
+        # in the workspace.
+        self.targets = configuration in ("basic", "depth", "v10")
         self.hexa = configuration == "hexashell"  # HexaShell's goals, in place of uni-robot-agent's
         self._arms = None
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
@@ -377,7 +377,7 @@ class RoboDojoSim:
             self._spans[f"{side}_gripper"] = np.clip(sorted(self._fraction(robot, stop) for stop in stops), 0., 1.)
             offset = len(names)
             names += list(robot.arm_joints_name) + [f"{side}_gripper"]
-            # Goals command them, or in the basic configuration targets: upstream's arm_joint_state and ee value.
+            # Goals command them, or in the basic, depth and v10 configurations targets: upstream's arm_joint_state and ee value.
             groups.append(CommandGroup(f"{side}_arm", tuple(range(offset, offset + len(arm))), tuple(limits[:, 0]),
                                        tuple(limits[:, 1]), tip=TIP, joint_targets=True, targets=self.targets))
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,

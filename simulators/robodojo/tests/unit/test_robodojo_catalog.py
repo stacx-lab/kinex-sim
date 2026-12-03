@@ -69,32 +69,48 @@ def test_files_verify_by_lfs_sha256_or_git_blob_and_seeds_must_match_exactly(tmp
     assert json.dumps(entries)
 
 
-@pytest.mark.parametrize("configuration, modules, skills", [
-    ("v5", ["fitcheck", "landmarks", "stages", "tabletop", "wrists"], 6),
-    ("v8", ["banked", "cap_contact", "contact_stages", "edgefit", "fitcheck", "landmarks", "leadmark", "passive",
-            "stages", "tabletop", "wrists"], 7),
-    ("v10", ["axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
-             "landmarks", "liftmarks", "stages", "stageview", "stepbudget", "stereomarks", "tabletop", "trackmarks",
-             "wrists"], 7),
-    ("v13", ["axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
-             "landmarks", "liftmarks", "rigidview", "stages", "stageview", "stepbudget", "stereomarks", "tabletop",
-             "trackmarks", "wrists"], 7),
-])
-def test_library_configurations_are_the_basic_devices_with_a_library_and_skills(configuration, modules, skills):
-    """v5, v8, v10 and v13 copy basic's profile changes, so their devices take joint and grip targets on topics, and
-    ship their library modules and skills; the backend runs them as basic."""
-    from kinex_sim.catalog import simulator
+def test_the_v10_configuration_is_the_basic_devices_with_a_library_and_skills():
+    """v10 copies basic's profile changes, so its devices take joint and grip targets on topics, and ships its
+    library modules and skills; the backend runs it as basic."""
     from kinex_sim_robodojo.backend import RoboDojoSim
     root, _, manifest = simulator("robodojo")
-    assert manifest["configurations"][configuration]["devices"] == manifest["configurations"]["basic"]["devices"] == {}
+    assert manifest["configurations"]["v10"]["devices"] == manifest["configurations"]["basic"]["devices"] == {}
     folder = root / "catalog/robots/robodojo/robodojo-arx-x5/configurations"
-    assert (folder / configuration / "profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes()
-    assert sorted(path.stem for path in (folder / configuration / "lib").glob("*.py")) == modules
-    shipped = sorted((folder / configuration / "skills").glob("*/SKILL.md"))
-    assert len(shipped) == skills
+    assert (folder / "v10/profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes()
+    assert sorted(path.stem for path in (folder / "v10/lib").glob("*.py")) == [
+        "axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
+        "landmarks", "liftmarks", "stages", "stageview", "stepbudget", "stereomarks", "tabletop", "trackmarks",
+        "wrists"]
+    shipped = sorted((folder / "v10/skills").glob("*/SKILL.md"))
+    assert len(shipped) == 7
     assert all(path.read_text().startswith("---\nname: " + path.parent.name) for path in shipped)
-    for name in ("basic", configuration):
+    for name in ("basic", "v10"):
         sim = RoboDojoSim(configuration=name)
         assert sim.targets and not sim.depth and not sim.hexa and sim.actions == ()
-    with pytest.raises(ValueError, match="has no configuration"):
-        RoboDojoSim(configuration="v6")
+    for name in ("v5", "v8", "v13"):
+        with pytest.raises(ValueError, match="has no configuration"):
+            RoboDojoSim(configuration=name)
+
+
+def test_the_depth_configuration_is_the_basic_devices_with_rgbd_cameras():
+    """depth holds basic's profile changes for the arms and grippers, joint and grip targets on topics, and makes
+    the three cameras RGB-D; it ships nothing, as basic."""
+    import yaml
+    from kinex_sim.catalog.robots import catalog_profiles
+    from kinex_sim_robodojo.backend import RoboDojoSim
+    root, _, manifest = simulator("robodojo")
+    cameras = {"head_camera": "rgbd", "left_camera": "rgbd", "right_camera": "rgbd"}
+    assert manifest["configurations"]["depth"]["devices"] == cameras
+    folder = root / "catalog/robots/robodojo/robodojo-arx-x5/configurations"
+    basic, depth = (yaml.safe_load((folder / name / "profiles.yaml").read_text()) for name in ("basic", "depth"))
+    assert {name: change for name, change in depth.items() if name not in cameras} == basic
+    assert set(depth) == set(basic) | set(cameras)
+    assert sorted(path.name for path in (folder / "depth").iterdir()) == ["profiles.yaml"]
+    as_basic, as_depth = (catalog_profiles(root, "robodojo/robodojo-arx-x5", name) for name in ("basic", "depth"))
+    for name, profile in as_depth.items():
+        if name in cameras:
+            assert profile["type"] == "rgbd" and "depth" in profile["operations"]
+        else:
+            assert profile == as_basic[name]
+    sim = RoboDojoSim(configuration="depth")
+    assert sim.targets and sim.depth and not sim.hexa and sim.actions == ()

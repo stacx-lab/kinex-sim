@@ -43,9 +43,7 @@ def response(graph, handle):
 
 
 def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(tmp_path):
-    # The depth configuration serves everything the standard devices do, and registered depth; one Isaac boot.
-    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S,
-                  configuration="depth")
+    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S)
     node, last = graph.node, {}
     try:
         native = workers(graph)
@@ -104,14 +102,10 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
         opening = execute(graph, release, Json.Goal(request="{}"))
         assert graph.wait(None, 120., goals=[opening], limit=2.).finished == [True]
         assert response(graph, opening)["opening"] > .95
-        image, depth = graph.frame("left_camera", depth=True, timeout=60.)
+        image, _ = graph.frame("left_camera", timeout=60.)
         assert image.header.frame_id == "left_camera/base" and (image.width, image.height) == (640, 480)
         assert np.frombuffer(bytes(image.data), np.uint8).std() > 1
-        # Registered depth: same grid, stamp and optical frame; 16UC1 millimetres.
-        assert (depth.encoding, depth.width, depth.height, depth.step) == ("16UC1", 640, 480, 1280)
-        assert depth.header == image.header
-        millimetres = np.frombuffer(bytes(depth.data), np.uint16)
-        assert (millimetres > 0).mean() > .99 and 50 < np.median(millimetres) < 2000
+        assert not node.count_publishers("left_camera/depth")  # RGB cameras, as upstream's evaluation renders them
         # A goal beyond reach is aborted short of its pose, with the reason: the TCP steps toward it until the arm
         # stops gaining at the edge of its reach (stalled), or until upstream's IK has no next step (unreachable).
         beyond = execute(graph, moves[0], raised("flange", 3.)[1])
@@ -128,8 +122,9 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
     assert not any(process.is_running() and process.status() != psutil.STATUS_ZOMBIE for process in native)
 
 
-def test_the_basic_configuration_takes_joint_and_grip_targets_on_topics(tmp_path):
-    graph = Graph(tmp_path, backend="robodojo", mode="stepped", startup_s=STARTUP_S, configuration="basic")
+def test_the_depth_configuration_takes_basic_s_targets_on_topics_and_serves_registered_depth(tmp_path):
+    # The depth configuration is basic with RGB-D cameras: one Isaac boot checks both.
+    graph = Graph(tmp_path, backend="robodojo", mode="stepped", startup_s=STARTUP_S, configuration="depth")
     node, last = graph.node, {}
     try:
         for topic, key in (("left_arm/joint_state", "arm"), ("left_gripper/joint_state", "gripper")):
@@ -149,6 +144,13 @@ def test_the_basic_configuration_takes_joint_and_grip_targets_on_topics(tmp_path
         assert graph.wait(1.).success
         graph.spin(.1)
         assert abs(last["arm"].position[0] - target[0]) < .03 and last["gripper"].position[0] < opened - .5
+        image, depth = graph.frame("left_camera", depth=True, timeout=60.)
+        assert image.header.frame_id == "left_camera/base" and (image.width, image.height) == (640, 480)
+        # Registered depth: same grid, stamp and optical frame; 16UC1 millimetres.
+        assert (depth.encoding, depth.width, depth.height, depth.step) == ("16UC1", 640, 480, 1280)
+        assert depth.header == image.header
+        millimetres = np.frombuffer(bytes(depth.data), np.uint16)
+        assert (millimetres > 0).mean() > .99 and 50 < np.median(millimetres) < 2000
     finally:
         graph.close()
 

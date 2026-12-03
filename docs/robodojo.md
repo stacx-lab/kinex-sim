@@ -73,13 +73,13 @@ changed files replaced, bumps the pin without copying.
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
-| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/move`, `<arm>/stop`; `<arm>/joint_target` in place of `<arm>/move` with `--config basic` |
-| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/grasp`, `<gripper>/release`, `<gripper>/stop`; `<gripper>/target` in place of the two goals with `--config basic` |
+| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/move`, `<arm>/stop`; `<arm>/joint_target` in place of `<arm>/move` with `--config basic` or `depth` |
+| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/grasp`, `<gripper>/release`, `<gripper>/stop`; `<gripper>/target` in place of the two goals with `--config basic` or `depth` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info`; `<camera>/depth` with `--config depth` |
 
 Both arms keep upstream's joint names `joint1..joint6` (radians; native limits
 ±10 rad for joints 1–5 and ±3.14 for joint 6); the device disambiguates them.
-Goals command the devices (below); the basic configuration's targets are upstream's
+Goals command the devices (below); the basic and depth configurations' targets are upstream's
 `<side>_arm_joint_state` action entries and its normalized `<side>_ee_joint_state`
 value. A gripper's position runs from 0 (closed) to 1 (open), mapped by `gripper_scale`
 to finger targets `-0.01 + 0.054 v` metres; `joint_state` reports the same
@@ -190,42 +190,20 @@ planner compiles its kernels through it.
 takes `<arm>/joint_target` and each gripper `<gripper>/target`, and no device serves a goal. The rig's
 `configurations/basic/profiles.yaml` holds these profile changes.
 
-### v5 configuration
-
-`--config v5` is the basic configuration's devices with a tool and skill library built on them in the
-workspace. Setup exports its five modules as `.kinex/lib/` (`kinex.lib.tabletop`, `wrists`, `stages`,
-`landmarks` and `fitcheck`) and its six skills as `.kinex/skills/<name>/SKILL.md` (`playbook`,
-`visual-registration`, `staged-transfer`, `precision-fit`, `coordinated-contact` and `contents-transfer`). The
-arms and grippers take basic's targets, and the backend runs it as basic. The rig's `configurations/v5/` holds
-a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
-
-### v8 configuration
-
-`--config v8` is v5 with a later version of its library: the same devices, basic's targets, run as basic.
-Setup exports eleven modules as `.kinex/lib/`, v5's five (`kinex.lib.tabletop`, `wrists`, `stages`, `landmarks`
-and `fitcheck`) and `banked`, `cap_contact`, `contact_stages`, `edgefit`, `leadmark` and `passive`, and seven
-skills as `.kinex/skills/<name>/SKILL.md`, v5's six and `ordered-contacts`. The rig's `configurations/v8/`
-holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
-
 ### v10 configuration
 
-`--config v10` is v5 with another later version of its library, from a separate run: the same devices, basic's
-targets, run as basic. Setup exports sixteen modules as `.kinex/lib/`, v5's five (`kinex.lib.tabletop`, `wrists`,
-`stages`, `landmarks` and `fitcheck`) and `axialmotion`, `contactmarks`, `contactpath`, `entrypoints`, `fixedaxis`,
-`gripmarks`, `liftmarks`, `stageview`, `stepbudget`, `stereomarks` and `trackmarks`, and seven skills as
-`.kinex/skills/<name>/SKILL.md`, v5's six and `metered-contact`. The rig's `configurations/v10/` holds a copy of
-basic's `profiles.yaml`, `lib/` and `skills/`.
-
-### v13 configuration
-
-`--config v13` is v10 with a later version of its library, from the same run: the same devices, basic's targets,
-run as basic. Setup exports seventeen modules as `.kinex/lib/`, v10's sixteen and `rigidview`, and v10's seven
-skills as `.kinex/skills/<name>/SKILL.md`. The rig's `configurations/v13/` holds a copy of basic's
-`profiles.yaml`, `lib/` and `skills/`.
+`--config v10` is the basic configuration's devices with a tool and skill library built on them in the workspace.
+Setup exports its sixteen modules as `.kinex/lib/` (`kinex.lib.tabletop`, `wrists`, `stages`, `landmarks`,
+`fitcheck`, `axialmotion`, `contactmarks`, `contactpath`, `entrypoints`, `fixedaxis`, `gripmarks`, `liftmarks`,
+`stageview`, `stepbudget`, `stereomarks` and `trackmarks`) and its seven skills as `.kinex/skills/<name>/SKILL.md`
+(`playbook`, `visual-registration`, `staged-transfer`, `precision-fit`, `coordinated-contact`,
+`contents-transfer` and `metered-contact`). The arms and grippers take basic's targets, and the backend runs it as
+basic. The rig's `configurations/v10/` holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
 
 ### Depth configuration
 
-`--config depth` makes all three cameras RGB-D, through upstream's own depth capture.
+`--config depth` is the basic configuration with RGB-D cameras: the arms and grippers take basic's targets on
+topics, no device serves a goal, and all three cameras are RGB-D, through upstream's own depth capture.
 Every camera gets the `distance_to_image_plane` annotator, which upstream's
 `env_cfg/camera/camera_config.yml` carries commented out. Depth is metres along the optical
 axis, rendered with each image. Each camera serves it as `<camera>/depth`: 16UC1 millimetres
@@ -235,8 +213,8 @@ clipping ranges as valid ranges:
 - head camera: 0.005–10 m;
 - wrist cameras: 0.001–10 m. Their 0.0001 m near clip is below the millimetre encoding.
 
-0 marks a missing sample. The rig's `configurations/depth/profiles.yaml` holds these profile
-changes, so setup and launch must name the same configuration. Upstream's policy observations
+0 marks a missing sample. The rig's `configurations/depth/profiles.yaml` holds basic's profile
+changes and the cameras', so setup and launch must name the same configuration. Upstream's policy observations
 are unchanged: `vision.depth` stays off.
 
 ### HexaShell configuration

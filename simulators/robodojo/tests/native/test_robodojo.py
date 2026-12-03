@@ -251,6 +251,7 @@ def test_the_depth_configuration_renders_z_depth_registered_to_each_image():
     try:
         sim.reset("pack_objects_into_box", 0)
         assert {d.name: d.kind for d in sim.devices} == MANIFEST["devices"] | MANIFEST["configurations"]["depth"]["devices"]
+        assert sim.targets and sim.actions == ()  # basic's arms and grippers
         profiles = catalog_profiles(ROOT, "robodojo/robodojo-arx-x5", "depth")
         for camera in sim.cameras:
             image, depth = sim.render(camera), sim.render_depth(camera)

@@ -47,30 +47,18 @@ right_camera = "rgb"
 # Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above).
 # devices overrides kinds in [devices]; each rig holds configurations/NAME/ with its profile changes
 # (profiles.yaml) and any lib, programs and skills it ships; the backend takes configuration=NAME.
-[configurations.depth]
-description = "RGB-D cameras: upstream's distance_to_image_plane depth, registered to each image"
-devices = { head_camera = "rgbd", left_camera = "rgbd", right_camera = "rgbd" }
-
 [configurations.basic]
 description = "The arms take joint targets and the grippers grip targets on topics, upstream's own commands, in place of goals"
 devices = {}  # the same devices, commanded otherwise
+
+[configurations.depth]
+description = "Basic's joint and grip targets with RGB-D cameras: upstream's distance_to_image_plane depth, registered to each image"
+devices = { head_camera = "rgbd", left_camera = "rgbd", right_camera = "rgbd" }  # the arms and grippers are basic's
 
 [configurations.hexashell]
 description = "Goals after HexaShell's RoboDojo tools: an arm's move, planned by its own inverse kinematics on a straight line or a joint swing and stopped where it stalls or drops what it holds, its home, and the plan of a move asked without moving; a gripper's grasp and release, judged by its reading. RGB cameras. Ships kinex.lib.arms and kinex.lib.perception"
 devices = {}  # the same devices, commanded otherwise
 
-[configurations.v5]
-description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks and fitcheck, and 6 skills"
-devices = {}  # basic's
-
-[configurations.v8]
-description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, banked, cap_contact, contact_stages, edgefit, leadmark and passive, and 7 skills"
-devices = {}  # basic's
-
 [configurations.v10]
 description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, axialmotion, contactmarks, contactpath, entrypoints, fixedaxis, gripmarks, liftmarks, stageview, stepbudget, stereomarks and trackmarks, and 7 skills"
-devices = {}  # basic's
-
-[configurations.v13]
-description = "Basic's joint and grip targets with a tool and skill library built on them in the workspace: kinex.lib.tabletop, wrists, stages, landmarks, fitcheck, axialmotion, contactmarks, contactpath, entrypoints, fixedaxis, gripmarks, liftmarks, rigidview, stageview, stepbudget, stereomarks and trackmarks, and 7 skills"
 devices = {}  # basic's

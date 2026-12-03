@@ -120,7 +120,7 @@ with the simulator.
 |---|---|---:|
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
 | `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`), normalized grippers, RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
-| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; `flange` move goals, or joint targets with `--config basic`), normalized grippers with grasp and release goals, RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
+| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; `flange` move goals, or joint targets with `--config basic` or `depth`), normalized grippers with grasp and release goals (grip targets with `--config basic` or `depth`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; `gripper/tcp` move goals, joint targets with `--config basic`, or HexaShell's goals with `--config hexashell`), `gripper` with grasp and release goals (its integrated command with `--config basic`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
@@ -167,7 +167,7 @@ ship `lib/perception.py` (see [RoboDojo](robodojo.md) and [RoboCasa](robocasa.md
 
 A simulator that serves alternative device sets declares each one in its manifest, as
 `[configurations.NAME]` with a `description` and the device kinds it changes (`devices`).
-RoboDojo's `depth` makes its cameras RGB-D and its `hexashell` moves its arms by HexaShell's goals
+RoboDojo's `depth` gives its arms and grippers basic's targets and makes its cameras RGB-D, and its `hexashell` moves its arms by HexaShell's goals
 ([HexaShell configuration](robodojo.md#hexashell-configuration)), and RoboCasa's `basic` gives its arm joint targets
 and its gripper grip targets in place of goals; its `hexashell` gives every actuator HexaShell's goals and ships two
 function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)). Every rig of that
