@@ -217,6 +217,47 @@ def test_a_move_goal_steps_the_tcp_to_its_pose_within_its_steps():
         sim.close()
 
 
+# The task, its seed, a step limit (0: the task's own) and the frames the policy acts for.
+EPISODES = {
+    # The step limit ends the episode, with upstream's final check.
+    "at_its_step_limit": ("stack_bowls", 0, 60, 80),
+    # The policy returns before the limit, and the support arm, a Franka, acts from the first frame.
+    "a_policy_that_returns_early": ("imitate_sorting_sequence", 0, 0, 60),
+}
+
+
+@pytest.mark.parametrize("episode", EPISODES)
+def test_an_episode_runs_and_scores_as_upstreams_own_evaluation(episode, tmp_path):
+    """The basic configuration's targets through RoboDojoSim, then the same targets through upstream's evaluation
+    itself (upstream_episode.py): every robot's joints and every object's pose after each frame, EvalEnv's and its
+    reward manager's counters, and the episode's layout, success and score are the same. Upstream's physics repeats
+    exactly from one process to the next, so the states are compared exactly."""
+    import json
+    import subprocess
+    task, seed, limit, frames = EPISODES[episode]
+    script = os.path.join(os.path.dirname(__file__), "upstream_episode.py")
+    ours, theirs = tmp_path / "backend.json", tmp_path / "upstream.json"
+    for mode, paths in (("backend", [ours]), ("upstream", [ours, theirs])):
+        run = subprocess.run([sys.executable, script, mode, task, str(seed), str(limit), str(frames), *map(str, paths)],
+                             capture_output=True, text=True, timeout=3600)
+        assert paths[-1].is_file(), run.stderr[-4000:]
+    ours, theirs = json.loads(ours.read_text()), json.loads(theirs.read_text())
+    assert len(ours["trace"]) == len(theirs["trace"]) == len(ours["actions"]) + 1
+    assert len(ours["actions"]) == (min(limit, frames) if limit else frames)
+    moved = 0.
+    for mine, native in zip(ours["trace"] + [ours["final"]], theirs["trace"] + [theirs["final"]]):
+        assert mine["evaluation"] == native["evaluation"]
+        np.testing.assert_array_equal(np.concatenate(mine["joints"]), np.concatenate(native["joints"]))
+        assert mine["objects"].keys() == native["objects"].keys()
+        for name, pose in mine["objects"].items():
+            np.testing.assert_array_equal(pose, native["objects"][name], err_msg=name)
+            moved = max(moved, np.linalg.norm(np.subtract(pose, ours["trace"][0]["objects"][name])[:3]))
+    assert moved > .01  # the robots moved something: the comparison covers contact
+    verdict, native = ours["verdict"], theirs["verdict"]
+    assert verdict["layout_id"] == native["layout_id"] == seed
+    assert verdict["success"] == native["success"] and verdict["score"] == pytest.approx(native["score"])
+
+
 def upstream_step_limits(task):
     """The step_lim the pinned upstream task sets, its evaluation horizon: EvalEnv ends an episode there."""
     import ast
@@ -251,7 +292,8 @@ def test_the_depth_configuration_renders_z_depth_registered_to_each_image():
     try:
         sim.reset("pack_objects_into_box", 0)
         assert {d.name: d.kind for d in sim.devices} == MANIFEST["devices"] | MANIFEST["configurations"]["depth"]["devices"]
-        assert sim.targets and sim.actions == ()  # basic's arms and grippers
+        # Basic's arms and grippers: every group takes targets, and none serves a goal.
+        assert all(group.targets for group in sim.layout.groups) and sim.actions == ()
         profiles = catalog_profiles(ROOT, "robodojo/robodojo-arx-x5", "depth")
         for camera in sim.cameras:
             image, depth = sim.render(camera), sim.render_depth(camera)

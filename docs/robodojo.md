@@ -4,7 +4,7 @@ RoboDojo runs its 42 simulation tasks, and the twelve `*_random` variants of its
 generalization tasks, on the dual ARX X5 rig in Isaac Sim 5.1, with upstream's saved
 evaluation layouts. The integration follows RoboEnv's
 RoboDojo device runtime. Upstream is pinned to
-`c614365b5d13815da9666e0667c6989f7d11c138` (RoboDojo Verified), with its Isaac Lab fork
+`a2bf7a7e640eea2d9df9e8d8b967c809d079ad13` (RoboDojo Verified, its `main` of 4 December 2026), with its Isaac Lab fork
 (`yuechen0614/IsaacLab@afca7b09`) and cuRobo fork (`yuechen0614/curobo@895c6517`)
 pinned as nested sources: each fork's `main`, which upstream's `scripts/install.sh` installs
 (`git submodule update --remote`), rather than the tree's cuRobo gitlink (`d17b54ce`). See the
@@ -52,16 +52,18 @@ may need `--timeout 1800`). A worker serves the one task it was launched with.
 ## Source and assets
 
 Preparation exports RoboDojo with both forks into `.runtime/robodojo`, applies
-three of RoboEnv's patches (success and a failed constraint end an episode only with early stop; an
-injected model client replaces the policy server; Isaac Lab's livestream dependency becomes an
-extra), and installs the forks as editable packages into `robodojo-native`. RoboEnv's predicate
-diagnostics hooks are not applied: nothing reads them. A fourth patch lets upstream's cuRobo planner read its
+two of RoboEnv's patches (success and a failed constraint end an episode only with early stop; an
+injected model client replaces the policy server), and installs the forks as editable packages into
+`robodojo-native`. Two more of RoboEnv's are not applied: its predicate diagnostics hooks, which nothing
+reads, and Isaac Lab's livestream requirement as an extra, which an install without dependencies never
+resolves. A third patch lets upstream's cuRobo planner read its
 `curobo_tmp.yml` template, with `${ASSETS_PATH}` replaced. Upstream's install script writes that
 same file as `curobo.yml` (`utils/update_embodiment_config_path.py`), but kinex-sim never writes
 into the pinned asset store.
 
 Assets come from the `RoboDojo-Benchmark/RoboDojo` dataset at
-`1ff0b28f5f2f63831f594e237eb0acd51d6a0d9e` (`Assets/ASSET_VERSION.json` 2026.12.01): 15,018 files
+`7289160159f99f9a65d3dc56921b053e14676326`, the commit upstream's README names
+(`Assets/ASSET_VERSION.json` 2026.12.01): 15,018 files
 (41 GB) under `Assets/`, each pinned by LFS SHA-256 or git blob SHA-1 in the dataset listing.
 With `KINEX_SIM_ASSET_SEED=DIR`, a depot laid out as `DIR/robodojo/<revision>/Assets` is
 verified file by file and moved into the store; otherwise files are downloaded
@@ -93,8 +95,10 @@ two D435 wrist cameras (fx ≈ 397.04 px), all 640×480,
 rendered through RoboDojo's tiled render products. Isaac's symmetric frustum puts
 the principal point at the image center, (319.5, 239.5) in ROS pixel coordinates.
 The rig `robodojo/robodojo-arx-x5` holds the X5 chains from `X5A.urdf`, mounts
-at (∓0.3, −0.45, 0.765) with a 90° yaw, RoboEnv's TCP (the pad center, 0.15 m
-ahead of `link6`) and the measured camera mounts.
+at (∓0.3, −0.45, 0.765) with upstream's yaw of 90.017°, RoboEnv's TCP (the pad center, 0.15 m
+ahead of `link6`) and the measured camera mounts. The yaw is the one upstream's rounded root quaternion,
+`[0.707, 0, 0, 0.707]`, gets in Isaac, which completes it to unit length by its last component; the
+mounts are measured from the simulation, so the rig has it too.
 
 With its standard devices, not in the `basic` or `depth` configuration, the rig ships
 `kinex.lib.perception` (`lib/perception.py`, `.kinex/lib/perception.py` in an exported workspace),
@@ -306,6 +310,14 @@ that held on more steps than its task allows, such as `push_T`'s lifted T), with
 constraint as the cause. Without it a failed constraint keeps success false and the
 episode runs to its horizon.
 
+Before the first frame the backend does what `EvalEnv.run_eval` does before its policy acts: it registers
+the task's reward and score checks and, for a task whose support arm acts first (`imitate_sorting_sequence`,
+`make_kong`), queues that arm's trajectory, so the arm starts in the first frame. A support arm that fails
+its own move (`EvalEnv.mark_env_unstable`) makes the layout one upstream's evaluation leaves out of its
+total; the episode then ends in an error, with no verdict, and not as a failure. Upstream's PhysX warning
+monitor, which makes its evaluation abandon a layout whose simulation breaks, is off
+(`physx_monitor_enabled`): it only watches, and a simulation that breaks fails the step.
+
 The episode loads saved layout `ids[seed % len(ids)]`, retried up to three times
 when it fails upstream's settle check, so a seed keeps its layout. Upstream's evaluation instead counts
 such a layout unstable and goes on to the next, each loaded over the one before, as a retry loads it.
@@ -347,5 +359,10 @@ kinex-sim demo robodojo --config basic --timeout 1800 # joint and grip targets
 and goals on a stand-in pair of arms, without Isaac, and `tests/kinex/unit/test_arms.py` its libraries.
 
 The native checks run the backend in worker subprocesses because Isaac's shutdown
-ends its process. `tests/kinex/native/test_robodojo.py` (with `KINEX_PYTHON`) checks the
+ends its process. `test_an_episode_runs_and_scores_as_upstreams_own_evaluation` sends the basic configuration
+targets through the backend, then replays them through upstream's own evaluation (`main.py`'s configuration,
+`EvalEnv.reset` and `run_eval`, XPolicyLab's policy loop; `tests/native/upstream_episode.py`): every robot's
+joints, every object's pose and the reward manager's counters after each frame, and the episode's success
+and score, are equal, exactly. It runs one episode to its step limit and one whose policy returns early
+while the support arm acts. `tests/kinex/native/test_robodojo.py` (with `KINEX_PYTHON`) checks the
 exported rig's arm FK, finger links and camera mounts against Isaac.

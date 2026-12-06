@@ -200,12 +200,8 @@ def config(task, early_stop, env_cfg_type="arx_x5", depth=False):
     OmegaConf.update(cfg, "camera.default_frequency",
                      eval_cfg["observation"].get("collect_freq", 0), force_add=True)
     cfg.sim.seed = [NATIVE_EVAL_SEED]
-    cfg.eval_cfg.config_name = env_cfg_type
-    for robot in cfg.robot.robots:
-        # Rounded source quaternions such as [0.707, 0, 0, 0.707] are not unit length;
-        # PhysX and URDF readers would normalize them differently.
-        quaternion = np.asarray(robot["default_root_rot"], dtype=float)
-        robot["default_root_rot"] = (quaternion / np.linalg.norm(quaternion)).tolist()
+    # The robots keep upstream's rounded root quaternion, [0.707, 0, 0, 0.707]: Isaac completes it to unit length
+    # by its last component, a yaw of 90.017 degrees, and the rig's mounts are measured from that.
     return cfg
 
 
@@ -328,9 +324,13 @@ class RoboDojoSim:
                     raise
         if not np.isclose(self.env.sim.physics_dt, self.physics_dt, rtol=0, atol=1e-12):
             raise ValueError("native physics timestep differs from the control clock")
-        for hook in ("run_reward", "get_score"):
-            if callable(getattr(self.env, hook, None)):
-                getattr(self.env, hook)()
+        # What EvalEnv.run_eval does before its policy acts: the task's reward and score checks and, for a task whose
+        # support arm acts first, its trajectory, so that arm starts in the episode's first frame.
+        self.env.run_reward()
+        if hasattr(self.env, "get_score"):
+            self.env.get_score()
+        if getattr(self.env, "interact", False) and hasattr(self.env, "query_support_arm_traj"):
+            self.env.query_support_arm_traj(env_idx=0)
         self.seed, self.layout_id = seed, layout
         # The layout's instruction pair as upstream's policy receives it: the observation's instruction and its
         # extra_info's detailed instruction, a description of the task and its scoring.
@@ -454,6 +454,12 @@ class RoboDojoSim:
                 manager.control_manager.prev_control[0][command] = {"position": positions, "velocity": 0}
         self.env.take_action(native)
         self.steps, self._captures = self.steps + 1, None
+        if 0 in self.env.unstable_envs:
+            # EvalEnv.mark_env_unstable: the support arm's own move failed, so upstream's evaluation drops the layout
+            # from its total instead of scoring it. The episode ends in an error, not as the policy's failure.
+            self.done = True
+            raise RuntimeError("upstream's support arm failed its own move: its evaluation counts this layout "
+                               "unstable and leaves it out, so the episode has no verdict")
         self._score()
         if self.early_stop and self.env.end_flag[0]:
             # EvalEnv ends at its completion, or at a failed constraint (patch 0001 keeps both for early_stop).
