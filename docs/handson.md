@@ -7,7 +7,7 @@ Upstream is pinned to `879b5344bfbfd432c6b9627c3d0f7249587f0b9c`, with Isaac Lab
 (`isaac-sim/IsaacLab@37ddf626`) as a nested source. See the [design and CLI
 guide](README.md) for shared lifecycle and timing contracts, and [HandsOn: known
 environment issues](handson-known-issues.md) for what is known to be wrong or surprising in
-the tasks, and which of it kinex-sim corrects.
+the tasks, and which of it Kinex-Sim corrects.
 
 ```bash
 kinex-sim prepare handson
@@ -130,7 +130,7 @@ which `kinex-sim describe` states under `initialization`.
 
 A seed samples the layout, the table height and, where a task has one, its goal. `t24`
 always asks for the tennis ball and `t26` for the apple: only the constructor overrides of
-upstream's archived paper trials choose their targets, and kinex-sim does not use those
+upstream's archived paper trials choose their targets, and Kinex-Sim does not use those
 trials. For the 16 tasks in upstream's `settings.json`, the seed selects a setting and
 derives the reset seed. The instruction is fixed by task, seed and goal: canonical for
 about one seed in five, else one of 32 paraphrases. The task description holds only
@@ -165,12 +165,12 @@ another error. A reset took 51 s at the median. On that host
 fails to launch there.
 
 Upstream's leaderboard (`docs/leaderboard.md` at the pin) ranks three prompted agents, GPT-6,
-GPT-6.2 Astra and Fable 5.2, on a palm-and-finger interface like kinex-sim's, except that its
+GPT-6.2 Astra and Fable 5.2, on a palm-and-finger interface like Kinex-Sim's, except that its
 `move_eef` plans the timing of each move, over ten trials per task with a budget of model calls
 rather than steps. Their results name ten fixed trials
 per task but no seeds, so their episodes need not be the protocol's trials. A submission to the
 `zero_shot` track runs the protocol's trials, but through upstream's own evaluator and its
-policy transports, not through kinex-sim.
+policy transports, not through Kinex-Sim.
 
 
 ## Devices
@@ -185,7 +185,7 @@ policy transports, not through kinex-sim.
 Arms are commanded as upstream's EEF52 actions command them: by the pose of the palm,
 `<side>_palm_link`, the arm's tip link `palm`. A `pose_target` is a
 `MultiDOFJointTrajectory` of palm poses in `<side>_arm/base` (the arm's `link0_<side>`,
-mounted in `world:base`, which is Isaac's world), timed from receipt. kinex-sim interpolates
+mounted in `world:base`, which is Isaac's world), timed from receipt. Kinex-Sim interpolates
 it at 30 Hz, positions linearly and rotations by slerp, and each step hands upstream the
 palm's world pose with the hand's targets, unchanged. Everything after that is upstream's:
 - **IK:** the task's own arm IK, Isaac Lab's damped least squares (λ 0.04) by default, one

@@ -1,6 +1,6 @@
 # Adding a simulator
 
-This is the procedure for bringing an upstream simulator into kinex-sim, from its pinned source to its
+This is the procedure for bringing an upstream simulator into Kinex-Sim, from its pinned source to its
 tests and docs. Every integration under `simulators/` follows it:
 
 - `simulators/bidex` is a compact in-process example;
@@ -115,7 +115,7 @@ instead (see [Scoring parity](#scoring-parity)).
 Each simulator chooses and randomizes its episodes in its own terms. Find how upstream's evaluation
 controls them, and expose exactly those controls, under upstream's names, values, defaults and
 semantics. The controls may be a seed, a scene split, a layout, instance or trial index, a
-randomization switch, or anything else. Don't rename them, merge them or invent controls of kinex-sim's
+randomization switch, or anything else. Don't rename them, merge them or invent controls of Kinex-Sim's
 own: whatever upstream leaves to chance stays upstream's chance.
 
 - **Seed.** When upstream takes a seed, `--seed` passes it to `reset(task, seed, randomize)`, and the
@@ -145,7 +145,7 @@ own: whatever upstream leaves to chance stays upstream's chance.
 ## 8. Devices
 
 Devices follow Kinex's device contract: its device types, operation names and types, and profile
-schema. kinex-sim serves them unchanged (see [Devices](devices.md) and [Kinex](kinex.md)). Map
+schema. Kinex-Sim serves them unchanged (see [Devices](devices.md) and [Kinex](kinex.md)). Map
 upstream's robot and cameras onto that contract.
 
 - **One inventory.** The backend's `devices`, the manifest's `[devices]` table and every catalog rig
@@ -241,7 +241,7 @@ A launch's record should equal what upstream's evaluation would score for the sa
 upstream's evaluation script, not only its environment, and match each item:
 
 1. **Success.** Use the predicate the evaluator counts, read at the same point.
-   - LIBERO's success is `env.step`'s `done`, before kinex-sim's extra `sim.forward()`.
+   - LIBERO's success is `env.step`'s `done`, before Kinex-Sim's extra `sim.forward()`.
    - RoboCasa's gym wrapper evaluates `_check_success()` a second time after the step's state update.
    - A predicate with side effects, such as a timer counted per call, must be called as often as
      upstream calls it.

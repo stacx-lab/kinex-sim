@@ -121,7 +121,7 @@ the deltas that reach them, which upstream's controllers then take as a policy's
 - **Base mode.** Upstream's action ends with a mode flag, its policies' `control_mode`.
   In base mode the arm's goal moves from its previous goal, which keeps the hand where
   it is in the moving arm base; in arm mode it moves from where the hand is. No device
-  carries the flag, so kinex-sim runs base mode exactly while the base's velocity
+  carries the flag, so Kinex-Sim runs base mode exactly while the base's velocity
   command is nonzero, as upstream's demonstrations switch to it to drive. The arm's
   delta is then from its previous target, so a move the clip cut short resumes once
   the base stops. A policy step in base mode with a zero base action runs here as an
@@ -368,7 +368,7 @@ The seed then works exactly as upstream's: it seeds the kitchen's own generator,
 the kitchen from the split's, the fixtures' initial state, object categories and instances
 within the split, their placements, the robot's base pose and the instruction.
 `--split target --seed 3` builds the same episode as upstream's
-`create_env(task, split="target", seed=3)`; kinex-sim also seeds Python's and NumPy's process
+`create_env(task, split="target", seed=3)`; Kinex-Sim also seeds Python's and NumPy's process
 generators, which upstream leaves as they are. A layout or style id given overrides the
 split's kitchens, as upstream's `collect_demos.py --layout/--style` does: an id not given
 ranges over the split's group (1–10 for `target`, 11–60 for `pretrain`, 1–60 otherwise), and
@@ -384,7 +384,7 @@ kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4
 ### Training and evaluation splits
 
 Upstream's benchmark trains on 300 tasks in its training kitchens and evaluates on 50 tasks
-in 10 held-out kitchens, with held-out objects. kinex-sim ships no datasets; the split is the
+in 10 held-out kitchens, with held-out objects. Kinex-Sim ships no datasets; the split is the
 scene a run launches:
 
 | | Train: pretraining (`pretrain300`) | Test: target (`TARGET_TASKS`) |

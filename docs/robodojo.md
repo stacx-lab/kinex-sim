@@ -58,7 +58,7 @@ injected model client replaces the policy server), and installs the forks as edi
 reads, and Isaac Lab's livestream requirement as an extra, which an install without dependencies never
 resolves. A third patch lets upstream's cuRobo planner read its
 `curobo_tmp.yml` template, with `${ASSETS_PATH}` replaced. Upstream's install script writes that
-same file as `curobo.yml` (`utils/update_embodiment_config_path.py`), but kinex-sim never writes
+same file as `curobo.yml` (`utils/update_embodiment_config_path.py`), but Kinex-Sim never writes
 into the pinned asset store.
 
 Assets come from the `RoboDojo-Benchmark/RoboDojo` dataset at
@@ -183,7 +183,7 @@ frame a goal ends and names it, so waiting for goals costs no more budget than t
 shared [wait semantics](README.md)). A client that gives up on a goal cancels it.
 
 The joints run through `EvalEnv.take_action`, as joint targets do, so evaluation and scoring are
-unchanged. To solve them, kinex-sim builds upstream's cuRobo planner for the arms, as upstream's
+unchanged. To solve them, Kinex-Sim builds upstream's cuRobo planner for the arms, as upstream's
 evaluation does by default (`need_planner`). RoboEnv's adapter, whose arms took joints only, skipped it.
 `robodojo-native` carries cuRobo's `[cu12]` extra (`cuda-core`), as upstream's install does, because the
 planner compiles its kernels through it.

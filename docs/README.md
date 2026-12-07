@@ -1,6 +1,6 @@
 # Design and usage
 
-kinex-sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin,
+Kinex-Sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin,
 RoboDojo, RoboCasa, BEHAVIOR, HandsOn and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics and
 services, with no HTTP or WebSocket bridge. The command-line environment stays
 separate from simulator environments.
@@ -10,7 +10,7 @@ separate from simulator environments.
 Linux x86-64, Git, uv, Pixi, and an EGL-capable graphics driver are required.
 ROS Jazzy and Python 3.12 come from the locked RoboStack/Pixi environment; a system
 ROS installation is not required. Every graph serves the world's `custom_interfaces` services,
-which kinex-sim builds from `ros2/custom_interfaces`.
+which Kinex-Sim builds from `ros2/custom_interfaces`.
 
 ```bash
 bash tools/bootstrap.sh
@@ -26,7 +26,7 @@ kinex-sim stop RUN_ID
 
 `prepare SIMULATOR` synchronizes the pinned source (and any pinned nested sources,
 such as RoboDojo's Isaac Lab and cuRobo forks), prepares assets for every cataloged
-task, builds the ROS overlay with kinex-sim's interfaces, and checks readiness. `--task TASK` restricts asset preparation to a single task. Repeat
+task, builds the ROS overlay with Kinex-Sim's interfaces, and checks readiness. `--task TASK` restricts asset preparation to a single task. Repeat
 preparation reuses source and assets. `doctor SIMULATOR [--task TASK]` checks
 readiness without installation or downloads. Preparation refuses to modify
 environments used by active managed runs.
@@ -56,7 +56,7 @@ service are discoverable and, when recording, the recorder holds every initial
 frame. Startup failures stop the graph and retain logs.
 
 Each run leases a separate ROS domain; `--domain-id` selects one explicitly, and
-leases coordinate this user's local kinex-sim runs. `exec` supplies the selected
+leases coordinate this user's local Kinex-Sim runs. `exec` supplies the selected
 environment, ROS overlay and domain while preserving arguments and exit status.
 External controllers must enable `use_sim_time` themselves. Runs retain logs and
 metadata under `.cache/kinex-sim/runs/<id>/`, including each run's ROS logs and
@@ -308,7 +308,7 @@ Pixi environment, asset preparer and checker, demo, a catalog rig built by
 ## Verification
 
 `--frozen` keeps `pixi.lock` as committed. Without it, some pixi versions rewrite the lock's
-platform names; kinex-sim identifies the lock by what it locks, so that alone does not make a
+platform names; Kinex-Sim identifies the lock by what it locks, so that alone does not make a
 prepared simulator stale, but the working tree no longer matches the commit.
 
 ```bash

@@ -8,6 +8,7 @@ dynamic = ["version"]
 description = "Public robotics simulators as managed ROS 2 graphs"
 requires-python = ">=3.12"
 readme = "README.md"
+license = { text = "Apache-2.0" }
 dependencies = ["PyYAML>=6,<7"]
 
 [project.optional-dependencies]

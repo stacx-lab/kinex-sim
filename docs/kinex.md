@@ -1,6 +1,6 @@
-# Using kinex-sim with Kinex
+# Using Kinex-Sim with Kinex
 
-kinex-sim does not depend on Kinex: its graphs, profiles and tests stand on their own
+Kinex-Sim does not depend on Kinex: its graphs, profiles and tests stand on their own
 (see [Devices and robot catalog](devices.md)). Its device types, operation names and
 profile format are Kinex's, so a workspace that `kinex-sim setup` exports is a Kinex
 workspace: `.kinex/workspace.yaml`, `.kinex/devices/<name>/profile.yaml` and
@@ -12,7 +12,7 @@ kinex-sim setup libero/libero-spatial-01 --directory ../my-libero-workspace --do
 kinex-sim launch libero/libero-spatial-01 --execution-mode stepped --domain-id 83
 ```
 
-Every operation of a profile is an endpoint of kinex-sim's world node, so Kinex borrows the
+Every operation of a profile is an endpoint of Kinex-Sim's world node, so Kinex borrows the
 simulator instead of relaying it. What Kinex adds runs in Kinex:
 
 - the links of each joint and gripper device's URDF, which Kinex publishes on TF from
@@ -26,7 +26,7 @@ simulator instead of relaying it. What Kinex adds runs in Kinex:
 The world's `now` is `custom_interfaces/srv/Now`, its `wait` is
 `custom_interfaces/srv/Wait`, and a lensed camera's `geometry`,
 `unproject` and `project` are `custom_interfaces/srv/Json`. A device's goals, such as RoboDojo's `move`,
-`grasp` and `release` and those of RoboCasa's `hexashell` configuration, are `custom_interfaces/action/Json`. kinex-sim and Kinex each build an
+`grasp` and `release` and those of RoboCasa's `hexashell` configuration, are `custom_interfaces/action/Json`. Kinex-Sim and Kinex each build an
 identical copy of the package, from `ros2/custom_interfaces` here and from Kinex's own assets
 there, so the types are the same on the wire and neither project needs the other to build or
 to call them. The camera
@@ -34,14 +34,14 @@ operations take and return the JSON of Kinex's camera geometry operations.
 
 ## Compatibility checks
 
-Every check that needs Kinex is in `tests/kinex`, apart from kinex-sim's own tests, which
+Every check that needs Kinex is in `tests/kinex`, apart from Kinex-Sim's own tests, which
 run without it. They take Kinex Python from
 `KINEX_PYTHON=../kinex/packages/core/assets/python` and are skipped without it.
 
 | Directory | Checks | Runs in |
 |---|---|---|
 | `tests/kinex/unit` | `custom_interfaces` is the same package here and in Kinex; Kinex's profile schema and readiness plan accept every rig; RoboDojo's and RoboCasa's shipped `kinex.lib.perception` triangulate, and RoboCasa's locates from depth; the libraries of their `hexashell` configurations send their goals and measure | the default environment, next to a Kinex checkout |
-| `tests/kinex/ros` | Kinex's ROS communication and device host on a kinex-sim overlay; `workspace.mjs`, an end-to-end program against a launched LIBERO run | a sourced simulator overlay |
+| `tests/kinex/ros` | Kinex's ROS communication and device host on a Kinex-Sim overlay; `workspace.mjs`, an end-to-end program against a launched LIBERO run | a sourced simulator overlay |
 | `tests/kinex/native` | `test_<simulator>.py`: the exported rig's FK, mounts and camera frames, through Kinex's kinematics, against the simulator | that simulator's native environment |
 
 ```bash

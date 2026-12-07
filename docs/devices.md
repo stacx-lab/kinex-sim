@@ -54,7 +54,7 @@ joints mimic from their actuator ranges. BEHAVIOR's R1Pro grip joint `<side>_gri
 is the evaluator's smooth command, limits [-1, 1] with `open: 1` and `closed: -1`.
 HandsOn's Wuji hands are `joint` devices of 20 joints on their arm's `palm`, the tip link
 of each ROKAE arm and the frame HandsOn's palm-pose actions command. BiDex-100's Sharpa hands are `joint` devices of 22 joints on their arm's
-`flange`; as BiDex's evaluator does, kinex-sim passes their targets and the arms' to MuJoCo's
+`flange`; as BiDex's evaluator does, Kinex-Sim passes their targets and the arms' to MuJoCo's
 actuators unchanged, which bound them.
 
 A base is a `locomotion` device in the single mode `drive`: `velocity`
@@ -236,7 +236,7 @@ step or, with `--early-stop`, where the simulator's evaluator ends it (a success
 task failure with its cause) pauses physics, and wait replies from then on say which.
 The graph remains available for images and clock; new commands are rejected. The
 episode's native outcome is appended once, when it ends or the run stops, to
-`episode-results.jsonl` in kinex-sim's run directory; a simulator may add its own measures, such as BEHAVIOR's partial credit `q_score`
+`episode-results.jsonl` in Kinex-Sim's run directory; a simulator may add its own measures, such as BEHAVIOR's partial credit `q_score`
 or RoboCasa's `split` and kitchen `layout_id` and `style_id`, except after a failed step. An interrupted run is marked stopped, not a successful terminal
 episode. Judge records are separate from the agent workspace; this separation is not
 an OS security sandbox.

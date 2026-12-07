@@ -1,6 +1,6 @@
 # Notes for coding agents
 
-kinex-sim runs public robotics simulators as managed ROS 2 graphs. Start with [README.md](README.md) and
+Kinex-Sim runs public robotics simulators as managed ROS 2 graphs. Start with [README.md](README.md) and
 [Design and usage](docs/README.md); each simulator has its own page under `docs/`.
 
 - **Adding or porting a simulator:** follow [docs/adding-a-simulator.md](docs/adding-a-simulator.md).
