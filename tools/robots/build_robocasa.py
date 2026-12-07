@@ -1,7 +1,7 @@
 """Measure the RoboCasa PandaOmron rig from MuJoCo and write catalog/robots/robocasa/robocasa-panda-omron: its
-standard devices, an arm and gripper commanded by goals and RGB-D cameras, the basic configuration's
-joint-target arm and grip-target gripper, which v10 shares, and the hexashell configuration's actuators, which take
-HexaShell's goals.
+standard devices, a joint-target arm, a grip-target gripper and RGB-D cameras, which the basic configuration names
+and v10 shares, the goals configuration's arm and gripper commanded by goals, and the hexashell configuration's
+actuators, which take HexaShell's goals.
 
 Run in the RoboCasa environment after `kinex-sim prepare robocasa`:
     pixi run --frozen -e robocasa python tools/robots/build_robocasa.py
@@ -159,7 +159,7 @@ def gripper_urdf(model, controller, fingers):
 
 
 def main():
-    sim = RoboCasaSim()
+    sim = RoboCasaSim(configuration="goals")  # upstream's own controllers, whose OSC clip the goals' texts state
     sim.reset(sim.default_task, 0)
     model, data, robot = sim.model, sim.data, sim.robot
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)
@@ -218,12 +218,14 @@ def main():
             "Prismatic lift of the Omron base.",
             ["mobilebase0_joint_torso_height"], robot.init_torso_qpos,
             rigs.frame("base:base", (0, 0, 0), (0, 0, 0, 1)), tip="top", model="torso.urdf"),
-        "arm": goal_arm,
-        "gripper": gripper("Panda parallel two-finger gripper, commanded by its grasp and release goals."),
+        # The standard devices, basic's: joint targets for the arm and grip targets for the gripper, on topics.
+        "arm": arm("Franka Panda seven-joint arm."),
+        "gripper": gripper("Panda parallel two-finger gripper.", False),
     }
-    # The basic configuration: joint targets for the arm and grip targets for the gripper, on topics.
-    basic = {"arm": arm("Franka Panda seven-joint arm."), "gripper": gripper("Panda parallel two-finger gripper.", False)}
-    hexashell = goal_devices(sim, devices, arm, low, high)
+    # The goals configuration: the arm's move and the gripper's grasp and release, in place of targets.
+    by_goals = {"arm": goal_arm,
+                "gripper": gripper("Panda parallel two-finger gripper, commanded by its grasp and release goals.")}
+    hexashell = goal_devices(sim, {**devices, **by_goals}, arm, low, high)
     for name, camera, parent, frame in (
             ("camera_left", "robot0_agentview_left", "torso:top", top),
             ("camera_right", "robot0_agentview_right", "torso:top", top),
@@ -252,8 +254,8 @@ def main():
                    rigs.workspace("robocasa-panda-omron", "RoboCasa Panda Omron", "mobile",
                                   "Franka Panda on an Omron mobile base"),
                    {name: devices[name] for name in order}, files,
-                   # v10 is basic with a library in the workspace.
-                   {"basic": basic, "hexashell": hexashell, "v10": basic})
+                   # basic names the standard devices, and v10 is basic with a library in the workspace.
+                   {"basic": {}, "goals": by_goals, "hexashell": hexashell, "v10": {}})
     sim.close()
 
 
@@ -270,7 +272,7 @@ def goal_devices(sim, devices, arm, low, high):
     rigs.action(goal_arm, "push", JSON, HEXA_PUSH % HEXA_NUMBERS)
     goal_arm["operations"]["stop"]["description"] = "End the goal and hold the measured gripper/tcp pose."
     gripper = copy.deepcopy(devices["gripper"])
-    for name in ("grasp", "release"):  # the standard goals' place is taken by HexaShell's, after grasped and stop
+    for name in ("grasp", "release"):  # HexaShell's take the place of the goals configuration's, after grasped and stop
         del gripper["operations"][name]
     stop = gripper["operations"].pop("stop")
     gripper["operations"]["grasped"] = rigs.operation(

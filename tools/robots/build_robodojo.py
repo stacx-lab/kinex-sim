@@ -19,8 +19,8 @@ from kinex_sim_robodojo import grip, hexa, hexa_goals, move  # noqa: E402
 from kinex_sim_robodojo.backend import JSON, RoboDojoSim, runtime  # noqa: E402
 
 ARM = "ARX X5 six-joint {side} arm"
-# What the devices' goals do (kinex_sim_robodojo.move and grip), each a Json action's objects. A gear is named with
-# its step in cm and its tolerances in m and rad.
+# What the goals configuration's goals do (kinex_sim_robodojo.move and grip), each a Json action's objects. A gear
+# is named with its step in cm and its tolerances in m and rad.
 GOALS = ", moved by goals of {side}_gripper/tcp through its own IK"
 GEARS = ", ".join(f"{name} {100 * step:g} cm within {reach:g} m and {turn:g} rad"
                   for name, (step, reach, turn) in move.PROFILES.items())
@@ -157,15 +157,15 @@ def hexa_devices(side, base, period):
     return profile, grip_profile
 
 
-def arm(side, base, period, goals=True):
-    """An arm, moved by goals, or in the basic configuration by joint targets."""
+def arm(side, base, period, goals=False):
+    """An arm, moved by joint targets, or in the goals configuration by goals."""
     profile = rigs.joint(f"{side}_arm", ARM.format(side=side) + (GOALS.format(side=side) if goals else "") + ".",
                          [f"joint{i}" for i in range(1, 7)], [0.0] * 6, base, tip_pose=True, targets=not goals)
     return rigs.action(profile, "move", JSON, MOVE.format(side=side, period=period)) if goals else profile
 
 
-def gripper(side, goals=True):
-    """A gripper, commanded by its grasp and release goals, or in the basic configuration by grip targets."""
+def gripper(side, goals=False):
+    """A gripper, commanded by grip targets, or in the goals configuration by its grasp and release goals."""
     profile = rigs.gripper(
         f"{side}_gripper",
         f"ARX X5 {side} parallel two-finger gripper. A closed grip squeezes past the finger stop. The TCP is the "
@@ -198,14 +198,15 @@ def main():
     x5 = runtime() / "Assets/Robots/x5"
     source = rigs.urdf_joints(x5 / "X5A.urdf")
     devices = {"world": rigs.world("World time and waits of a bimanual tabletop station.")}
-    files, depth, basic, hexashell = {}, {}, {}, {}
+    files, depth, by_goals, hexashell = {}, {}, {}, {}
     for side in ("left", "right"):
         robot = sim._actuators[side][0]
         lower, upper = map(float, robot.gripper_scale)
         flange = link(sim, side, "link6")
         base = rigs.pose_frame("world:base", link(sim, side, "base_link"))
-        devices[f"{side}_arm"], basic[f"{side}_arm"] = arm(side, base, sim.period), arm(side, base, sim.period, False)
-        devices[f"{side}_gripper"], basic[f"{side}_gripper"] = gripper(side), gripper(side, False)
+        # The standard devices, basic's, take targets on topics; the goals configuration's take goals.
+        devices[f"{side}_arm"], by_goals[f"{side}_arm"] = arm(side, base, sim.period), arm(side, base, sim.period, True)
+        devices[f"{side}_gripper"], by_goals[f"{side}_gripper"] = gripper(side), gripper(side, True)
         hexashell[f"{side}_arm"], hexashell[f"{side}_gripper"] = hexa_devices(side, base, sim.period)
         files[f"devices/{side}_arm/arm.urdf"] = rigs.source_arm(
             source, [f"joint{i}" for i in range(1, 7)], f"x5_{side}_arm",
@@ -231,8 +232,9 @@ def main():
     rigs.write_rig(ROOT / "catalog/robots/robodojo/robodojo-arx-x5",
                    rigs.workspace("robodojo-arx-x5", "RoboDojo dual ARX X5", "arm", "ARX X5 (dual)"),
                    {name: devices[name] for name in order}, files,
-                   # depth is basic with RGB-D cameras, and v10 basic with a library in the workspace.
-                   {"basic": basic, "depth": {**basic, **depth}, "hexashell": hexashell, "v10": basic})
+                   # basic names the standard devices; depth is basic with RGB-D cameras, and v10 basic with a
+                   # library in the workspace.
+                   {"basic": {}, "depth": depth, "goals": by_goals, "hexashell": hexashell, "v10": {}})
     print("rig written", flush=True)
     np.set_printoptions(precision=4)
     sim.close()

@@ -1,5 +1,5 @@
 """The exported mobile rig's chain base -> torso:top -> arm:flange agrees with MuJoCo, and so does the flange pose
-the arm reports by default."""
+the arm reports in the goals configuration."""
 import numpy as np
 
 from kinex_sim_robocasa.backend import RoboCasaSim
@@ -15,7 +15,7 @@ def assert_pose(expected, measured):
 
 def test_catalog_chain_cameras_and_fingers_match_measurements(tmp_path):
     rig = Rig("robocasa", tmp_path)
-    sim = RoboCasaSim(configuration="basic")  # joint targets move the chain through its joints
+    sim = RoboCasaSim()  # the standard devices' joint targets move the chain through its joints
     try:
         sim.reset(sim.default_task, 0)
         model, data = sim.model, sim.data
@@ -54,7 +54,7 @@ def test_catalog_chain_cameras_and_fingers_match_measurements(tmp_path):
 
 def test_reported_flange_pose_is_the_rig_arm_fk(tmp_path):
     rig = Rig("robocasa", tmp_path)
-    sim = RoboCasaSim(cameras=())
+    sim = RoboCasaSim(cameras=(), configuration="goals")
     try:
         sim.reset(sim.default_task, 0)
         start = sim.tip_pose("arm")

@@ -43,7 +43,8 @@ def response(graph, handle):
 
 
 def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(tmp_path):
-    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S)
+    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S,
+                  configuration="goals")
     node, last = graph.node, {}
     try:
         native = workers(graph)

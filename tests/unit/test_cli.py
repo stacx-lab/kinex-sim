@@ -199,7 +199,10 @@ def test_configurations_are_those_the_simulator_declares(capsys):
     from kinex_sim.catalog import check_configuration, simulator
     robodojo, abc = (simulator(name, ROOT)[2] for name in ("robodojo", "abc"))
     assert check_configuration(robodojo, None) is None and check_configuration(robodojo, "depth") == "depth"
-    with pytest.raises(ValueError, match=r"robodojo has no configuration 'stereo' \(its configurations: basic, depth, hexashell, v10\)"):
+    # default names every simulator's standard devices, as no configuration does; RoboDojo's are also basic by name.
+    assert check_configuration(robodojo, "default") is None and check_configuration(abc, "default") is None
+    assert check_configuration(robodojo, "basic") == "basic"
+    with pytest.raises(ValueError, match=r"robodojo has no configuration 'stereo' \(its configurations: basic, depth, goals, hexashell, v10\)"):
         check_configuration(robodojo, "stereo")
     # Refused before preparation is checked or a run is created.
     before = set((ROOT / ".cache/kinex-sim/runs").glob("*/run.json"))

@@ -1,6 +1,6 @@
-"""The RoboCasa graph: base velocity and odometry, torso, the arm's move and the gripper's grasp and release goals,
-and RGB-D; in the basic configuration, and v10, the arm's joint targets and the gripper's grip targets; in the
-hexashell configuration every actuator's own goals."""
+"""The RoboCasa graph: base velocity and odometry, torso, RGB-D, and by default, as in the basic configuration and
+v10, the arm's joint targets and the gripper's grip targets; in the goals configuration the arm's move and the
+gripper's grasp and release goals; in the hexashell configuration every actuator's own goals."""
 import json
 
 import numpy as np
@@ -47,9 +47,9 @@ def response(graph, handle):
     return json.loads(reply.result().result.response)
 
 
-def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
+def test_robocasa_goals_graph_serves_its_mobile_devices(tmp_path):
     # Launched in the target split's kitchen 4: the scene options reach the backend through the launch files.
-    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120.,
+    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='goals',
                   scene={'split': 'target', 'layout_id': 4, 'style_id': 4})
     node, last = graph.node, {}
     try:
@@ -147,10 +147,10 @@ def test_robocasa_graph_serves_its_mobile_devices(tmp_path):
     assert 'layout_id=4 split=target style_id=4' in log
 
 
-@pytest.mark.parametrize('configuration', ['basic', 'v10'])
+@pytest.mark.parametrize('configuration', [None, 'basic', 'v10'])
 def test_robocasa_basic_graph_serves_joint_targets_and_rgbd(tmp_path, configuration):
-    """In basic, and v10, which runs as basic, the arm takes joint targets and the gripper grip targets, and neither
-    takes goals; the cameras are RGB-D as by default."""
+    """By default, in basic, which names the default, and in v10, which runs as basic, the arm takes joint targets
+    and the gripper grip targets, and neither takes goals; the cameras are RGB-D."""
     graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration=configuration)
     node, last = graph.node, {}
     try:

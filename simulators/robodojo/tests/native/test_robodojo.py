@@ -136,7 +136,7 @@ def test_a_goal_step_becomes_joints_through_curobo_ik_or_has_none():
     """A step of an arm's move goal through cuRobo's IK: the measured pose keeps the arm still, a straight lift
     arrives step by step, and a pose beyond reach, or one that needs a change of posture, has no joints."""
     import transforms3d as t3d
-    sim = native(max_steps=200)
+    sim = native(max_steps=200, configuration="goals")
     try:
         sim.reset("stack_bowls", 0)
         arm = next(group for group in sim.layout.groups if group.name == "left_arm")
@@ -191,7 +191,7 @@ def test_a_move_goal_steps_the_tcp_to_its_pose_within_its_steps():
     own tolerance, and a goal given too few steps succeeds at max_steps, short of its pose."""
     from scipy.spatial.transform import Rotation
     from kinex_sim_robodojo import move
-    sim = native(max_steps=200)
+    sim = native(max_steps=200, configuration="goals")
     try:
         sim.reset("stack_bowls", 0)
 

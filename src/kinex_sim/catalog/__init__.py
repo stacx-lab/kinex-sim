@@ -24,9 +24,16 @@ def simulator(name, project=None):
     return root, directory, config
 
 
+# The name every simulator's standard devices answer to: --config default is no --config.
+DEFAULT = "default"
+
+
 def check_configuration(config, name):
-    """A configuration the simulator's manifest declares (configurations), or None: its standard devices."""
+    """A configuration the simulator's manifest declares (configurations), or None: its standard devices, which no
+    name and DEFAULT both select."""
     declared = config.get("configurations", {})
+    if name == DEFAULT:
+        return None
     if name is not None and name not in declared:
         raise ValueError(f"{config['name']} has no configuration {name!r} "
                          f"(its configurations: {', '.join(declared) or 'none'})")

@@ -3,13 +3,14 @@
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. Every 0.04 s frame passes absolute arm joints and the
 native normalized gripper value to upstream's EvalEnv.take_action, which
-interpolates the arm over its ten 250 Hz substeps. The devices take goals, as
-uni-robot-agent's tools do: an arm's move steps its gripper's TCP to a pose
-(kinex_sim_robodojo.move), each step becoming joints through the cuRobo IK
-upstream's ee_pose action uses, checked as uni-robot-agent's RoboDojo adapter
-checks it, and a gripper's grasp and release run its fingers until they stop
-(kinex_sim_robodojo.grip). The basic configuration takes joint and grip targets
-on topics instead, as do depth, basic with RGB-D cameras, and v10, basic with a library in the workspace, and the
+interpolates the arm over its ten 250 Hz substeps. By default, the basic
+configuration, the devices take joint and grip targets on topics, as do depth,
+basic with RGB-D cameras, and v10, basic with a library in the workspace. In
+the goals configuration they take goals instead, as uni-robot-agent's tools do:
+an arm's move steps its gripper's TCP to a pose (kinex_sim_robodojo.move), each
+step becoming joints through the cuRobo IK upstream's ee_pose action uses,
+checked as uni-robot-agent's RoboDojo adapter checks it, and a gripper's grasp
+and release run its fingers until they stop (kinex_sim_robodojo.grip). The
 hexashell configuration takes HexaShell's goals (kinex_sim_robodojo.hexa_goals):
 moves planned by its own inverse kinematics, sent as joint targets. Resets load upstream's saved evaluation layouts. Ported from
 RoboEnv's RoboDojo adapter.
@@ -213,12 +214,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth", "hexashell", "v10"):
+        if configuration not in (None, "basic", "depth", "goals", "hexashell", "v10"):
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
         self.depth = configuration == "depth"  # basic with RGB-D cameras
-        # Joint and grip targets on topics, in place of goals: basic, depth, or v10, basic's devices with a library
-        # in the workspace.
-        self.targets = configuration in ("basic", "depth", "v10")
+        # Joint and grip targets on topics: the standard devices, basic by name, depth, or v10, basic's devices with
+        # a library in the workspace. Goals take their place in goals, uni-robot-agent's, and hexashell.
+        self.targets = configuration in (None, "basic", "depth", "v10")
         self.hexa = configuration == "hexashell"  # HexaShell's goals, in place of uni-robot-agent's
         self._arms = None
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
@@ -377,7 +378,8 @@ class RoboDojoSim:
             self._spans[f"{side}_gripper"] = np.clip(sorted(self._fraction(robot, stop) for stop in stops), 0., 1.)
             offset = len(names)
             names += list(robot.arm_joints_name) + [f"{side}_gripper"]
-            # Goals command them, or in the basic, depth and v10 configurations targets: upstream's arm_joint_state and ee value.
+            # Targets command them, upstream's arm_joint_state and ee value, or in the goals and hexashell
+            # configurations goals.
             groups.append(CommandGroup(f"{side}_arm", tuple(range(offset, offset + len(arm))), tuple(limits[:, 0]),
                                        tuple(limits[:, 1]), tip=TIP, joint_targets=True, targets=self.targets))
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,

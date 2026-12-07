@@ -1,6 +1,6 @@
-"""Finite ROS-only exercise of the base, torso, arm, gripper and camera endpoints; not a task policy. By default
-the arm and gripper take goals (move, grasp, release); in the basic configuration joint and grip targets; in the
-hexashell configuration every actuator takes its own goals."""
+"""Finite ROS-only exercise of the base, torso, arm, gripper and camera endpoints; not a task policy. By default,
+the basic configuration, the arm and gripper take joint and grip targets; in the goals configuration they take goals
+(move, grasp, release); in the hexashell configuration every actuator takes its own goals."""
 import json
 import time
 
@@ -38,7 +38,7 @@ class ControlDemo(Node):
         for camera in CAMERAS:
             self.create_subscription(Image, f'{camera}/image', lambda m, c=camera: self.on_image(c, m),
                                      qos_profile_sensor_data)
-        # The arm and gripper take goals, or in the basic configuration joint and grip targets.
+        # The arm and gripper take joint and grip targets, or in the goals configuration goals.
         self.joint_target = {device: self.create_publisher(JointTrajectory, f'{device}/joint_target', 1)
                              for device in ('arm', 'torso')}
         self.gripper_target = self.create_publisher(Float64, 'gripper/target', 1)

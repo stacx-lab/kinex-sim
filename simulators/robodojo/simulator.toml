@@ -34,7 +34,8 @@ install = ["."]
 # setuptools-scm cannot read a version from the exported tree.
 build_environment = { SETUPTOOLS_SCM_PRETEND_VERSION_FOR_NVIDIA_CUROBO = "0.0.post1.dev1+g895c651" }
 
-# The backend's device inventory; catalog rigs must declare exactly these devices.
+# The backend's device inventory; catalog rigs must declare exactly these devices. The arms take joint targets and
+# the grippers grip targets on topics, upstream's own commands, and the cameras are RGB: the basic configuration.
 [devices]
 left_arm = "joint"
 left_gripper = "gripper"
@@ -44,16 +45,21 @@ head_camera = "rgb"
 left_camera = "rgb"
 right_camera = "rgb"
 
-# Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above).
-# devices overrides kinds in [devices]; each rig holds configurations/NAME/ with its profile changes
-# (profiles.yaml) and any lib, programs and skills it ships; the backend takes configuration=NAME.
+# Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above, which
+# --config default and --config basic select too). devices overrides kinds in [devices]; each rig holds
+# configurations/NAME/ with its profile changes (profiles.yaml) and any lib, programs and skills it ships; the
+# backend takes configuration=NAME.
 [configurations.basic]
-description = "The arms take joint targets and the grippers grip targets on topics, upstream's own commands, in place of goals"
-devices = {}  # the same devices, commanded otherwise
+description = "The standard devices, by name: the arms take joint targets and the grippers grip targets on topics, upstream's own commands"
+devices = {}  # [devices] above, unchanged
 
 [configurations.depth]
 description = "Basic's joint and grip targets with RGB-D cameras: upstream's distance_to_image_plane depth, registered to each image"
 devices = { head_camera = "rgbd", left_camera = "rgbd", right_camera = "rgbd" }  # the arms and grippers are basic's
+
+[configurations.goals]
+description = "Goals for the arms and grippers, in place of basic's targets on topics: an arm's move steps its gripper's TCP to a pose in a gear through upstream's cuRobo IK, and a gripper's grasp and release run its fingers until they stop. RGB cameras. Ships kinex.lib.perception"
+devices = {}  # the same devices, commanded otherwise
 
 [configurations.hexashell]
 description = "Goals after HexaShell's RoboDojo tools: an arm's move, planned by its own inverse kinematics on a straight line or a joint swing and stopped where it stalls or drops what it holds, its home, and the plan of a move asked without moving; a gripper's grasp and release, judged by its reading. RGB cameras. Ships kinex.lib.arms and kinex.lib.perception"

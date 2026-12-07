@@ -97,8 +97,9 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     shipped = {name for name in SHIPPED if (source / name).is_dir()}
     assert sorted(path.name for path in root.iterdir()) == sorted({"devices", "kinex.json", "workspace.yaml", *shipped})
     if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
-        # Their standard devices and their hexashell configuration each ship a perception library of their own.
-        assert (root / "lib/perception.py").is_file() == (configuration in (None, "hexashell"))
+        # Their goals and hexashell configurations each ship a perception library of their own; their standard
+        # devices, basic's, ship nothing.
+        assert (root / "lib/perception.py").is_file() == (configuration in ("goals", "hexashell"))
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83
@@ -117,9 +118,9 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             assert profile["modes"]["drive"]["accepts"] == ["velocity"]
         if (identifier, configuration) == ("robodojo/robodojo-arx-x5", "hexashell"):
             operations = HEXADOJO.get(name.partition("_")[2], operations)
-        if identifier.startswith("robodojo/"):  # goals command its devices, but for the basic configuration's topics
+        if identifier.startswith("robodojo/"):  # topics command its devices, but for goals' and hexashell's goals
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration in ("basic", "depth", "v10") or profile["type"] not in ("joint", "gripper"))
+                configuration not in ("goals", "hexashell") or profile["type"] not in ("joint", "gripper"))
         operations = operations and {op: kind for op, kind in operations.items() if kind}
         lens = profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
         if lens:
@@ -366,6 +367,28 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
                     # A joint_state that carries effort says so after the template's words.
                     effort = operation == "joint_state" and text.startswith(template + " Effort ")
                     assert text == template or effort, (identifier, configuration, name, operation)
+
+
+@pytest.mark.parametrize("task", ["robodojo/pack-objects-into-box", "robocasa/pick-place-counter-to-cabinet"])
+def test_default_and_basic_select_the_standard_devices_of_robodojo_and_robocasa(tmp_path, task):
+    """No configuration, default and basic export one workspace: basic names the standard devices, joint and grip
+    targets on topics, and changes and ships nothing; goals gives the arms and grippers goals in their place."""
+    def exported(name, configuration):
+        result = setup(task, tmp_path / name, project=PROJECT, configuration=configuration)
+        root = tmp_path / name / ".kinex"
+        return result["configuration"], {
+            path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
+
+    (selected, standard), (named, default), (basic, by_name), (_, goals) = (
+        exported(str(configuration), configuration) for configuration in (None, "default", "basic", "goals"))
+    assert (selected, named, basic) == (None, None, "basic") and standard == default == by_name != goals
+    assert not [path for path in standard if path.split("/")[0] in SHIPPED] and "lib/perception.py" in goals
+    arms = [path for path in standard if path.endswith("arm/profile.yaml")]
+    for path in arms:
+        operations = [set(yaml.safe_load(files[path])["operations"]) for files in (standard, goals)]
+        assert "joint_target" in operations[0] and "move" not in operations[0]
+        assert "move" in operations[1] and "joint_target" not in operations[1]
+    assert arms
 
 
 def test_rig_builders_write_configurations_as_patches_that_merge_back():

@@ -5,12 +5,12 @@ RoboCasa365 kitchens, tasks, success predicates and PandaOmron mobile manipulato
 Franka Panda on a lift torso on an Omron holonomic base. The catalog holds all 365
 tasks (65 atomic, 300 composite), including upstream's 300 training and 50 evaluation
 tasks; a run's flags select the kitchen and objects (see
-[Scenes](#scenes-split-layout-and-style)). By default the robot runs upstream's own composite
-controller, with an operational-space arm. The arm and gripper take goals, as RoboDojo's do: the arm's
-`move` steps the gripper's TCP to a pose, and the gripper's `grasp` and `release` run the fingers (see
-[Goals](#goals)). The cameras are RGB-D, and the rig ships `kinex.lib.perception` (see
-[Perception library](#perception-library)). `--config basic` gives the arm and torso absolute joint targets
-and the gripper grip targets on topics, in place of goals (see [Basic configuration](#basic-configuration)).
+[Scenes](#scenes-split-layout-and-style)). By default the arm and torso take absolute joint targets and the
+gripper grip targets on topics: the basic configuration, which `--config basic` and `--config default` select too
+(see [Basic configuration](#basic-configuration)). The cameras are RGB-D. `--config goals` runs upstream's own
+composite controller, with an operational-space arm: the arm and gripper take goals, as RoboDojo's do, the arm's
+`move` stepping the gripper's TCP to a pose and the gripper's `grasp` and `release` running the fingers (see
+[Goals](#goals)), and the rig ships `kinex.lib.perception` (see [Perception library](#perception-library)).
 `--config hexashell` gives every actuator HexaShell's goals instead, with two function libraries (see
 [HexaShell configuration](#hexashell-configuration)), and `--config v10` is basic with a tool and skill library in
 the workspace (see [v10 configuration](#v10-configuration)):
@@ -19,7 +19,7 @@ the workspace (see [v10 configuration](#v10-configuration)):
 kinex-sim prepare robocasa
 kinex-sim tasks list --simulator robocasa
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --execution-mode stepped --record ../ros_robocasa/run
-kinex-sim launch robocasa/pick-place-counter-to-cabinet --config basic --execution-mode stepped
+kinex-sim launch robocasa/pick-place-counter-to-cabinet --config goals --execution-mode stepped
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --config hexashell --execution-mode stepped
 kinex-sim launch robocasa/pick-place-counter-to-cabinet --config v10 --execution-mode stepped
 ```
@@ -58,8 +58,8 @@ KINEX_SIM_ASSET_SEED=DIR kinex-sim prepare robocasa
 | `world` | world | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
 | `base` | locomotion | `base/velocity`, `base/odometry`, `base/stop` |
 | `torso` | joint | `torso/joint_state`, `torso/joint_target`, `torso/stop` |
-| `arm` | joint | `arm/joint_state`, `arm/pose_state`, `arm/move` (action), `arm/stop`; with `--config basic`, `arm/joint_target` instead of `arm/move` and `arm/pose_state` |
-| `gripper` | gripper | `gripper/joint_state`, `gripper/grasp` and `gripper/release` (actions), `gripper/stop`; with `--config basic`, `gripper/target` instead of the actions |
+| `arm` | joint | `arm/joint_state`, `arm/joint_target`, `arm/stop`; with `--config goals`, `arm/pose_state` and `arm/move` (action) instead of `arm/joint_target` |
+| `gripper` | gripper | `gripper/joint_state`, `gripper/target`, `gripper/stop`; with `--config goals`, `gripper/grasp` and `gripper/release` (actions) instead of `gripper/target` |
 | `camera_left`, `camera_right`, `camera_wrist` | rgbd | `<camera>/{image,depth,camera_info}` |
 
 With `--config hexashell` every actuator serves HexaShell's goals instead
@@ -80,14 +80,15 @@ camera on `arm:flange`. The base is an unlocalized root; nothing relates it to
 
 ## Base, torso, arm and gripper
 
-All parts use upstream's controllers at its 20 Hz control rate. By default they are
-upstream's composite controller as its `create_env` loads it (`default_pandaomron.json`),
-unchanged: `OSC_POSE` for the arm and `JOINT_POSITION` on delta input for the torso,
-with the native base and gripper commands. Each step the backend turns the arm's
-flange pose (its goal's waypoint, or the pose it holds) and the torso's target into
-the deltas that reach them, which upstream's controllers then take as a policy's.
-`--config basic` gives both joint parts absolute targets instead
-([Basic configuration](#basic-configuration)).
+All parts use upstream's controllers at its 20 Hz control rate. By default, the
+[basic configuration](#basic-configuration), the arm and torso are robosuite's
+`JOINT_POSITION` on absolute targets. The rest of this section describes the goals
+configuration, `--config goals`, which runs upstream's composite controller as its
+`create_env` loads it (`default_pandaomron.json`), unchanged: `OSC_POSE` for the arm and
+`JOINT_POSITION` on delta input for the torso, with the native base and gripper commands.
+Each step the backend turns the arm's flange pose (its goal's waypoint, or the pose it
+holds) and the torso's target into the deltas that reach them, which upstream's
+controllers then take as a policy's. The base is the same in both.
 
 - `base/velocity` (`geometry_msgs/msg/Twist`) carries upstream's normalized base
   action: `linear.x`, `linear.y` and `angular.z` in [-1, 1], in the body frame (the
@@ -149,8 +150,9 @@ target (keeping any grip), or commands zero base velocity.
 
 ## Goals
 
-The arm and gripper take goals, the stepped, closed-loop counterparts of uni-robot-agent's `move`,
-`grasp` and `release` tools that RoboDojo's devices take ([RoboDojo](robodojo.md#goals)). They are
+With `--config goals` the arm and gripper take goals, the stepped, closed-loop counterparts of
+uni-robot-agent's `move`, `grasp` and `release` tools that RoboDojo's goals configuration serves
+([RoboDojo](robodojo.md#goals)). They are
 `custom_interfaces/action/Json` actions: a goal, its feedback and its result are JSON objects, the backend
 advances each goal inside its step (`kinex_sim.core.goals`, shared with RoboDojo), and the world only
 carries them. A goal ends the other goals of its device, and a stop ends it. Nothing plans a path around
@@ -194,8 +196,8 @@ steps (a grasp that stalls, as on an object, has succeeded), or `late` after 24 
 
 ## Perception library
 
-With its standard devices, not in the basic configuration, the rig ships
-`kinex.lib.perception` (`lib/perception.py`, `.kinex/lib/perception.py` in an exported workspace):
+In the goals configuration the rig ships `kinex.lib.perception`
+(`configurations/goals/lib/perception.py`, `.kinex/lib/perception.py` in an exported workspace):
 
 - `triangulate(views, frame)` is RoboDojo's ([RoboDojo](robodojo.md)): the pixels of one point in two
   or more views, each `(camera, [u, v])` or `(camera, [u, v], image or stamp)`, give the point where
@@ -211,12 +213,13 @@ With its standard devices, not in the basic configuration, the rig ships
 
 ## Basic configuration
 
-`--config basic` gives the arm and torso absolute joint targets, and the gripper grip targets, on topics in
-place of goals:
+Basic is the default: no `--config`, `--config default` and `--config basic` all select it. The arm and torso
+take absolute joint targets, and the gripper grip targets, on topics, where the goals configuration's arm and
+gripper take goals:
 
 ```bash
-kinex-sim setup robocasa/close-fridge --config basic --directory ../my-robocasa-basic
-kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
+kinex-sim setup robocasa/close-fridge --directory ../my-robocasa
+kinex-sim launch robocasa/close-fridge --execution-mode stepped
 ```
 
 - The arm's controller is robosuite's `JOINT_POSITION` in place of `OSC_POSE`, and
@@ -232,7 +235,9 @@ kinex-sim launch robocasa/close-fridge --config basic --execution-mode stepped
 - A `stop` holds the arm's measured joint positions.
 - The workspace ships no perception library.
 
-The base and the RGB-D cameras are the same in both configurations.
+The base and the RGB-D cameras are the same in both configurations. The rig's device profiles are basic's, so
+its `configurations/basic/profiles.yaml` changes none of them, and `configurations/goals/` holds the goals
+configuration's profile changes and library.
 
 ## v10 configuration
 
@@ -250,16 +255,16 @@ kinex-sim launch robocasa/close-fridge --config v10 --execution-mode stepped
 
 Its `kinex.lib.kitchen` is not the hexashell configuration's: it publishes basic's joint, grip and base velocity
 targets and reads the cameras' depth itself, and the workspace ships no `kinex.lib.perception`. The rig's
-`configurations/v10/` holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
+`configurations/v10/` holds its `lib/` and `skills/`, and a `profiles.yaml` that, as basic's, changes no profile.
 
 ## HexaShell configuration
 
 `--config hexashell` serves the robot as [HexaShell](https://github.com/HexaFuture/HexaShell)'s RoboCasa tools
 move it (its `hexashell/benches/arm.py` and `benches/robocasa/control.py`, Apache License 2.0): every actuator
 takes its own goals, `custom_interfaces/action/Json` actions that the backend advances inside its step
-(`kinex_sim_robocasa.goals`), in place of the standard `move`, `grasp` and `release` and of the torso's and the
-base's targets on topics. The controllers are upstream's composite controller as `create_env` loads it,
-unchanged, as by default; the goals compute its inputs. The cameras are the standard RGB-D ones. The frames are the rig's own:
+(`kinex_sim_robocasa.goals`), in place of basic's targets on topics and of the goals configuration's `move`,
+`grasp` and `release`. The controllers are upstream's composite controller as `create_env` loads it,
+unchanged, as in the goals configuration; the goals compute its inputs. The cameras are the standard RGB-D ones. The frames are the rig's own:
 a pose is of `gripper/tcp` (robosuite's `gripper0_right_eef`, the grip site OSC tracks) in `arm/base`, and a
 base pose is `[x, y, yaw]` in `base/odom`.
 
@@ -315,7 +320,7 @@ The workspace ships two function libraries, and no skills:
   `drive_by`, `turn_about`, `lift`, `rim_pick` (a round dish by the near side of its rim), `state`, and the
   conversions `in_arm`, `to_odom`, `from_odom` and `hand_rotation`. A motion returns its goal's result, also
   when the device aborted it.
-- `kinex.lib.perception` (`lib/perception.py`), in place of the standard one, measures from depth alone,
+- `kinex.lib.perception` (`lib/perception.py`), in place of the goals configuration's, measures from depth alone,
   without a segmentation model:
   `locate` (a point at a pixel), `triangulate`, `project` (a point's pixel), `cloud` and `scene` (depth points,
   the robot's own left out by its links' frames), `surface_under`, `measure` (the object in a pixel box),
@@ -442,15 +447,15 @@ scales with each kitchen's extent (about 2–3 cm). With `--record`, spectator v
 
 ```bash
 kinex-sim demo robocasa --record ../ros_robocasa/demo
-kinex-sim demo robocasa --config basic
+kinex-sim demo robocasa --config goals
 kinex-sim demo robocasa --config hexashell
 kinex-sim demo robocasa/prepare-veggie-dip --execution-mode realtime --seed 2
 kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4 --seed 0
 ```
 
-The finite ROS-only demo moves the TCP 6 cm forward and back by `move` goals and closes
-and opens the fingers by `grasp` and `release` (with `--config basic`, the first arm joint
-by a joint target and the gripper by grip targets), lifts the torso, turns the base and
+The finite ROS-only demo moves the first arm joint by a joint target and the gripper by
+grip targets (with `--config goals`, the TCP 6 cm forward and back by `move` goals and the
+fingers by `grasp` and `release`), lifts the torso, turns the base and
 checks that it stops, and checks all three cameras.
 With `--config hexashell` it moves the TCP 6 cm forward and back by `move` goals, closes and
 opens the fingers by `grasp` and `release`, drives the base back from the counter and lifts
@@ -471,10 +476,10 @@ pixi run --frozen -e robocasa test-ros
 Native checks cover an atomic and a composite evaluation task and a task without a
 dataset horizon, not all 365; that a split and seed build the same episode as upstream's
 `create_env` for the target and pretraining splits; kitchen ids overriding a split;
-invalid scene options and excluded kitchens; the default configuration's rollout beside an
+invalid scene options and excluded kitchens; the goals configuration's rollout beside an
 independent upstream kitchen under its composite controller, in arm and base mode, its
 flange pose tracking, and its move, grasp and release goals; the basic configuration's
-joint controls and depth, and v10 running as basic; and the hexashell configuration's goals
+joint controls and depth, and the standard devices and v10 running as basic; and the hexashell configuration's goals
 (`test_robocasa_goals.py`): a move's line, speed and hold, malformed goals, a pose out of reach
 giving way, a stop, a push that meets nothing, the fingers, the lift, drives to a pose, round a point and into a counter,
 and the arm's torques. The graph tests launch every configuration, and `test_robocasa_kinex.py`

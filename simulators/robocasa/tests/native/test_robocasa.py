@@ -1,6 +1,6 @@
 """Pinned RoboCasa acceptance on representative tasks: upstream splits and seeds, kitchen ids, rollout parity with
-upstream's composite controller, the default devices' goals, the basic configuration's joint controls, which v10
-runs, and rendering."""
+upstream's composite controller, the goals configuration's goals, the joint controls of basic, the default, which
+v10 runs, and rendering."""
 import random
 
 import numpy as np
@@ -147,10 +147,12 @@ def test_kitchen_ids_override_the_split_and_failed_resets_keep_the_episode(monke
 
 
 def test_the_v10_configuration_runs_as_basic():
-    """v10 is basic's devices with a library in the workspace: basic's controllers, targets and no goals."""
-    assert controller_config('v10') == controller_config('basic') != controller_config()
-    sim = RoboCasaSim(cameras=(), configuration='v10')
-    assert sim.basic and not sim.hexa and sim.actions == ()
+    """v10 is basic's devices with a library in the workspace: basic's controllers, targets and no goals. So are
+    the standard devices, which basic names."""
+    assert controller_config('v10') == controller_config('basic') == controller_config() != controller_config('goals')
+    for configuration in (None, 'basic', 'v10'):
+        sim = RoboCasaSim(cameras=(), configuration=configuration)
+        assert sim.basic and not sim.hexa and sim.actions == ()
 
 
 def test_basic_joint_controls_follow_the_device_semantics():
@@ -253,8 +255,8 @@ def upstream(task, seed):
     return env
 
 
-def test_default_targets_step_as_upstream_composite_controller_steps_a_policy():
-    """By default a policy's deltas, mapped onto flange pose and torso targets as the page documents, step as
+def test_goals_targets_step_as_upstream_composite_controller_steps_a_policy():
+    """In the goals configuration a policy's deltas, mapped onto flange pose and torso targets as the page documents, step as
     upstream steps those deltas: in its arm mode from the grip site measured in the arm base, and while the base
     drives in its base mode from the previous target; clipped deltas included. The targets come from MuJoCo and
     the mapping, not from the backend's frames.
@@ -263,7 +265,7 @@ def test_default_targets_step_as_upstream_composite_controller_steps_a_policy():
     rounding moves the rest of the kitchen as it moves upstream's own: a 1e-14 change of upstream's torso input
     moves a distractor settling in this kitchen's cabinet by 4e-6 in one step."""
     task, seed = 'PickPlaceCounterToCabinet', 3
-    sim, native = RoboCasaSim(cameras=()), None
+    sim, native = RoboCasaSim(cameras=(), configuration='goals'), None
     try:
         sim.reset(task, seed)
         native = upstream(task, seed)
@@ -305,10 +307,10 @@ def test_default_targets_step_as_upstream_composite_controller_steps_a_policy():
             native.close()
 
 
-def test_default_arm_tracks_flange_poses_and_its_cameras_are_rgbd():
+def test_goals_arm_tracks_flange_poses_and_its_cameras_are_rgbd():
     """The flange poses the arm's goals command, which the world passes as a pose group's: upstream's OSC tracks
     them. The arm and gripper take no targets on topics."""
-    sim = RoboCasaSim()
+    sim = RoboCasaSim(configuration='goals')
     try:
         sim.reset(sim.default_task, 0)
         assert [(group.tip, group.targets) for group in sim.layout.groups] == [
@@ -389,10 +391,10 @@ def follow(sim, operation, steps=80):
     raise AssertionError(f'{operation} did not end in {steps} steps')
 
 
-def test_default_goals_move_the_tcp_and_grip_the_fingers():
+def test_goals_move_the_tcp_and_grip_the_fingers():
     """The arm's move steps gripper/tcp toward its pose in its gear's waypoints, which OSC tracks, and the
     gripper's grasp and release run the fingers until they arrive; the goals report as the world reads them."""
-    sim = RoboCasaSim(cameras=())
+    sim = RoboCasaSim(cameras=(), configuration='goals')
     try:
         sim.reset(sim.default_task, 0)
         assert [f'{action.device}/{action.name}' for action in sim.actions] == [
@@ -440,7 +442,7 @@ def test_default_goals_move_the_tcp_and_grip_the_fingers():
         opened = follow(sim, 'gripper/release')
         assert opened['status'] == 'succeeded' and opened['result']['opening'] > .94
         assert opened['commands'] == {'gripper': [-1.]}
-        assert not RoboCasaSim(cameras=(), configuration='basic').actions
+        assert not RoboCasaSim(cameras=(), configuration='basic').actions and not RoboCasaSim(cameras=()).actions
     finally:
         sim.close()
 

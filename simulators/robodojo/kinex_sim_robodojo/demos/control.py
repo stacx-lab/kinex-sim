@@ -1,8 +1,8 @@
 """RoboDojo control acceptance: both ARX X5 arms, a gripper cycle and an RGB head-camera frame.
 
-The devices take goals: each arm's move steps its gripper's TCP to a pose, and the right gripper grasps and
-releases. With --config basic they take upstream's joint and grip targets on topics instead, the shared demo's
-commands. The demo runs whichever the world serves."""
+By default, the basic configuration, the devices take upstream's joint and grip targets on topics, the shared
+demo's commands. With --config goals they take goals instead: each arm's move steps its gripper's TCP to a pose, and
+the right gripper grasps and releases. The demo runs whichever the world serves."""
 import json
 
 import numpy as np
@@ -24,7 +24,7 @@ class GoalDemo(dual_arm_demo.ControlDemo):
     gripper's grasp and release. A goal the backend refuses ends aborted as invalid and leaves the arm as it was."""
 
     def arms(self):
-        super().arms()  # joint states, and the basic configuration's joint targets
+        super().arms()  # joint states, and the joint targets of basic, the default
         for side in SIDES:
             self.create_subscription(MultiDOFJointState, f"{side}_arm/pose_state",
                                      lambda msg, d=f"{side}_flange": self.last.update({d: msg}), STREAM_QOS)

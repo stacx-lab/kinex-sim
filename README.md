@@ -127,8 +127,9 @@ The devices of a run share one interface:
 | Mobile base | `<base>/velocity`, `<base>/odometry`, `<base>/stop` |
 | Camera | `<camera>/image`, `<camera>/camera_info`, and `<camera>/depth` for RGB-D |
 
-Some simulators command arms by pose or by goals instead, and several offer alternative device
-sets through `--config`. See [Devices and robot catalog](docs/devices.md).
+Some simulators command arms by pose instead, and several offer alternative device sets through
+`--config`, such as RoboDojo's and RoboCasa's `goals`, which moves arms and grippers by goals. See
+[Devices and robot catalog](docs/devices.md).
 
 ### Execution modes
 

@@ -55,10 +55,10 @@ def test_every_actuator_takes_goals_and_no_targets(world):
     assert not any(group.targets for group in sim.layout.groups)
     assert {d.name: d.kind for d in sim.devices} == {
         'arm': 'joint', 'gripper': 'gripper', 'torso': 'joint', 'base': 'locomotion', 'camera_wrist': 'rgbd'}
-    # The standard devices serve their own three goals, and basic none.
-    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=()).actions] == [
+    # The goals configuration serves its own three goals, and the standard devices, basic by name, none.
+    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=(), configuration='goals').actions] == [
         'arm/move', 'gripper/grasp', 'gripper/release']
-    assert RoboCasaSim(cameras=(), configuration='basic').actions == ()
+    assert RoboCasaSim(cameras=(), configuration='basic').actions == RoboCasaSim(cameras=()).actions == ()
     # gripper/tcp is the grip site upstream's OSC tracks, and base/odom the frame the base's joints are read in.
     assert np.allclose(sim.tcp_in_site, np.eye(4), atol=1e-9)
     assert np.allclose(sim._goals.base.pose(), sim.state()[0][-3:], atol=1e-9)
@@ -247,7 +247,7 @@ def test_the_base_drives_to_poses_and_round_points_and_stops_at_what_blocks_it(w
 
 def test_the_arm_reports_its_motor_torques(world):
     sim = world.sim
-    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=()).effort_groups == ()
+    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=(), configuration='goals').effort_groups == ()
     efforts = sim.efforts()
     assert efforts.shape == (len(sim.layout.joint_names),) and np.isnan(efforts[7:]).all()
     arm = sim._goals.arm

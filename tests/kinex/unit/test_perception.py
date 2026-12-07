@@ -12,8 +12,8 @@ from tests.kinex.geometry import available
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs Kinex Python; set KINEX_PYTHON")
 ROBOTS = Path(__file__).resolve().parents[3] / "catalog/robots"
-MODULE = ROBOTS / "robodojo/robodojo-arx-x5/lib/perception.py"
-ROBOCASA = ROBOTS / "robocasa/robocasa-panda-omron/lib/perception.py"
+MODULE = ROBOTS / "robodojo/robodojo-arx-x5/configurations/goals/lib/perception.py"
+ROBOCASA = ROBOTS / "robocasa/robocasa-panda-omron/configurations/goals/lib/perception.py"
 POINT = np.array([.1, -.2, .8])
 
 

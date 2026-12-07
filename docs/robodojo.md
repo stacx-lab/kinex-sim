@@ -17,7 +17,7 @@ kinex-sim launch robodojo/stack-bowls --execution-mode stepped --timeout 1800
 kinex-sim setup robodojo/stack-bowls --directory ../my-robodojo-workspace
 kinex-sim setup robodojo/stack-bowls --config depth --directory ../my-robodojo-depth-workspace
 kinex-sim launch robodojo/stack-bowls --config depth --execution-mode stepped --timeout 1800
-kinex-sim launch robodojo/stack-bowls --config basic --execution-mode stepped --timeout 1800
+kinex-sim launch robodojo/stack-bowls --config goals --execution-mode stepped --timeout 1800
 ```
 
 `robodojo` selects `pack_objects_into_box`. Each `*_random` variant
@@ -75,15 +75,15 @@ changed files replaced, bumps the pin without copying.
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
-| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/move`, `<arm>/stop`; `<arm>/joint_target` in place of `<arm>/move` with `--config basic` or `depth` |
-| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/grasp`, `<gripper>/release`, `<gripper>/stop`; `<gripper>/target` in place of the two goals with `--config basic` or `depth` |
+| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/joint_target`, `<arm>/stop`; `<arm>/move` in place of `<arm>/joint_target` with `--config goals` |
+| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/target`, `<gripper>/stop`; `<gripper>/grasp` and `<gripper>/release` in place of `<gripper>/target` with `--config goals` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info`; `<camera>/depth` with `--config depth` |
 
 Both arms keep upstream's joint names `joint1..joint6` (radians; native limits
 ±10 rad for joints 1–5 and ±3.14 for joint 6); the device disambiguates them.
-Goals command the devices (below); the basic and depth configurations' targets are upstream's
+Targets on topics command the devices by default, the [basic configuration](#basic-configuration): upstream's
 `<side>_arm_joint_state` action entries and its normalized `<side>_ee_joint_state`
-value. A gripper's position runs from 0 (closed) to 1 (open), mapped by `gripper_scale`
+value. `--config goals` gives them [goals](#goals) instead. A gripper's position runs from 0 (closed) to 1 (open), mapped by `gripper_scale`
 to finger targets `-0.01 + 0.054 v` metres; `joint_state` reports the same
 normalization of the measured primary finger (about 0.185 when the fingers touch).
 Each arm `stop` holds the measured position; a gripper `stop` keeps its commanded
@@ -100,8 +100,9 @@ ahead of `link6`) and the measured camera mounts. The yaw is the one upstream's 
 `[0.707, 0, 0, 0.707]`, gets in Isaac, which completes it to unit length by its last component; the
 mounts are measured from the simulation, so the rig has it too.
 
-With its standard devices, not in the `basic` or `depth` configuration, the rig ships
-`kinex.lib.perception` (`lib/perception.py`, `.kinex/lib/perception.py` in an exported workspace),
+In the goals configuration the rig ships
+`kinex.lib.perception` (`configurations/goals/lib/perception.py`, `.kinex/lib/perception.py` in an exported
+workspace),
 uni-robot-agent's `locate(method=triangulate)` for these cameras:
 `triangulate(views, frame)` takes the pixels of one point in two or more views, each `(camera, [u, v])`
 or `(camera, [u, v], image or stamp)`. Each ray comes from the camera's profile geometry and its tf pose
@@ -112,10 +113,18 @@ The flange is `link6`, upstream's `ee_link` and cuRobo's tool frame, and `pose_s
 measured pose in `<arm>/base`. Move goals control the TCP, `<gripper>/tcp`, as uni-robot-agent's
 `move` controls its grasp site.
 
+### Basic configuration
+
+Basic is the default: no `--config`, `--config default` and `--config basic` all select it. It commands the
+devices on topics, with upstream's own action entries: each arm takes `<arm>/joint_target` and each gripper
+`<gripper>/target`, and no device serves a goal. The rig's device profiles are basic's, so its
+`configurations/basic/profiles.yaml` changes none of them, and it ships no library.
+
 ### Goals
 
-Each device takes goals, the stepped, closed-loop counterparts of uni-robot-agent's `move`, `grasp` and
-`release` tools. They are `custom_interfaces/action/Json` actions of this backend's own
+With `--config goals` each arm and gripper takes goals in place of targets, the stepped, closed-loop counterparts
+of uni-robot-agent's `move`, `grasp` and `release` tools. The rig's `configurations/goals/` holds these profile
+changes and the library above. They are `custom_interfaces/action/Json` actions of this backend's own
 (`kinex_sim_robodojo.move` and `grip`): a goal, its feedback and its result are JSON objects, the backend
 advances each goal inside its step, and the world only carries them (see
 [Actions](adding-a-simulator.md#actions)). A goal ends other goals of its device, and a stop ends it.
@@ -188,12 +197,6 @@ evaluation does by default (`need_planner`). RoboEnv's adapter, whose arms took 
 `robodojo-native` carries cuRobo's `[cu12]` extra (`cuda-core`), as upstream's install does, because the
 planner compiles its kernels through it.
 
-### Basic configuration
-
-`--config basic` commands the devices on topics instead, with upstream's own action entries: each arm
-takes `<arm>/joint_target` and each gripper `<gripper>/target`, and no device serves a goal. The rig's
-`configurations/basic/profiles.yaml` holds these profile changes.
-
 ### v10 configuration
 
 `--config v10` is the basic configuration's devices with a tool and skill library built on them in the workspace.
@@ -202,7 +205,8 @@ Setup exports its sixteen modules as `.kinex/lib/` (`kinex.lib.tabletop`, `wrist
 `stageview`, `stepbudget`, `stereomarks` and `trackmarks`) and its seven skills as `.kinex/skills/<name>/SKILL.md`
 (`playbook`, `visual-registration`, `staged-transfer`, `precision-fit`, `coordinated-contact`,
 `contents-transfer` and `metered-contact`). The arms and grippers take basic's targets, and the backend runs it as
-basic. The rig's `configurations/v10/` holds a copy of basic's `profiles.yaml`, `lib/` and `skills/`.
+basic. The rig's `configurations/v10/` holds its `lib/` and `skills/`, and a `profiles.yaml` that, as basic's,
+changes no profile.
 
 ### Depth configuration
 
@@ -217,15 +221,15 @@ clipping ranges as valid ranges:
 - head camera: 0.005–10 m;
 - wrist cameras: 0.001–10 m. Their 0.0001 m near clip is below the millimetre encoding.
 
-0 marks a missing sample. The rig's `configurations/depth/profiles.yaml` holds basic's profile
-changes and the cameras', so setup and launch must name the same configuration. Upstream's policy observations
+0 marks a missing sample. The rig's `configurations/depth/profiles.yaml` holds the cameras' profile
+changes, so setup and launch must name the same configuration. Upstream's policy observations
 are unchanged: `vision.depth` stays off.
 
 ### HexaShell configuration
 
 `--config hexashell` serves the arms and grippers as [HexaShell](https://github.com/HexaFuture/HexaShell)'s
 RoboDojo tools move them (its `hexashell/motion/driver.py`, `ik.py` and `chain.py`, Apache License 2.0), in
-place of uni-robot-agent's goals. The devices and the native action are the same: every 0.04 s step carries
+place of basic's targets and of the goals configuration's goals, uni-robot-agent's. The devices and the native action are the same: every 0.04 s step carries
 joint targets for both arms and an opening for both grippers. What differs is how a goal becomes those targets
 (`kinex_sim_robodojo.hexa` and `hexa_goals`), and that cuRobo is not asked. The cameras stay RGB, as
 upstream's policies see them. The frames are the rig's own: a pose is of `<side>_gripper/tcp` in
@@ -351,8 +355,8 @@ a frame of the three views takes about 86 ms, where a render for each took 220 m
 pixi run --frozen -e robodojo-native smoke                       # native checks via worker processes
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robodojo-native smoke  # every task boots Isaac (hours)
 pixi run --frozen -e robodojo test-ros
-kinex-sim demo robodojo --timeout 1800                # move, grasp and release goals
-kinex-sim demo robodojo --config basic --timeout 1800 # joint and grip targets
+kinex-sim demo robodojo --timeout 1800                # joint and grip targets
+kinex-sim demo robodojo --config goals --timeout 1800 # move, grasp and release goals
 ```
 
 `simulators/robodojo/tests/unit/test_robodojo_hexa.py` checks the hexashell configuration's kinematics, paths

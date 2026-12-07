@@ -1,11 +1,11 @@
-"""Official RoboCasa kitchens with the PandaOmron's native composite controller: upstream's own OSC_POSE arm and
-delta torso, in the basic configuration joint-position arm and torso on absolute targets, as in v10, basic with a
-library in the workspace, or in the hexashell configuration upstream's controllers commanded by HexaShell's goals
-(kinex_sim_robocasa.goals); no ROS dependencies.
+"""Official RoboCasa kitchens with the PandaOmron. By default, the basic configuration: a joint-position arm and
+torso on absolute targets and grip targets, on topics, as in v10, basic with a library in the workspace. The goals
+configuration runs upstream's own composite controller, its OSC_POSE arm and delta torso, and the hexashell
+configuration commands those controllers by HexaShell's goals (kinex_sim_robocasa.goals); no ROS dependencies.
 
-By default the arm and gripper take goals, as RoboDojo's do (kinex_sim.core.goals): the arm's move steps the
-gripper's TCP to a pose, each step's waypoint a flange pose that upstream's OSC_POSE tracks, and the gripper's grasp
-and release run the fingers until they stop. Every camera is RGB-D: depth registered to its image."""
+In the goals configuration the arm and gripper take goals, as RoboDojo's do (kinex_sim.core.goals): the arm's move
+steps the gripper's TCP to a pose, each step's waypoint a flange pose that upstream's OSC_POSE tracks, and the
+gripper's grasp and release run the fingers until they stop. Every camera is RGB-D: depth registered to its image."""
 import os
 import random
 
@@ -28,11 +28,13 @@ CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'ca
 SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 # The arm's device base, which is also OSC's reference frame (its robot0_right_center site), and its flange.
 ARM_BASE, FLANGE = 'robot0_link0', 'robot0_right_hand'
-# Upstream's composite controller in every configuration but basic and v10, which replace the arm's with absolute
-# joint positions; hexashell commands upstream's controllers by its own goals, for every actuator.
-CONFIGURATIONS = (None, 'basic', 'hexashell', 'v10')
-# Those that run as basic: basic, and v10, basic's devices with a library in the workspace.
-BASIC = ('basic', 'v10')
+# The standard devices are basic's, so no configuration is basic. Upstream's composite controller runs in goals and
+# hexashell, which commands it by its own goals, for every actuator; basic and v10 replace the arm's with absolute
+# joint positions.
+CONFIGURATIONS = (None, 'basic', 'goals', 'hexashell', 'v10')
+# Those that run as basic: the standard devices, basic by name, and v10, basic's devices with a library in the
+# workspace.
+BASIC = (None, 'basic', 'v10')
 # The gripper's TCP, its rig's gripper/tcp: robosuite's gripper0_right_eef, fixed in the flange's frame.
 TCP = 'gripper0_right_eef'
 FINGERS = ('gripper0_right_finger_joint1', 'gripper0_right_finger_joint2')
@@ -84,8 +86,8 @@ def excluded(task, env, layout_id, style_id):
 
 def controller_config(configuration=None):
     """Upstream's composite controller as its create_env loads it (default_pandaomron.json): OSC_POSE arm and
-    JOINT_POSITION torso on delta input, native base velocity and gripper. The basic configuration, and v10,
-    replace the arm's with JOINT_POSITION.
+    JOINT_POSITION torso on delta input, native base velocity and gripper. The basic configuration, the default,
+    and v10 replace the arm's with JOINT_POSITION.
 
     Both joint parts start with native delta input, so the zero actions with which a
     kitchen settles during reset hold the initial posture; in basic, reset then makes them absolute.
@@ -157,8 +159,8 @@ class RoboCasaSim:
 
     @property
     def actions(self):
-        """By default the arm's move and the gripper's grasp and release; basic's devices take topics instead, and
-        hexashell's every actuator its own goals."""
+        """Basic's devices take topics, so none; in goals the arm's move and the gripper's grasp and release, and
+        in hexashell every actuator its own goals."""
         if self.hexa:
             from .goals import Goals
             return tuple(Action(*operation.split('/'), JSON) for operation in Goals.OPERATIONS)
@@ -226,7 +228,7 @@ class RoboCasaSim:
             if mj.mj_name2id(self.model, mj.mjtObj.mjOBJ_CAMERA, camera) < 0:
                 raise ValueError(f'unknown camera: {camera}')
         self._index()
-        # By default every controller stays as upstream's reset leaves it.
+        # In goals and hexashell every controller stays as upstream's reset leaves it.
         if self.basic:
             self._basic()
         self._depth = self._depth_renderer()
@@ -294,9 +296,9 @@ class RoboCasaSim:
         self._base = model.body(self.robot.robot_model.base.root_body).id
         arm, torso = (model.jnt_range[parts[name].joint_index] for name in ('right', 'torso'))
         low, high = parts['base'].control_limits
-        # By default the arm's goals command poses of its flange, which upstream's OSC executes, and the gripper's
-        # its grip; basic takes joint and grip targets on topics. In hexashell every device takes its goals, and
-        # none targets on a topic.
+        # Basic takes joint and grip targets on topics. In goals the arm's goals command poses of its flange, which
+        # upstream's OSC executes, and the gripper's its grip. In hexashell every device takes its goals, and none
+        # targets on a topic.
         tip = None if self.basic else 'flange'
         others = not self.hexa
         self.layout = ActionLayout((*joints['right'], 'gripper', *joints['torso'], *joints['base']), (
