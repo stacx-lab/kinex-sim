@@ -26,7 +26,7 @@ kinex-sim launch robocasa/pick-place-counter-to-cabinet --config v10 --execution
 
 `robocasa` selects `robocasa/pick-place-counter-to-cabinet`; task IDs are the
 kebab-cased native class names, which also resolve as bare names. Upstream RoboCasa
-is pinned to `456174f62b89b8fca99eaaf33949c29fec9cfc2a` and robosuite to
+is pinned to `8471065f52d088a0070d310c0d6ed599d099089e` and robosuite to
 `5ce6643f3092639d08f7b0f90ed1c6a84f50552c` (1.5.2), exported into the same
 generated tree. Four patches make object models load from a private temporary
 file instead of writing into the shared asset cache, make counter placement
@@ -390,11 +390,11 @@ kinex-sim launch robocasa/close-fridge --split target --layout-id 4 --style-id 4
 
 ### Training and evaluation splits
 
-Upstream's benchmark trains on 300 tasks in its training kitchens and evaluates on 50 tasks
-in 10 held-out kitchens, with held-out objects. Kinex-Sim ships no datasets; the split is the
-scene a run launches:
+Upstream's datasets pair tasks with scenes: 300 pretraining tasks in the pretraining kitchens,
+and 50 target tasks in 10 held-out kitchens with held-out objects. Kinex-Sim ships no datasets;
+the split is the scene a run launches:
 
-| | Train: pretraining (`pretrain300`) | Test: target (`TARGET_TASKS`) |
+| | Pretraining (`pretrain300`) | Target (`TARGET_TASKS`) |
 |---|---|---|
 | Tasks | 300: 65 atomic and 235 composite | 50: 18 atomic-seen, 16 composite-seen, 16 composite-unseen |
 | Flag | `--split pretrain` | `--split target` |
@@ -402,13 +402,18 @@ scene a run launches:
 | Objects | pretraining instances | held-out target instances |
 | Human data | 100 demonstrations per task (`pretrain_human300`) | 500 demonstrations per task (`target50`) |
 
-Upstream evaluates each task on 50 randomly sampled scenarios and reports the average binary
-success; launching `--split target` with 50 seeds samples kitchens the same way, though the
-seeds upstream's evaluation scripts use are not published. `--early-stop` ends each at its
-first success.
+An evaluation's split is its benchmark's, not its tasks'. Upstream's multi-task learning
+benchmark, which the [RoboCasa365 leaderboard](https://robocasa.ai/leaderboard.html) ranks,
+evaluates the 50 target tasks in the pretraining kitchens (`--split pretrain`); its foundation
+model learning benchmark evaluates them in the target kitchens (`--split target`). Both run 50
+episodes per task and report the mean binary success; an episode succeeds at the first step its
+predicate holds within the task's horizon, where `--early-stop` ends it. Upstream's reference
+evaluation (`examples/robocasa/main.py` in robocasa-benchmark/openpi) builds one environment
+with `seed=7` and resets it 50 times; launching 50 seeds draws from the same scenes, not that
+sequence.
 
-The 34 seen test tasks are also training tasks, and the 16 unseen ones are not. Layouts and
-styles 1–10, and target objects, are the test scene: a training run should never use them.
+The 34 seen target tasks are also training tasks, and the 16 unseen ones are not. Layouts and
+styles 1–10, and target objects, are the target scene: a training run should never use them.
 All 350 tasks are in the catalog, which also holds 49 composite tasks in neither split. The
 300 training tasks are upstream's registry, `PRETRAINING_TASKS["pretrain300"]`:
 
@@ -416,7 +421,7 @@ All 350 tasks are in the catalog, which also holds 49 composite tasks in neither
 pixi run --frozen -e robocasa python -c "from robocasa.utils.dataset_registry import PRETRAINING_TASKS; print(*PRETRAINING_TASKS['pretrain300'], sep='\n')" | grep -v '^WARNING'
 ```
 
-The 50 test tasks (`TARGET_TASKS`, native names, which also resolve as task IDs):
+The 50 target tasks (`TARGET_TASKS`, native names, which also resolve as task IDs):
 
 | Group | Tasks |
 |---|---|
@@ -424,10 +429,10 @@ The 50 test tasks (`TARGET_TASKS`, native names, which also resolve as task IDs)
 | Composite, seen (16) | DeliverStraw, GetToastedBread, KettleBoiling, LoadDishwasher, PackIdenticalLunches, PreSoakPan, PrepareCoffee, RinseSinkBasin, ScrubCuttingBoard, SearingMeat, SetUpCuttingStation, StackBowlsCabinet, SteamInMicrowave, StirVegetables, StoreLeftoversInBowl, WashLettuce |
 | Composite, unseen (16) | ArrangeBreadBasket, ArrangeTea, BreadSelection, CategorizeCondiments, CuttingToolSelection, GarnishPancake, GatherTableware, HeatKebabSandwich, MakeIceLemonade, PanTransfer, PortionHotDogs, RecycleBottlesByType, SeparateFreezerRack, WaffleReheat, WashFruitColander, WeighIngredients |
 
-Nine test tasks exclude some test kitchens, so with `--split target` the seed picks only
+Nine target tasks exclude some target kitchens, so with `--split target` the seed picks only
 among the ones they allow, as upstream's does:
 
-| Test task | Test kitchens `(i, i)` it builds |
+| Target task | Target kitchens `(i, i)` it builds |
 |---|---|
 | DeliverStraw, GetToastedBread, StoreLeftoversInBowl, ArrangeBreadBasket, GarnishPancake, PortionHotDogs | 2, 4, 7, 8, 9, 10 |
 | RecycleBottlesByType | 2, 4, 7, 9, 10 |
