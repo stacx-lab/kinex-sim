@@ -155,7 +155,7 @@ All six glass links of both car models have a collision mesh, and 34 to 42 of 54
 ### 3.4 A physics failure ends the episode without a score
 
 - **Symptom.** PhysX reports `Illegal BroadPhaseUpdateData` and OmniGibson's own step asserts on the base's NaN orientation.
-- **Status.** Kinex-Sim: a step that raises ends the episode with reason `error`; every later wait reply says `the episode ended because the simulation failed (<kind>)`, and the world goes on answering. The record carries the error and no `q_score`, since the failure may have broken the simulation. Open: a check of the robot's state after every step, ending the episode with its score before OmniGibson fails, was proposed and not merged.
+- **Status.** Kinex-Sim: a step that raises ends the episode with reason `error`; every later wait reply says `the episode has ended`, and the world goes on answering. The record carries the error and no `q_score`, since the failure may have broken the simulation. Open: a check of the robot's state after every step, ending the episode with its score before OmniGibson fails, was proposed and not merged.
 
 ### 3.5 Native worker segmentation fault
 
@@ -165,7 +165,7 @@ One recorded `canning_food` episode ended with signal 11. It was never reproduce
 
 ### 4.1 Wait replies did not say that or why the episode ended
 
-Kinex-Sim: every wait reply at or after the end states it, for example `the episode ended because the time limit was reached`, `because the task succeeded` (with `--early-stop`), or `because the simulation failed (<kind>)`. Later waits are rejected.
+Kinex-Sim: every wait reply at or after the end says `the episode has ended`. Why it ended (the time limit, a success with `--early-stop`, or a simulation failure) is the record's `reason`, not the reply's. Later waits are rejected.
 
 ### 4.2 A tilted base looks upright
 

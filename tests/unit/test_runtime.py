@@ -7,11 +7,11 @@ import pytest
 from kinex_sim.core import CommandError
 from kinex_sim.core.worker import WorkerError
 from tests.toy_backend import ToyBackend
+from kinex_sim.runtime.waits import ENDED
 from kinex_sim.runtime.world import WorldRuntime
 
 
 
-TIME_LIMIT = "the episode ended because the time limit was reached"
 
 
 def world(mode="stepped", max_steps=None, backend=ToyBackend, task="toy", early_stop=False, **kwargs):
@@ -104,35 +104,35 @@ def test_terminal_tick_completes_a_due_wait_and_fails_an_unfinished_one():
     due = wait(runtime, .1)
     finish(runtime)
     assert early.result().message == "ok"
-    assert due.result().success and due.result().message == f"ok; {TIME_LIMIT}"
+    assert due.result().success and due.result().message == f"ok; {ENDED}"
     assert not runtime.tick()
     with pytest.raises(CommandError):
         runtime.commands.set_group("finger", [0.])
     zero = wait(runtime, 0.)
     future = wait(runtime, .1)
     runtime.drain()
-    assert zero.result().success and zero.result().message == f"ok; {TIME_LIMIT}"
-    assert not future.result().success and future.result().message == f"episode is done; {TIME_LIMIT}"
+    assert zero.result().success and zero.result().message == f"ok; {ENDED}"
+    assert not future.result().success and future.result().message == ENDED
     runtime, _ = world(max_steps=2)
     late = wait(runtime, .3)
     finish(runtime)
     assert not late.result().success and late.result().waited_s == pytest.approx(.2)
-    assert late.result().message == f"episode ended during wait; {TIME_LIMIT}"
+    assert late.result().message == ENDED
 
 
-@pytest.mark.parametrize("task, early_stop, max_steps, end_step, cause", [
-    ("succeeds", True, 5, 2, "the task succeeded"),
-    ("succeeds", True, 2, 2, "the task succeeded"),  # its first success on the limit's own step
-    ("succeeds", False, 3, 3, "the time limit was reached"),  # a run without early stop goes on after success
-    ("stumbles", True, 5, 2, "the task failed (toy_stumbled)"),  # a stop of the backend's own names its cause
-    ("stumbles", False, 3, 3, "the time limit was reached"),
+@pytest.mark.parametrize("task, early_stop, max_steps, end_step", [
+    ("succeeds", True, 5, 2),
+    ("succeeds", True, 2, 2),  # its first success on the limit's own step
+    ("succeeds", False, 3, 3),  # a run without early stop goes on after success
+    ("stumbles", True, 5, 2),  # a stop of the backend's own
+    ("stumbles", False, 3, 3),
 ])
-def test_a_wait_reply_says_why_the_episode_ended(task, early_stop, max_steps, end_step, cause):
+def test_a_wait_reply_says_only_that_the_episode_ended(task, early_stop, max_steps, end_step):
     runtime, _ = world(max_steps=max_steps, task=task, early_stop=early_stop)
     pending = wait(runtime, 1.)
     finish(runtime)
     assert runtime.steps == end_step
-    assert pending.result().message == f"episode ended during wait; the episode ended because {cause}"
+    assert not pending.result().success and pending.result().message == ENDED
 
 
 @pytest.mark.parametrize("task, early_stop, reason, cause, first_success_step", [
@@ -379,9 +379,6 @@ def test_a_world_stopped_by_an_error_records_no_measures(tmp_path, monkeypatch):
     assert outcome['error'] == "WorkerError: native worker exited (exit -9)"
 
 
-FAILED = "the episode ended because the simulation failed"
-
-
 def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
     runtime, published = world(backend=MeasuredToy, task="fails")
@@ -389,11 +386,11 @@ def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_
     finish(runtime)
     assert runtime.steps == 1 and published == [1]  # the failed step publishes nothing
     assert not pending.result().success and pending.result().waited_s == pytest.approx(.1)
-    assert pending.result().message == f"episode ended during wait; {FAILED} (FloatingPointError)"
+    assert pending.result().message == ENDED
     zero, later = wait(runtime, 0.), wait(runtime, .1)
     runtime.drain()
-    assert zero.result().message == f"ok; {FAILED} (FloatingPointError)"
-    assert later.result().message == f"episode is done; {FAILED} (FloatingPointError)"
+    assert zero.result().message == f"ok; {ENDED}"
+    assert later.result().message == ENDED
     with pytest.raises(CommandError):
         runtime.commands.set_group("finger", [0.])
     runtime.close()  # stopping adds no second record
@@ -404,16 +401,17 @@ def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_
     assert "Traceback" in capsys.readouterr().err
 
 
-def test_a_failed_step_in_a_worker_names_the_native_exception():
+def test_a_failed_step_in_a_worker_names_the_native_exception_in_the_record(tmp_path, monkeypatch):
+    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
     class Native(ToyBackend):
         def step(self, action):
-            error = WorkerError("native AssertionError: the base's orientation is not a unit quaternion")
-            error.kind = "AssertionError"
-            raise error
+            raise WorkerError("native AssertionError: the base's orientation is not a unit quaternion")
     runtime, _ = world(backend=Native)
     pending = wait(runtime, .1)
     finish(runtime)
-    assert pending.result().message == f"episode ended during wait; {FAILED} (AssertionError)"
+    assert pending.result().message == ENDED
+    outcome, = records(tmp_path)
+    assert outcome['error'] == "WorkerError: native AssertionError: the base's orientation is not a unit quaternion"
 
 
 def test_a_measure_that_fails_is_the_records_error(tmp_path, monkeypatch, capsys):

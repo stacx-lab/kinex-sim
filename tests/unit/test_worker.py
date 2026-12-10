@@ -43,9 +43,8 @@ def test_round_trip_keeps_layout_state_and_errors():
         sim.reset("toy", 3, False)
         assert sim.max_steps is None and sim.seed == 3 and not sim.done
         assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the reset's, proxied again
-        with pytest.raises(WorkerError, match="AttributeError") as error:
+        with pytest.raises(WorkerError, match="AttributeError"):
             sim.native("missing_method")
-        assert error.value.kind == "AttributeError"
     finally:
         sim.close()
     assert sim._process.returncode == 0
@@ -71,9 +70,9 @@ def test_scene_options_reach_the_native_reset():
     try:
         sim.reset("toy", 3, False, layout=4)
         assert sim.seed == 3 and sim.native("measures") == {"layout": 4}
-        with pytest.raises(WorkerError, match="TypeError") as error:
+        with pytest.raises(WorkerError, match="TypeError"):
             sim.reset("toy", 3, False, style=2)  # a keyword the backend does not declare
-        assert error.value.kind == "TypeError" and sim.native("measures") == {"layout": 4}
+        assert sim.native("measures") == {"layout": 4}
     finally:
         sim.close()
 

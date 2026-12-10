@@ -2,6 +2,10 @@
 from dataclasses import dataclass
 import math
 
+# What every reply at or after an episode's end adds: that it has ended, never why. Why is the evaluator's, recorded
+# with the episode and kept from its clients.
+ENDED = "the episode has ended"
+
 
 @dataclass(frozen=True)
 class WaitResult:
@@ -29,7 +33,7 @@ class WaitScheduler:
 
     def admit(self, seconds, time_s, step, period, ended, complete, interrupted=None):
         """Wait seconds of world time from now; infinite seconds wait until interrupt ends the wait.
-        ended: None while the episode runs, then why it ended, which every reply adds. interrupted: (success,
+        ended: whether the episode has ended, which every reply then says. interrupted: (success,
         message) with which a wait that has time left ends at once, as interrupt ends the pending one. A wait
         with no time left, an observation barrier, still succeeds."""
         if self._pending:
@@ -38,22 +42,22 @@ class WaitScheduler:
             raise ValueError("seconds must be nonnegative")
         end = step + control_steps(seconds, period)
         if step >= end:
-            complete(WaitResult(True, f"ok; {ended}" if ended else "ok", time_s))
+            complete(WaitResult(True, f"ok; {ENDED}" if ended else "ok", time_s))
         elif ended:
-            complete(WaitResult(False, f"episode is done; {ended}", time_s))
+            complete(WaitResult(False, ENDED, time_s))
         elif interrupted:
             complete(WaitResult(*interrupted, time_s))
         else:
             self._pending = end, complete
 
-    def settle(self, time_s, step, ended=None):
+    def settle(self, time_s, step, ended=False):
         """ended: as for admit; the end completes the pending wait."""
         if not self._pending:
             return
         if step >= self._pending[0]:
-            self.interrupt(time_s, f"ok; {ended}" if ended else "ok", True)
+            self.interrupt(time_s, f"ok; {ENDED}" if ended else "ok", True)
         elif ended:
-            self.interrupt(time_s, f"episode ended during wait; {ended}")
+            self.interrupt(time_s, ENDED)
 
     def interrupt(self, time_s, message, success=False):
         """End the pending wait now, with message."""
