@@ -28,18 +28,13 @@ kinex-sim launch robocasa/pick-place-counter-to-cabinet --config v10 --execution
 kebab-cased native class names, which also resolve as bare names. Upstream RoboCasa
 is pinned to `456174f62b89b8fca99eaaf33949c29fec9cfc2a` and robosuite to
 `5ce6643f3092639d08f7b0f90ed1c6a84f50552c` (1.5.2), exported into the same
-generated tree. Three patches make object models load from a private temporary
+generated tree. Four patches make object models load from a private temporary
 file instead of writing into the shared asset cache, make counter placement
-regions deterministic per seed, and accept GPU-UUID CUDA masks in robosuite's EGL
-check. The environment pins NumPy 2.2.5 and MuJoCo 3.3.1, which RoboCasa asserts;
-its learning and teleoperation extras (torch, LeRobot) are not installed.
-
-For headless EGL with a single NVIDIA GPU UUID in `CUDA_VISIBLE_DEVICES`, RoboCasa
-keeps the mask and matches the allocated GPU to its EGL device by PCI address.
-This uses `nvidia-smi` and the EGL driver's DRM device paths. If discovery cannot
-match the card, or the mask contains multiple UUIDs, set
-`MUJOCO_EGL_DEVICE_ID` explicitly to the EGL index of the allocated card. The EGL
-index can differ from the CUDA index.
+regions deterministic per seed, and let robosuite's EGL renderer take a CUDA mask
+of GPU UUIDs: it renders on the GPU of the mask's first UUID, and an explicit
+`MUJOCO_EGL_DEVICE_ID`, an EGL index, still overrides the mask. The environment
+pins NumPy 2.2.5 and MuJoCo 3.3.1, which RoboCasa asserts; its learning and
+teleoperation extras (torch, LeRobot) are not installed.
 
 ## Assets
 
