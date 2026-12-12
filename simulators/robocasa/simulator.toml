@@ -1,7 +1,7 @@
 name = "robocasa"
 source = "third_party/robocasa"
 source_url = "https://github.com/robocasa/robocasa.git"
-source_revision = "456174f62b89b8fca99eaaf33949c29fec9cfc2a"
+source_revision = "8471065f52d088a0070d310c0d6ed599d099089e"
 patches = "patches/robocasa"
 python_path = "simulators/robocasa"
 asset_preparer = "kinex_sim_robocasa.assets:prepare"

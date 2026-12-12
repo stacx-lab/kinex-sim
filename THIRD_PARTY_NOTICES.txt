@@ -37,7 +37,7 @@ MIT License, Copyright (c) 2026 RoboDojo Contributors
   src/eval_client/eval_env.py.
 
 RoboCasa
-https://github.com/robocasa/robocasa at 456174f62b89b8fca99eaaf33949c29fec9cfc2a
+https://github.com/robocasa/robocasa at 8471065f52d088a0070d310c0d6ed599d099089e
 MIT License, Copyright (c) 2026 the RoboCasa Team
   patches/robocasa changes robocasa/models/fixtures/counter.py and
   robocasa/models/objects/objects.py.
