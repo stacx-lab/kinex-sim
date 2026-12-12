@@ -117,7 +117,7 @@ Section 15 lists what has not been investigated. The largest item there is wheth
 
 ### 2.1 A latched native failure was silent, and the episode ran to its horizon
 
-A native failure latches at its first step, and success is impossible from then on, but nothing ended the episode or told the client; upstream's evaluator ends a trial at its first success or failure (`evaluation/rollout.py:119,140`). *Measured*: `t14` failed (a click before the mouse was on its pad) at step 100 of 375, and every wait reply until step 375 was `ok`. *Recorded*: rules that fail silently decided many episodes (`t36` 27 of 31, `eval_comb06` 12 of 32; 6.5, 6.8). Status: Kinex-Sim. With `--early-stop` the episode ends where the evaluator ends a trial, at a success or a reported failure; the wait reply and the record name the end and the native cause. A step that succeeds and fails at once is a success, as upstream scores it.
+A native failure latches at its first step, and success is impossible from then on, but nothing ended the episode or told the client; upstream's evaluator ends a trial at its first success or failure (`evaluation/rollout.py:119,140`). *Measured*: `t14` failed (a click before the mouse was on its pad) at step 100 of 375, and every wait reply until step 375 was `ok`. *Recorded*: rules that fail silently decided many episodes (`t36` 27 of 31, `eval_comb06` 12 of 32; 6.5, 6.8). Status: Kinex-Sim. With `--early-stop` the episode ends where the evaluator ends a trial, at a success or a reported failure; the record names the end and the native cause. A step that succeeds and fails at once is a success, as upstream scores it.
 
 ### 2.2 A run judged on its final state loses a success reached earlier
 
@@ -413,7 +413,7 @@ The task runs on a provisional acceptance calibration (`sim/isaaclab/b320_bc021_
 ### 9.1 The record held no checklist and no failure cause
 
 - **What happened** (*read*). Upstream's evaluator records binary success only (`evaluation/rollout.py:154-171`). Every environment does have a task-specific success checklist, `_success_condition_rows()`, which headless runs never compute (`sim/isaaclab/abc_collection_env.py:37512-37519`). A failure was recorded as `native_failed`; its cause existed only in per-task info entries such as `ycb01_failure_reason` and `b320_failure_reason`.
-- **Status.** Kinex-Sim, for the cause: with `--early-stop` a failure ends the episode, and the wait reply and the record give the native info that explains it, such as `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`. The checklist and a partial score are not recorded.
+- **Status.** Kinex-Sim, for the cause: with `--early-stop` a failure ends the episode, and the record gives the native info that explains it, such as `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`. The checklist and a partial score are not recorded.
 
 ### 9.2 `eval_comb06`: the stream is drawn hit or miss
 

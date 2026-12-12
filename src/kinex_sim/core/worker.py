@@ -24,7 +24,7 @@ ERRORS = {error.__name__: error for error in (ValueError, KeyError, RuntimeError
 
 
 class WorkerError(RuntimeError):
-    kind = None  # the type name of the native exception it carries, if one
+    """A native exception, or the loss of the worker, that the world does not interpret."""
 
 
 class Array:
@@ -167,9 +167,7 @@ class WorkerBackend:
         kind, message, trace = payload
         if kind in ERRORS:
             raise ERRORS[kind](message)
-        error = WorkerError(f"native {kind}: {message}\n{trace}")
-        error.kind = kind
-        raise error
+        raise WorkerError(f"native {kind}: {message}\n{trace}")
 
     def configure_spectators(self, width=960, height=720, views=None):
         return self._call("configure_spectators", width, height, views)
