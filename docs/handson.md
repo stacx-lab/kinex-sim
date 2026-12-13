@@ -179,7 +179,7 @@ policy transports, not through Kinex-Sim.
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
 | `right_arm`, `left_arm` | `<arm>/joint_state`, `<arm>/pose_target`, `<arm>/pose_state`, `<arm>/stop` |
-| `right_hand`, `left_hand` | `<hand>/joint_state`, `<hand>/joint_target`, `<hand>/stop` |
+| `right_hand`, `left_hand` | `<hand>/joint_state` with effort, `<hand>/joint_target`, `<hand>/stop` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info` |
 
 Arms are commanded as upstream's EEF52 actions command them: by the pose of the palm,
@@ -221,8 +221,13 @@ which predate the hold, and the five Core tasks upstream exempts from it (`t11`,
 
 Hands are `joint` devices of 20 joints, `<side>_finger1_joint1`..`<side>_finger5_joint4`.
 The order is finger-major from the thumb, the order of EEF52's hand20 values. Targets are
-absolute joint positions in radians that pass through the native hand path, including its
-target slewing. A hand's stop keeps the finger targets applied so far (the reset posture
+absolute joint positions in radians, handed to upstream unchanged at each step; its PhysX path
+sets them as the finger drives' targets at once, except in `eval_flex01`, which spreads each step's
+change over its substeps. The drives are the task's own ([known issues](handson-known-issues.md),
+12.3). A hand's `joint_state` carries each joint's effort: the torque PhysX's solver applies along
+it, in N m, positive toward higher positions. A finger stalled on an object pushes with about its drive's
+stiffness times its shortfall, up to the drive's effort limit; one at rest in free space, with almost
+none. A hand's stop keeps the finger targets applied so far (the reset posture
 before the first command), as a gripper's keeps its grip under Kinex's grip contract: fingers
 stalled on an object sit short of their targets, so holding their measured posture would loosen
 the grasp, and Kinex stops every device a failed invocation commanded. The rig

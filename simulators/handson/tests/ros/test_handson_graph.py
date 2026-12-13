@@ -79,6 +79,8 @@ def test_handson_graph_serves_its_devices_from_a_native_worker(tmp_path, monkeyp
         graph.until(lambda: all(k in last for k in ("arm", "palm", "hand", "info", "spectator")))
         assert last["arm"].name == [f"joint{i}_left" for i in range(1, 8)]
         assert last["hand"].name[:4] == [f"right_finger1_joint{j}" for j in range(1, 5)]
+        # A hand's joint_state carries each joint's torque; an arm's carries none.
+        assert len(last["hand"].effort) == 20 and np.isfinite(last["hand"].effort).all() and not last["arm"].effort
         assert (last["info"].width, last["info"].height, last["info"].header.frame_id) == (
             854, 480, "head_camera/base")
         # The head camera's lens, in ROS pixel centers.

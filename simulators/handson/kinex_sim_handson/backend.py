@@ -267,6 +267,20 @@ class HandsOnSim:
                                     bool(self.max_steps) and self.steps >= self.max_steps)
         self.done = bool(self.max_steps and self.steps >= self.max_steps) or self.stop is not None
 
+    @property
+    def effort_groups(self):
+        """The hands' joint_state carries each finger joint's torque."""
+        return tuple(f"{side}_hand" for side in SIDES)
+
+    def efforts(self):
+        """Each channel's measured effort: the torque PhysX's solver applies along each hand joint (N m, positive
+        toward higher positions), NaN for the arms."""
+        result = np.full(len(self.layout.joint_names), np.nan)
+        for side in SIDES:
+            forces = values(self.env._robots[side].root_physx_view.get_dof_projected_joint_forces())[0]
+            result[self._slices[side][1]] = forces[[int(i) for i in self.env._hand_joint_ids[side]]]
+        return result
+
     def measures(self):
         return {"native_seed": self.native_seed}
 

@@ -81,7 +81,8 @@ def main():
             "its distal link.",
             joints, [float(np.clip(0., *model.joint(joint).range)) for joint in joints],
             rigs.frame(f"{side}_arm:palm", (0, 0, 0), (0, 0, 0, 1)), tip=None, model="hand.urdf",
-            keep_target=True, tip_links=list(tips[side]))
+            keep_target=True, tip_links=list(tips[side]),
+            effort="Effort is each joint's measured torque in N m, positive toward higher positions.")
         files[f"devices/{side}_hand/hand.urdf"] = rigs.mujoco_tree(
             model, palm, f"wuji_{side}_hand",
             f"HandsOn Wuji {side} hand from rokae_wuji1_{side}.xml: base_link is the {palm} body frame, and each "

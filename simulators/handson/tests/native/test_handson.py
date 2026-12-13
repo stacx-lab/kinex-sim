@@ -93,6 +93,19 @@ def test_palms_track_pose_targets_and_hands_joint_targets(sim):
         np.testing.assert_allclose(measured[hand], action[hand], atol=.1)
 
 
+def test_hands_report_their_joint_torques(sim):
+    """A hand's channels carry the torque each joint applies; the arms' none. Fingers at rest in free space apply
+    almost none."""
+    assert sim.effort_groups == ("right_hand", "left_hand")
+    action = sim.state()[0]
+    for _ in range(15):
+        sim.step(action, IDLE)
+    efforts = np.asarray(sim.efforts())
+    for _, offset in SIDES:
+        assert np.isnan(efforts[offset:offset + 7]).all()
+        assert np.abs(efforts[offset + 7:offset + 27]).max() < .05
+
+
 def test_cameras_render_the_contract_and_leave_physics_unchanged(sim):
     before = sim.state()
     for camera, size in (("head_camera", (854, 480)), ("left_camera", (848, 480)), ("right_camera", (848, 480))):

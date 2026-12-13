@@ -5,7 +5,7 @@ runtime:
   ready_timeout_s: 30
 operations:
   joint_state:
-    description: Measured joint positions and velocities in URDF units, stamped at acquisition.
+    description: Measured joint positions and velocities in URDF units, stamped at acquisition. Effort is each joint's measured torque in N m, positive toward higher positions.
     transport: topic
     direction: output
     endpoint: /left_hand/joint_state
