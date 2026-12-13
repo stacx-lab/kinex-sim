@@ -31,7 +31,7 @@ MIT License, Copyright (c) 2025 Tianxing Chen (陈天行)
   patches/robotwin changes envs/_base_task.py, envs/robot/planner.py and envs/robot/robot.py.
 
 RoboDojo
-https://github.com/RoboDojo-Benchmark/RoboDojo at a2bf7a7e640eea2d9df9e8d8b967c809d079ad13
+https://github.com/RoboDojo-Benchmark/RoboDojo at 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e
 MIT License, Copyright (c) 2026 RoboDojo Contributors
   patches/robodojo changes env/planner_manager/curobo_planner.py and
   src/eval_client/eval_env.py.
