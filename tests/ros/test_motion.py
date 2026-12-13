@@ -36,6 +36,17 @@ def send(graph, publisher, message):
     graph.spin(.2)
 
 
+def test_joint_states_carry_velocities_unless_the_backend_withholds_them(tmp_path):
+    for backend, velocities in (("toy", 2), ("positions_toy", 0)):
+        (tmp_path / backend).mkdir()
+        graph = Graph(tmp_path / backend, backend=backend)
+        try:
+            states = endpoints(graph, 'axes', 'joint_target', JointTrajectory)[0]
+            assert len(states[-1].position) == 2 and len(states[-1].velocity) == velocities, backend
+        finally:
+            graph.close()
+
+
 def test_arm_target_validates_replaces_and_stops(tmp_path):
     graph = Graph(tmp_path)
     try:

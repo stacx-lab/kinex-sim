@@ -182,6 +182,12 @@ policy transports, not through Kinex-Sim.
 | `right_hand`, `left_hand` | `<hand>/joint_state`, `<hand>/joint_target`, `<hand>/stop` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info` |
 
+Upstream's leaderboard lets a policy observe the three images, the measured 52-D state (each
+palm's position and rotation, each hand's 20 joints) and the instruction
+(`leaderboard/README.md`, rule 5), so every `joint_state` carries positions alone, without
+velocities or efforts. The arms' seven joint positions are the one state beyond it: Kinex
+places the arm links, and on them each palm, hand and wrist camera, from them.
+
 Arms are commanded as upstream's EEF52 actions command them: by the pose of the palm,
 `<side>_palm_link`, the arm's tip link `palm`. A `pose_target` is a
 `MultiDOFJointTrajectory` of palm poses in `<side>_arm/base` (the arm's `link0_<side>`,

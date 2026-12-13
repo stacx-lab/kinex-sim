@@ -364,6 +364,9 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
                               "camera_info"):
                 if operation in operations:
                     text, template = operations[operation]["description"], written["operations"][operation]["description"]
+                    if operation == "joint_state" and not text.startswith(template):  # one without velocities
+                        written = rigs.joint(name, "", [], [], None, tip=tip, tip_pose=True, velocities=False)
+                        template = written["operations"][operation]["description"]
                     # A joint_state that carries effort says so after the template's words.
                     effort = operation == "joint_state" and text.startswith(template + " Effort ")
                     assert text == template or effort, (identifier, configuration, name, operation)

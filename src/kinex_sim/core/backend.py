@@ -152,6 +152,8 @@ class SimulatorBackend(Protocol):
     effort, and efforts() returns each channel's measured effort, in the layout's
     order, NaN where there is none. Optionally, grasped maps a gripper's group to
     whether its fingers hold something now, which its device publishes as `grasped`.
+    Optionally, joint_velocities False keeps velocities out of every joint_state, positions alone, for an
+    evaluator whose policies observe no velocities.
 
     Optionally, camera_rate_hz sets how many times per simulated second a
     subscribed camera renders (default 30), for a simulator whose renders are

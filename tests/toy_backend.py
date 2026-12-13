@@ -57,6 +57,11 @@ class ToyBackend:
         self.closed = True
 
 
+class PositionsToy(ToyBackend):
+    """A backend whose joint states carry positions alone, as an evaluator that observes no velocities serves."""
+    joint_velocities = False
+
+
 class SlowCameraToy(ToyBackend):
     """A backend whose cameras sample twice per simulated second, as an expensive renderer's would."""
     camera_rate_hz = 2.
