@@ -1,4 +1,4 @@
-# RoboCasa365 kitchen tasks at robocasa 456174f6: every registered composite task and the
+# RoboCasa365 kitchen tasks at robocasa 8471065f: every registered composite task and the
 # 65 atomic tasks with datasets (robocasa.environments.ALL_KITCHEN_ENVIRONMENTS without Kitchen
 # and the parameterized atomic bases such as ManipulateDrawer, which named tasks cover).
 # A launch's scene options, not the catalog, choose the scene: upstream's split (--split) and
