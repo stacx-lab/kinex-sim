@@ -1,6 +1,8 @@
+diff --git a/src/eval_client/eval_env.py b/src/eval_client/eval_env.py
+index 28ac2db..4e70919 100644
 --- a/src/eval_client/eval_env.py
 +++ b/src/eval_client/eval_env.py
-@@ -53,6 +53,7 @@
+@@ -66,6 +66,7 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
          def __init__(self, config, app, resume_state=None, **kwargs):
              super().__init__(config, app, **kwargs)
              self.eval_cfg = config.eval_cfg
@@ -8,7 +10,7 @@
              self.config_name = self.eval_cfg.get("config_name", None)
              self.task_name = self.eval_cfg.get("task_name", None)
              self.eval_batch = self.eval_cfg.get("eval_batch", False)
-@@ -112,6 +113,7 @@
+@@ -139,6 +140,7 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
              )
  
              self.success = [True] * self.num_envs
@@ -16,7 +18,7 @@
              self.end_flag = [False] * self.num_envs
              self.take_action_cnt = [0] * self.num_envs
              # Per-env streaming video writers: {env_idx: {camera_key: writer}}.
-@@ -216,6 +218,7 @@
+@@ -255,6 +257,7 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
              self.env_seeds = [s if s is not None else safe_seed for s in seed]
  
              self.success = [True] * self.num_envs
@@ -24,7 +26,7 @@
              self.end_flag = [False] * self.num_envs
              self.take_action_cnt = [0] * self.num_envs
              # Discard any writers left open by a previous (e.g. crashed or
-@@ -851,12 +854,18 @@
+@@ -1063,12 +1066,18 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
              for env_idx in range(self.num_envs):
                  if self.end_flag[env_idx]:
                      continue

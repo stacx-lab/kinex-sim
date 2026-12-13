@@ -87,11 +87,13 @@ def world(description):
 
 
 def joint(name, description, joints, home, base, *, tip="flange", model="arm.urdf", pose=None, tip_pose=False,
-          targets=True, effort=None):
+          targets=True, effort=None, keep_target=False, tip_links=None):
     """A joint device; tip is its FK/IK link, None for trees such as hands. With pose, a sentence on how its
     controller tracks them, the device takes pose targets of its tip instead of joint targets. With tip_pose, it
     reports its tip's measured pose. Without targets it takes no targets on a topic: its actions command it.
-    effort: a sentence on the effort its joint_state carries, starting "Effort"."""
+    effort: a sentence on the effort its joint_state carries, starting "Effort". With keep_target its stop keeps
+    the applied joint targets, as its backend's keep_target group does. tip_links, for a tree (tip None), names the
+    links that end its chains, such as a hand's fingertips."""
     timing = ("with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero "
               "header stamp not in the past, runs")
     ops = {
@@ -120,16 +122,19 @@ def joint(name, description, joints, home, base, *, tip="flange", model="arm.urd
             qos(durability="transient_local"))
     # A device that takes only pose targets holds its tip, as the world's hold does.
     held = f"{tip} pose" if pose else "posture"
-    ops["stop"] = operation(f"Stop motion and hold the measured {held}.", "service", "input", f"/{name}/stop",
-                            "std_srvs/srv/Trigger")
+    ops["stop"] = operation(KEEP_STOP if keep_target else f"Stop motion and hold the measured {held}.", "service",
+                            "input", f"/{name}/stop", "std_srvs/srv/Trigger")
     return device(name, "joint", description, ops,
                   model={"format": "urdf", "path": model, "base_link": "base_link",
-                         "tip_links": [tip] if tip else []},
+                         "tip_links": [tip] if tip else list(tip_links or ())},
                   limits="native", home={joint: clean(q) for joint, q in zip(joints, home)},
                   stop={"behavior": "hold", "affected_devices": [name]},
                   frames={"base": base})
 
 
+# A hand's stop, by the reasoning of Kinex's grip contract: its measured posture at a contact would loosen a grasp.
+KEEP_STOP = ("Stop motion and keep the joint targets applied so far, so a held object stays held; before the first "
+             "command, hold the starting posture.")
 # Kinex's grip contract: a stop keeps the commanded grip, since the measured opening would release a held object.
 GRIP_STOP = ("Keep the commanded grip, so a held object stays gripped; before the first command, hold the measured "
              "opening.")
@@ -329,9 +334,10 @@ def mujoco_chain(model, bodies, name, comment, tip="flange"):
     return urdf(name, comment, links, joints)
 
 
-def mujoco_tree(model, root, name, comment):
+def mujoco_tree(model, root, name, comment, tips=None):
     """A kinematic-only copy of the MuJoCo subtree below body root, renamed base_link; the other
-    links keep their body names."""
+    links keep their body names. tips: {link: (parent link, translation)}, links fixed to the tree's
+    links at those offsets and turned as their parents are, such as a hand's fingertips."""
     root = model.body(root).id
     names, joints = {root: "base_link"}, []
     for body in range(root + 1, model.nbody):  # MuJoCo numbers a body after its parent
@@ -339,7 +345,13 @@ def mujoco_tree(model, root, name, comment):
         if parent in names:
             names[body] = model.body(body).name
             joints.append(_mujoco_joint(model, body, names[parent], names[body]))
-    return urdf(name, comment, list(names.values()), joints)
+    links = list(names.values())
+    for link, (parent, translation) in (tips or {}).items():
+        if parent not in links or link in links:
+            raise ValueError(f"tip {link} needs a tree link as parent and a name of its own")
+        joints.append({"name": f"{link}_joint", "type": "fixed", "parent": parent, "child": link,
+                       "origin": transform(translation, np.eye(3))})
+    return urdf(name, comment, links + list(tips or ()), joints)
 
 
 # URDF -------------------------------------------------------------------------------------

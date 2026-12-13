@@ -15,16 +15,6 @@ OPENGL_TO_OPTICAL = np.diag([1., -1., -1., 1.])
 PROBE = "independent-camera-probe"
 
 
-def pose_matrix(position, quaternion_wxyz):
-    w, x, y, z = np.asarray(quaternion_wxyz, float) / np.linalg.norm(quaternion_wxyz)
-    matrix = np.eye(4)
-    matrix[:3, :3] = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-                      [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
-    matrix[:3, 3] = position
-    return matrix
-
-
 def lens(spec):
     """A contract camera's width, height, fx, fy, cx, cy in ROS pixel coordinates, as it renders. Upstream authors
     its K on Isaac's OpenCV lens (calibrated_cameras.apply_lens), which places the principal point with pixel
@@ -63,6 +53,7 @@ def offsets(task, seed):
     if seed is None:
         return {device: np.eye(4) for device in CAMERAS}
     from handson.evaluation.camera_randomization import sample
+    from handson.evaluation.cameras import pose_matrix
     draw = sample(task, PROBE, seed)["cameras"]
     return {device: pose_matrix(draw[role]["translation_m"], draw[role]["quaternion_wxyz"])
             for device, role in CAMERAS.items()}
@@ -77,20 +68,3 @@ def mounts(value, offset):
         result[device] = nominal @ offset[device] @ OPENGL_TO_OPTICAL
     return result
 
-
-def matrix_xyzw(matrix):
-    """A rotation matrix's unit quaternion (x, y, z, w) with w >= 0."""
-    m = np.asarray(matrix, float)
-    trace = np.trace(m)
-    if trace > 0:
-        s = 2 * np.sqrt(trace + 1)
-        q = [(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, s / 4]
-    else:
-        i = int(np.argmax(np.diag(m)))
-        j, k = (i + 1) % 3, (i + 2) % 3
-        s = 2 * np.sqrt(1 + m[i, i] - m[j, j] - m[k, k])
-        q = [0., 0., 0., 0.]
-        q[i], q[j], q[k] = s / 4, (m[j, i] + m[i, j]) / s, (m[k, i] + m[i, k]) / s
-        q[3] = (m[k, j] - m[j, k]) / s
-    q = np.asarray(q)
-    return q if q[3] >= 0 else -q

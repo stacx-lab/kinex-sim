@@ -1,0 +1,47 @@
+diff --git a/robosuite/robosuite/renderers/context/egl_context.py b/robosuite/robosuite/renderers/context/egl_context.py
+index 72c187f..3936de6 100644
+--- a/robosuite/robosuite/renderers/context/egl_context.py
++++ b/robosuite/robosuite/renderers/context/egl_context.py
+@@ -17,6 +17,7 @@
+ import atexit
+ import ctypes
+ import os
++import uuid
+ 
+ PYOPENGL_PLATFORM = os.environ.get("PYOPENGL_PLATFORM")
+ 
+@@ -32,6 +33,25 @@ elif PYOPENGL_PLATFORM.lower() != "egl":
+ from mujoco.egl import egl_ext as EGL
+ from OpenGL import error
+ 
++EGL_DEVICE_UUID_EXT = 0x335C
++
++
++def egl_index(gpu_uuid, devices):
++    """The EGL index of the GPU with this UUID (GPU-...). EGL lists every GPU whatever the CUDA mask, and
++    EGL_EXT_device_persistent_id gives each NVIDIA device the UUID that CUDA and nvidia-smi report."""
++    target = uuid.UUID(gpu_uuid[4:])
++    address = EGL.eglGetProcAddress("eglQueryDeviceBinaryEXT")
++    if address:
++        query = ctypes.CFUNCTYPE(
++            ctypes.c_uint, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(ctypes.c_int)
++        )(address)
++        for index, device in enumerate(devices):
++            identity, size = (ctypes.c_ubyte * 16)(), ctypes.c_int()
++            query(device, EGL_DEVICE_UUID_EXT, 16, identity, ctypes.byref(size))
++            if size.value == 16 and uuid.UUID(bytes=bytes(identity)) == target:
++                return index
++    raise RuntimeError(f"No EGL device has GPU UUID {gpu_uuid}; set MUJOCO_EGL_DEVICE_ID to its EGL index")
++
+ 
+ def create_initialized_egl_device_display(device_id=0):
+     """Creates an initialized EGL display directly on a device."""
+@@ -41,6 +61,8 @@ def create_initialized_egl_device_display(device_id=0):
+         if os.environ.get("MUJOCO_EGL_DEVICE_ID", None) is None
+         else os.environ.get("MUJOCO_EGL_DEVICE_ID", None)
+     )
++    if selected_device and "GPU-" in selected_device:  # a mask of GPU UUIDs selects by their EGL indices
++        selected_device = ",".join(str(egl_index(token.strip(), all_devices)) for token in selected_device.split(","))
+     if selected_device is None:
+         candidates = all_devices
+         if device_id == -1:

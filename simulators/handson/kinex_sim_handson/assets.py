@@ -47,17 +47,10 @@ def check_mdl_modules(runtime, base=None):
 
 def prepare(runtime, task):
     link_mdl_modules(runtime)
-    check_assets(runtime, task)
+    check_task(runtime, task)
 
 
 def check_task(runtime, task):
-    """The task's assets, and the screened native seeds that a launch's seed names."""
-    check_assets(runtime, task)
-    from kinex_sim_handson.seeds import screened_seeds
-    screened_seeds(task)
-
-
-def check_assets(runtime, task):
     """The task has an official evaluation budget, the bundled assets match upstream's SHA-256 pins
     and the archived materials find Isaac Sim's modules."""
     import json

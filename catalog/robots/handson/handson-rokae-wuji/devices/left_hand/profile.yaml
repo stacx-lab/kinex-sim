@@ -27,7 +27,7 @@ operations:
       durability: volatile
     timeout_s: 10
   stop:
-    description: Stop motion and hold the measured posture.
+    description: Stop motion and keep the joint targets applied so far, so a held object stays held; before the first command, hold the starting posture.
     transport: service
     direction: input
     endpoint: /left_hand/stop
@@ -42,7 +42,7 @@ meta:
   created_at: '2026-10-24T00:00:00Z'
   updated_at: '2026-10-24T00:00:00Z'
 type: joint
-description: Wuji 20-joint left hand; finger1 is the thumb and finger5 the little finger.
+description: Wuji 20-joint left hand; finger1 is the thumb and finger5 the little finger. Each finger ends at left_finger<n>_tip, its fingertip centre, about 2 mm inside the end of the fingertip and turned as its distal link.
 source: introspected
 calibrated_at: null
 method: introspection
@@ -50,7 +50,12 @@ model:
   format: urdf
   path: hand.urdf
   base_link: base_link
-  tip_links: []
+  tip_links:
+  - left_finger1_tip
+  - left_finger2_tip
+  - left_finger3_tip
+  - left_finger4_tip
+  - left_finger5_tip
 limits: native
 home:
   left_finger1_joint1: 0.0475

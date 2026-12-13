@@ -108,7 +108,7 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
     ships. The seed defaults as a launch's does."""
     check_domain(domain_id)
     root, config, task = resolve(selection, project)
-    check_configuration(config, configuration)
+    configuration = check_configuration(config, configuration)
     seed = seed if seed is not None else task.get("seed", 0)
     identifier = task["robot"]
     if identifier not in list_robots(root):

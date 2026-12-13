@@ -7,7 +7,7 @@ Isaac Sim 5.1 with BEHAVIOR's R1Pro, as the official evaluator configures it: de
 `a8247a8cc1633fe1ca0cc66aa07243d46c64f155`, as RoboEnv pins it. See the
 [design and CLI guide](README.md) for shared lifecycle and timing contracts, and [BEHAVIOR:
 known environment issues](behavior-known-issues.md) for what is known to be wrong or
-surprising in the activities, and which of it kinex-sim changes.
+surprising in the activities, and which of it Kinex-Sim changes.
 
 ```bash
 KINEX_SIM_BEHAVIOR_ACCEPT_LICENSE=YES kinex-sim prepare behavior

@@ -114,7 +114,7 @@ The devices split BiDex's 58-D joint action in its own order:
 
 Targets are absolute joint positions in radians. They reach the actuators unchanged, as the
 evaluator's joint adapter passes a policy's, and MuJoCo bounds them to the actuators' ranges,
-so kinex-sim refuses no target for being out of range.
+so Kinex-Sim refuses no target for being out of range.
 
 **Arms.**
 - Joint names: `<side>_fr3v2_joint1..7` on the FR3v2 and `astribot_arm_<side>_joint_1..7` on

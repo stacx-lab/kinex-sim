@@ -19,7 +19,9 @@ class CommandGroup:
     and its limits bound nothing it is commanded. A tip with joint_targets is a
     joint group that reports its tip's measured pose. Without targets, the group's
     device serves no target topic: only its backend's actions command it; so too a velocity group
-    without targets, a base its backend's actions drive.
+    without targets, a base its backend's actions drive. A joint group with keep_target stops at
+    its applied target, as a gripper (a scalar group) does, not at its measured positions: a hand
+    whose measured posture at a contact would loosen what it holds.
     """
 
     name: str
@@ -31,6 +33,7 @@ class CommandGroup:
     tip: str | None = None
     joint_targets: bool = False
     targets: bool = True
+    keep_target: bool = False
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,8 @@ class ActionLayout:
                     or (group.velocity and (group.scalar or len(group.indices) != 3))
                     or (group.tip is not None and (not group.tip or group.scalar or group.velocity))
                     or (group.joint_targets and group.tip is None)
+                    or (group.keep_target and (group.scalar or group.velocity
+                                               or (group.tip is not None and not group.joint_targets)))
                     or not all(0 <= i < len(self.joint_names) for i in group.indices)):
                 raise ValueError(f"invalid command group: {group.name}")
             if len({self.joint_names[i] for i in group.indices}) != len(group.indices):

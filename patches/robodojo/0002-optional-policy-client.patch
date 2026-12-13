@@ -1,8 +1,8 @@
 diff --git a/src/eval_client/eval_env.py b/src/eval_client/eval_env.py
-index 09068c6..8026979 100644
+index 4e70919..503719a 100644
 --- a/src/eval_client/eval_env.py
 +++ b/src/eval_client/eval_env.py
-@@ -5,7 +5,6 @@ import json
+@@ -4,7 +4,6 @@ import inspect
  import os
  from pathlib import Path
  
@@ -10,7 +10,7 @@ index 09068c6..8026979 100644
  import numpy as np
  import transforms3d as t3d
  import websockets
-@@ -45,7 +44,29 @@ def _patch_websockets_proxy_compat():
+@@ -53,7 +52,29 @@ def _patch_websockets_proxy_compat():
      websockets.connect = connect_without_proxy
  
  
@@ -41,7 +41,7 @@ index 09068c6..8026979 100644
      task_name = config.eval_cfg.get("task_name", None)
      if task_name is None:
          raise ValueError("Task name must be specified in eval_cfg!")
-@@ -209,24 +230,34 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
+@@ -207,24 +228,34 @@ def create_eval_env(config, app, resume_state=None, **kwargs):
  
              self.deploy_cfg = config.deploy_cfg
              self.port = self.deploy_cfg.get("port", None)

@@ -3,15 +3,16 @@
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. Every 0.04 s frame passes absolute arm joints and the
 native normalized gripper value to upstream's EvalEnv.take_action, which
-interpolates the arm over its ten 250 Hz substeps. The devices take goals, as
-uni-robot-agent's tools do: an arm's move steps its gripper's TCP to a pose
-(kinex_sim_robodojo.move), each step becoming joints through the cuRobo IK
-upstream's ee_pose action uses, checked as uni-robot-agent's RoboDojo adapter
-checks it, and a gripper's grasp and release run its fingers until they stop
-(kinex_sim_robodojo.grip). The basic configuration takes joint and grip targets
-on topics instead, and the hexashell configuration takes HexaShell's goals
-(kinex_sim_robodojo.hexa_goals): moves planned by its own inverse kinematics, sent
-as joint targets. Resets load upstream's saved evaluation layouts. Ported from
+interpolates the arm over its ten 250 Hz substeps. By default, the basic
+configuration, the devices take joint and grip targets on topics, as do depth,
+basic with RGB-D cameras, and v10, basic with a library in the workspace. In
+the goals configuration they take goals instead, as uni-robot-agent's tools do:
+an arm's move steps its gripper's TCP to a pose (kinex_sim_robodojo.move), each
+step becoming joints through the cuRobo IK upstream's ee_pose action uses,
+checked as uni-robot-agent's RoboDojo adapter checks it, and a gripper's grasp
+and release run its fingers until they stop (kinex_sim_robodojo.grip). The
+hexashell configuration takes HexaShell's goals (kinex_sim_robodojo.hexa_goals):
+moves planned by its own inverse kinematics, sent as joint targets. Resets load upstream's saved evaluation layouts. Ported from
 RoboEnv's RoboDojo adapter.
 """
 import hashlib
@@ -200,12 +201,8 @@ def config(task, early_stop, env_cfg_type="arx_x5", depth=False):
     OmegaConf.update(cfg, "camera.default_frequency",
                      eval_cfg["observation"].get("collect_freq", 0), force_add=True)
     cfg.sim.seed = [NATIVE_EVAL_SEED]
-    cfg.eval_cfg.config_name = env_cfg_type
-    for robot in cfg.robot.robots:
-        # Rounded source quaternions such as [0.707, 0, 0, 0.707] are not unit length;
-        # PhysX and URDF readers would normalize them differently.
-        quaternion = np.asarray(robot["default_root_rot"], dtype=float)
-        robot["default_root_rot"] = (quaternion / np.linalg.norm(quaternion)).tolist()
+    # The robots keep upstream's rounded root quaternion, [0.707, 0, 0, 0.707]: Isaac completes it to unit length
+    # by its last component, a yaw of 90.017 degrees, and the rig's mounts are measured from that.
     return cfg
 
 
@@ -217,10 +214,12 @@ class RoboDojoSim:
     seeds = (32, 128)
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic", "depth", "hexashell"):
+        if configuration not in (None, "basic", "depth", "goals", "hexashell", "v10"):
             raise ValueError(f"RoboDojo has no configuration {configuration!r}")
-        self.depth = configuration == "depth"  # RGB-D cameras
-        self.targets = configuration == "basic"  # joint and grip targets on topics, in place of goals
+        self.depth = configuration == "depth"  # basic with RGB-D cameras
+        # Joint and grip targets on topics: the standard devices, basic by name, depth, or v10, basic's devices with
+        # a library in the workspace. Goals take their place in goals, uni-robot-agent's, and hexashell.
+        self.targets = configuration in (None, "basic", "depth", "v10")
         self.hexa = configuration == "hexashell"  # HexaShell's goals, in place of uni-robot-agent's
         self._arms = None
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
@@ -326,9 +325,13 @@ class RoboDojoSim:
                     raise
         if not np.isclose(self.env.sim.physics_dt, self.physics_dt, rtol=0, atol=1e-12):
             raise ValueError("native physics timestep differs from the control clock")
-        for hook in ("run_reward", "get_score"):
-            if callable(getattr(self.env, hook, None)):
-                getattr(self.env, hook)()
+        # What EvalEnv.run_eval does before its policy acts: the task's reward and score checks and, for a task whose
+        # support arm acts first, its trajectory, so that arm starts in the episode's first frame.
+        self.env.run_reward()
+        if hasattr(self.env, "get_score"):
+            self.env.get_score()
+        if getattr(self.env, "interact", False) and hasattr(self.env, "query_support_arm_traj"):
+            self.env.query_support_arm_traj(env_idx=0)
         self.seed, self.layout_id = seed, layout
         # The layout's instruction pair as upstream's policy receives it: the observation's instruction and its
         # extra_info's detailed instruction, a description of the task and its scoring.
@@ -375,7 +378,8 @@ class RoboDojoSim:
             self._spans[f"{side}_gripper"] = np.clip(sorted(self._fraction(robot, stop) for stop in stops), 0., 1.)
             offset = len(names)
             names += list(robot.arm_joints_name) + [f"{side}_gripper"]
-            # Goals command them, or in the basic configuration targets: upstream's arm_joint_state and ee value.
+            # Targets command them, upstream's arm_joint_state and ee value, or in the goals and hexashell
+            # configurations goals.
             groups.append(CommandGroup(f"{side}_arm", tuple(range(offset, offset + len(arm))), tuple(limits[:, 0]),
                                        tuple(limits[:, 1]), tip=TIP, joint_targets=True, targets=self.targets))
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,
@@ -452,6 +456,12 @@ class RoboDojoSim:
                 manager.control_manager.prev_control[0][command] = {"position": positions, "velocity": 0}
         self.env.take_action(native)
         self.steps, self._captures = self.steps + 1, None
+        if 0 in self.env.unstable_envs:
+            # EvalEnv.mark_env_unstable: the support arm's own move failed, so upstream's evaluation drops the layout
+            # from its total instead of scoring it. The episode ends in an error, not as the policy's failure.
+            self.done = True
+            raise RuntimeError("upstream's support arm failed its own move: its evaluation counts this layout "
+                               "unstable and leaves it out, so the episode has no verdict")
         self._score()
         if self.early_stop and self.env.end_flag[0]:
             # EvalEnv ends at its completion, or at a failed constraint (patch 0001 keeps both for early_stop).

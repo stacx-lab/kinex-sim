@@ -1,6 +1,6 @@
 # Adding a simulator
 
-This is the procedure for bringing an upstream simulator into kinex-sim, from its pinned source to its
+This is the procedure for bringing an upstream simulator into Kinex-Sim, from its pinned source to its
 tests and docs. Every integration under `simulators/` follows it:
 
 - `simulators/bidex` is a compact in-process example;
@@ -97,7 +97,7 @@ simulators/<sim>/
 | `[devices]` | the backend's device inventory by kind (step 8) |
 | `scene_options` | upstream's episode controls besides the seed, which launch takes as flags and passes to `reset` (step 6) |
 | `workspace` | a setup hook for profile changes by task and seed ([HandsOn](handson.md), [BiDex-100](bidex.md)); it runs in the CLI's interpreter, which has PyYAML, NumPy and SciPy (`kinex-sim[cli]`) |
-| `[configurations.NAME]` | alternative device sets that `--config` selects ([Devices](devices.md#robot-catalog-and-workspace-setup)) |
+| `[configurations.NAME]` | alternative device sets that `--config` selects ([Devices](devices.md#robot-catalog-and-workspace-setup)); `default` is reserved for the standard devices |
 
 ## 5. Task catalog
 
@@ -117,7 +117,7 @@ instead (see [Scoring parity](#scoring-parity)).
 Each simulator chooses and randomizes its episodes in its own terms. Find how upstream's evaluation
 controls them, and expose exactly those controls, under upstream's names, values, defaults and
 semantics. The controls may be a seed, a scene split, a layout, instance or trial index, a
-randomization switch, or anything else. Don't rename them, merge them or invent controls of kinex-sim's
+randomization switch, or anything else. Don't rename them, merge them or invent controls of Kinex-Sim's
 own: whatever upstream leaves to chance stays upstream's chance.
 
 - **Seed.** When upstream takes a seed, `--seed` passes it to `reset(task, seed, randomize)`, and the
@@ -147,7 +147,7 @@ own: whatever upstream leaves to chance stays upstream's chance.
 ## 8. Devices
 
 Devices follow Kinex's device contract: its device types, operation names and types, and profile
-schema. kinex-sim serves them unchanged (see [Devices](devices.md) and [Kinex](kinex.md)). Map
+schema. Kinex-Sim serves them unchanged (see [Devices](devices.md) and [Kinex](kinex.md)). Map
 upstream's robot and cameras onto that contract.
 
 - **One inventory.** The backend's `devices`, the manifest's `[devices]` table and every catalog rig
@@ -172,6 +172,9 @@ Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). Its docstring is
   - A joint group with a tip and `joint_targets` reports its tip's pose, `tip_pose(group)`.
   - A group with `targets=False` serves no target topic: only the backend's [actions](#actions)
     command it.
+  - A joint group with `keep_target` stops at its applied target, as a gripper does, not at its
+    measured positions: a hand, whose measured posture on an object would loosen its grasp. Give
+    its rig device `rigs.joint(..., keep_target=True)` so the profile's stop says so.
 - **Devices.** `devices` comes from `device_inventory(layout, cameras, depth=...)`. Each camera
   provides:
   - `intrinsics(camera)` (width, height, fx, fy, cx, cy in ROS pixel centres);
@@ -240,7 +243,7 @@ A launch's record should equal what upstream's evaluation would score for the sa
 upstream's evaluation script, not only its environment, and match each item:
 
 1. **Success.** Use the predicate the evaluator counts, read at the same point.
-   - LIBERO's success is `env.step`'s `done`, before kinex-sim's extra `sim.forward()`.
+   - LIBERO's success is `env.step`'s `done`, before Kinex-Sim's extra `sim.forward()`.
    - RoboCasa's gym wrapper evaluates `_check_success()` a second time after the step's state update.
    - A predicate with side effects, such as a timer counted per call, must be called as often as
      upstream calls it.
@@ -258,8 +261,10 @@ upstream's evaluation script, not only its environment, and match each item:
    - LIBERO: initial state k;
    - ABC: world k's seed;
    - BEHAVIOR: test instance k;
+   - HandsOn: candidate k of its `handson-eval-v1` protocol. A candidate its settle gate rejects
+     fails the launch as `ResetRejected`, and the caller skips it, as upstream's suite does;
    - RoboTwin: the k-th seed its expert check accepts. When that needs a screen, write a tool and a
-     committed table: `tools/robotwin_seeds.py`, `tools/handson_seeds.py`.
+     committed table: `tools/robotwin_seeds.py`.
 6. **Start.** Run the evaluator's own settle and initialization steps, with its seeding.
 
 Prove the items with native tests that drive an independent upstream environment the same way and

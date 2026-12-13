@@ -86,7 +86,7 @@ One ABC step is one native `env.step`, currently 17 physics substeps × 0.002 se
 A one-second wait therefore advances 1.020 simulation seconds in stepped mode.
 Both modes preserve physics, randomization, action limits and native evaluators.
 Upstream has no evaluator for `put_markers_in_{top,middle,bottom}_drawer` and
-`build_wood_block_tower`; kinex-sim judges them with RoboEnv's rules (all five
+`build_wood_block_tower`; Kinex-Sim judges them with RoboEnv's rules (all five
 markers inside the closed drawer and released, or a released five-level tower,
 held for one second). These rules only read state.
 

@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import tempfile
 
 from kinex_sim.assets import link_asset
 from kinex_sim.catalog import resolve
@@ -42,16 +41,16 @@ def prepare(runtime, task):
         config.write_text(PRIVATE_MACROS)
     elif config.read_text() != PRIVATE_MACROS:
         raise ValueError(f'Unexpected robosuite logging configuration: {config}')
-    # The upstream bundles these assets. Persist a single copy independently of
-    # generated source and disposable caches; preparation holds the source lock.
+    # The upstream bundles these assets. Move them once into a single copy that
+    # outlives regenerated source; preparation holds the source lock.
     source = runtime / 'libero/libero/assets'
     destination = runtime.parent / 'assets/libero/assets'
-    if not destination.exists():
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=destination.parent, prefix='.assets-') as tmp:
-            staging = Path(tmp) / 'assets'
-            shutil.copytree(source, staging)
-            staging.rename(destination)
+    if not source.is_symlink() and source.is_dir():
+        if destination.exists():
+            shutil.rmtree(source)
+        else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            source.rename(destination)
     link_asset(destination, source)
     files = task_files(runtime, task)
     marker = runtime / '.asset_tasks.json'

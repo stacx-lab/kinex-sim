@@ -1,0 +1,176 @@
+Third-party notices for Kinex-Sim
+
+Kinex-Sim is licensed under the Apache License, Version 2.0 (see LICENSE). This file lists the
+third-party works that this repository contains portions of, and the works that
+`kinex-sim prepare` downloads, which are not part of this repository.
+
+
+1. Works this repository contains portions of
+==============================================
+
+The patch series under patches/<simulator>/ change files of the pinned upstream sources, and so
+contain excerpts of them. The task catalogs (simulators/<simulator>/tasks.toml) list upstream's
+task names and evaluation horizons. The robot catalog (catalog/robots/) holds device profiles and
+URDFs whose joints, limits and frames were measured from upstream's robot models; it contains no
+meshes.
+
+ABC
+https://github.com/amazon-far/abc at d0832d12651d1b260a652861a14648dc5f3660c7
+Apache License, Version 2.0 (see LICENSE for the text)
+  patches/abc changes prepare.py, abc_sim/randomization/core.py and six scene files under
+  abc_sim/models/.
+
+LIBERO
+https://github.com/Lifelong-Robot-Learning/LIBERO at 8f1084e3132a39270c3a13ebe37270a43ece2a01
+MIT License, Copyright (c) 2023 Lifelong Robot Learning
+  patches/libero changes setup.py.
+
+RoboTwin 2.0
+https://github.com/RoboTwin-Platform/RoboTwin at ea8b21121ebb3cd201ff5b3fe361944ac94eda3f
+MIT License, Copyright (c) 2025 Tianxing Chen (陈天行)
+  patches/robotwin changes envs/_base_task.py, envs/robot/planner.py and envs/robot/robot.py.
+
+RoboDojo
+https://github.com/RoboDojo-Benchmark/RoboDojo at a2bf7a7e640eea2d9df9e8d8b967c809d079ad13
+MIT License, Copyright (c) 2026 RoboDojo Contributors
+  patches/robodojo changes env/planner_manager/curobo_planner.py and
+  src/eval_client/eval_env.py.
+
+RoboCasa
+https://github.com/robocasa/robocasa at 456174f62b89b8fca99eaaf33949c29fec9cfc2a
+MIT License, Copyright (c) 2026 the RoboCasa Team
+  patches/robocasa changes robocasa/models/fixtures/counter.py and
+  robocasa/models/objects/objects.py.
+
+robosuite
+https://github.com/ARISE-Initiative/robosuite at 5ce6643f3092639d08f7b0f90ed1c6a84f50552c
+MIT License, Copyright (c) 2022 Stanford Vision and Learning Lab and UT Robot Perception and
+Learning Lab
+  patches/robocasa changes robosuite/utils/binding_utils.py.
+
+BEHAVIOR-1K (OmniGibson)
+https://github.com/StanfordVL/BEHAVIOR-1K at a8247a8cc1633fe1ca0cc66aa07243d46c64f155
+MIT License, Copyright (c) 2023 Stanford Vision and Learning Group
+  patches/behavior changes .gitignore and, under OmniGibson/, setup.py, omnigibson/simulator.py,
+  omnigibson/transition_rules.py, omnigibson/envs/__init__.py, omnigibson/envs/env_wrapper.py,
+  omnigibson/object_states/particle_modifier.py, omnigibson/object_states/slicer_active.py,
+  omnigibson/systems/macro_particle_system.py and omnigibson/tasks/behavior_task.py.
+
+HandsOn
+https://github.com/TsinghuaC3I/HandsOn at 879b5344bfbfd432c6b9627c3d0f7249587f0b9c
+MIT License, Copyright (c) 2026 HandsOn contributors
+  patches/handson changes handson/handson/sim/isaaclab/eval_gen06_spray_shoe_scene.py.
+
+Isaac Lab
+https://github.com/isaac-sim/IsaacLab at 37ddf626871758333d6ed89cf64ad702aef127d0 (v2.3.2)
+BSD 3-Clause License, Copyright (c) 2022-2025, The Isaac Lab Project Developers
+  patches/handson changes apps/isaaclab.python.headless.rendering.kit.
+
+HexaShell
+https://github.com/HexaFuture/HexaShell
+Apache License, Version 2.0 (see LICENSE for the text)
+  The goals of the `hexashell` configurations are ported from HexaShell, with its constants, and
+  rewritten to advance one control step at a time:
+  - simulators/robodojo/kinex_sim_robodojo/hexa.py and hexa_goals.py, from its RoboDojo motion
+    (hexashell/geometry.py, world.py and motion/chain.py, ik.py and driver.py);
+  - simulators/robocasa/kinex_sim_robocasa/goals.py, from its RoboCasa controls
+    (hexashell/benches/arm.py and benches/robocasa/control.py);
+  - the libraries those configurations ship, under
+    catalog/robots/robodojo/robodojo-arx-x5/configurations/hexashell/lib/ and
+    catalog/robots/robocasa/robocasa-panda-omron/configurations/hexashell/lib/.
+  HexaShell's own NOTICE credits the works it rests on, among them PyRUA-Lean (Apache License,
+  Version 2.0, Copyright 2026 PyRUA-Lean Contributors) for the motion constants and simulator
+  measurements of its RoboDojo tools, and RoboDojo, RoboCasa and robosuite, listed above. See
+  https://github.com/HexaFuture/HexaShell/blob/main/NOTICE.
+
+
+License texts
+-------------
+
+MIT License (LIBERO, RoboTwin 2.0, RoboDojo, RoboCasa, robosuite, BEHAVIOR-1K and HandsOn, each
+under its copyright notice above)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+BSD 3-Clause License (Isaac Lab)
+
+Copyright (c) 2022-2025, The Isaac Lab Project Developers
+(https://github.com/isaac-sim/IsaacLab/blob/main/CONTRIBUTORS.md).
+
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+   may be used to endorse or promote products derived from this software without
+   specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND
+ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+
+2. Works downloaded during preparation
+=======================================
+
+`kinex-sim prepare SIMULATOR` clones the sources below at their pinned commits, installs each
+simulator's dependencies as pixi.lock locks them, and downloads the simulator's assets from
+upstream. None of it is part of this repository, and each keeps its own license and terms. The
+licenses named here are those of the pinned sources; read upstream's own files before use.
+
+  ABC                 https://github.com/amazon-far/abc                    Apache-2.0
+  LIBERO              https://github.com/Lifelong-Robot-Learning/LIBERO    MIT
+  RoboTwin 2.0        https://github.com/RoboTwin-Platform/RoboTwin        MIT
+  RoboDojo            https://github.com/RoboDojo-Benchmark/RoboDojo       MIT
+    Isaac Lab fork    https://github.com/yuechen0614/IsaacLab              BSD-3-Clause
+    cuRobo fork       https://github.com/yuechen0614/curobo                Apache-2.0
+  RoboCasa            https://github.com/robocasa/robocasa                 MIT
+    robosuite         https://github.com/ARISE-Initiative/robosuite        MIT
+  BEHAVIOR-1K         https://github.com/StanfordVL/BEHAVIOR-1K            MIT
+  HandsOn             https://github.com/TsinghuaC3I/HandsOn               MIT
+    Isaac Lab         https://github.com/isaac-sim/IsaacLab                BSD-3-Clause
+  BiDex-100           https://github.com/robbyant-research/BiDex-100       MIT
+
+Isaac Lab's isaaclab_mimic extension is under the Apache License, Version 2.0, and cuRobo's
+bundled robot assets are under the licenses its LICENSE_ASSETS lists.
+
+Assets and binary dependencies can carry terms apart from their source's license:
+
+- The BEHAVIOR Data Bundle is under the BEHAVIOR Data Bundle End User License Agreement
+  (https://behavior.stanford.edu/). Preparation requires KINEX_SIM_BEHAVIOR_ACCEPT_LICENSE=YES,
+  which accepts it.
+- RoboDojo, BEHAVIOR and HandsOn run NVIDIA Isaac Sim 5.1 under NVIDIA's terms. Kinex-Sim sets
+  OMNI_KIT_ACCEPT_EULA=YES by default when it starts Isaac Sim, so running those simulators
+  accepts NVIDIA's license agreement.
+- Each simulator's page under docs/ names the asset packs and datasets it downloads.

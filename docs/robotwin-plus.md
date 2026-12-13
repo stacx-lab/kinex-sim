@@ -2,7 +2,7 @@
 
 [RoboTwin 2.0-Plus](https://github.com/Robot-Robustness/RoboTwin2.0-Plus) evaluates the
 50 RoboTwin tasks on the ALOHA AgileX robot under eight configurations: clean, vision
-noise, lighting, camera, robot state, background, objects and language. kinex-sim
+noise, lighting, camera, robot state, background, objects and language. Kinex-Sim
 catalogs each task under each configuration as its own ID, 400 in all, such as
 `robotwin-plus/adjust-bottle-aloha-agilex-light`. A native task name is ambiguous across
 configurations: select the catalog ID.

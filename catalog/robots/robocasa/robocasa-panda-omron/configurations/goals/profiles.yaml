@@ -1,0 +1,54 @@
+arm:
+  operations:
+    joint_target: null
+    pose_state:
+      description: Measured flange pose in arm/base, stamped with joint_state.
+      transport: topic
+      direction: output
+      endpoint: /arm/pose_state
+      type: sensor_msgs/msg/MultiDOFJointState
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: transient_local
+      timeout_s: 10
+    stop:
+      description: Stop motion and hold the measured flange pose.
+    move:
+      description: 'Move gripper/tcp in a straight line to a pose: {pose: [x, y, z, qx, qy, qz, qw] of gripper/tcp in arm/base, profile, position_tolerance_m, orientation_tolerance_rad, max_steps}. Each 0.05 s step commands a waypoint, a flange pose, which its operational-space controller tracks (by at most 5 cm and 0.5 rad per axis every 0.05 s); it covers about a third of the waypoint in the step. profile is the gear, the most a waypoint lies from the TCP and how near the pose the TCP has reached it: standard 4 cm within 0.03 m and 0.1 rad, approach 4 cm within 0.02 m and 0.05 rad, precision 1 cm within 0.005 m and 0.05 rad; standard by default. A turn about the TCP takes part of the step: it sweeps the flange, 0.097 m away, at most half the step. position_tolerance_m (0.001 to 0.1) and orientation_tolerance_rad (0.02 to 0.5) replace the gear''s tolerances. max_steps (1 to 60, 60 by default) bounds the goal''s steps. The goal succeeds once the TCP is within the tolerance of the pose (reached) or has taken max_steps steps (max_steps, the result''s errors saying how far it is from the pose), and aborts when the TCP stalls, as against an obstacle or short of a pose the arm cannot reach, or moves away from the pose on two steps running (diverging). Result: {stop_reason: reached | stalled | diverging | max_steps | ended, pose of the TCP, position_error_m, orientation_error_rad, steps}; feedback: the errors and steps. Once it ends the arm holds its last waypoint if it succeeded, else the measured flange pose. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /arm/move
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: Franka Panda seven-joint arm, moved by goals of gripper/tcp, whose waypoints its operational-space controller tracks.
+gripper:
+  operations:
+    target: null
+    grasp:
+      description: 'Close the fingers and keep squeezing: {}, no fields. The goal succeeds once the fingers have closed (reached: nothing is between them) or have stopped short (stalled, as on an object), and aborts if they are still moving after 24 steps (late). Result: {stop_reason: reached | stalled | late | ended, opening, steps}, opening the fingers'' measured opening, 0 touching to 1 at their stops, which the grip joint does not state; feedback: opening and steps. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /gripper/grasp
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    release:
+      description: 'Open the fingers: {opening}, a measured opening from 0 (closed) to 1 (open), fully open by default; it commands the grip joint to 1 - 2 x opening. The goal succeeds once the opening is reached and aborts when the fingers stall or are still moving after 24 steps (late). Result and feedback: as grasp''s. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /gripper/release
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: Panda parallel two-finger gripper, commanded by its grasp and release goals. Fingers close along the base x axis. The grip joint is the applied command, not a measured opening, so fingers stalled on an object do not show in it.

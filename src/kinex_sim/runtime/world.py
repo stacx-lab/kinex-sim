@@ -138,8 +138,8 @@ class WorldRuntime:
 
     def hold(self, group):
         """Stop a command group where it is, as its device's stop does: a base at zero velocity, a pose group that
-        takes only pose targets at its measured tip pose, any other group at its measured positions (a gripper
-        keeps its applied target instead). The goals that command it end. Owner thread."""
+        takes only pose targets at its measured tip pose, any other group at its measured positions (a gripper or
+        a keep_target group keeps its applied target instead). The goals that command it end. Owner thread."""
         self._assert_owner()
         self.release(group, "stopped")
         spec = next(g for g in self.sim.layout.groups if g.name == group)
