@@ -4,7 +4,7 @@ RoboDojo runs its 42 simulation tasks, and the twelve `*_random` variants of its
 generalization tasks, on the dual ARX X5 rig in Isaac Sim 5.1, with upstream's saved
 evaluation layouts. The integration follows RoboEnv's
 RoboDojo device runtime. Upstream is pinned to
-`a2bf7a7e640eea2d9df9e8d8b967c809d079ad13` (RoboDojo Verified, its `main` of 4 December 2026), with its Isaac Lab fork
+`1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e` (RoboDojo Verified, its `main` of 13 December 2026), with its Isaac Lab fork
 (`yuechen0614/IsaacLab@afca7b09`) and cuRobo fork (`yuechen0614/curobo@895c6517`)
 pinned as nested sources: each fork's `main`, which upstream's `scripts/install.sh` installs
 (`git submodule update --remote`), rather than the tree's cuRobo gitlink (`d17b54ce`). See the
