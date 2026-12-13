@@ -119,6 +119,8 @@ class HandsOnSim:
     period = 1 / 30
     # A three-view capture costs seconds, so a subscribed camera renders twice per simulated second, not at 30 Hz.
     camera_rate_hz = 2.
+    # The leaderboard's policies observe joint positions, never velocities (leaderboard/README.md, rule 5).
+    joint_velocities = False
 
     def __init__(self, *, max_steps=None, early_stop=False):
         self.max_steps = max_steps

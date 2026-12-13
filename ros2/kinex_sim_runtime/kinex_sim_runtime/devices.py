@@ -37,8 +37,8 @@ class Actuator:
     """An arm (`joint_target`, or `pose_target` of its tip link with the measured `pose_state`) or gripper
     (`target`) with `joint_state` and `stop`. A joint group with a tip takes joint targets and reports `pose_state`.
     A group without targets serves no target topic: its backend's actions command it. A group among its backend's
-    effort_groups reports its joints' efforts in `joint_state`, and a gripper its backend says whether it holds
-    something publishes `grasped`."""
+    effort_groups reports its joints' efforts in `joint_state`; no `joint_state` carries velocities when its backend's
+    joint_velocities is False. A gripper its backend says whether it holds something publishes `grasped`."""
     stopped = 'holding the measured position'
 
     def __init__(self, spec, node):
@@ -61,6 +61,7 @@ class Actuator:
         if self.group.tip:
             self.pose_state = node.create_publisher(MultiDOFJointState, f'{name}/pose_state', STREAM_QOS)
         self.efforts = self.group.name in getattr(node.sim, 'effort_groups', ())
+        self.velocities = getattr(node.sim, 'joint_velocities', True)
         self.grasped = (node.create_publisher(Bool, f'{name}/grasped', STREAM_QOS)
                         if self.group.name in getattr(node.sim, 'grasped', {}) else None)
         if not self.group.targets:
@@ -73,8 +74,8 @@ class Actuator:
 
     def publish(self, stamp, positions, velocities):
         efforts = self.node.sim.efforts()[self.indices] if self.efforts else None
-        self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices], velocities[self.indices],
-                                            efforts))
+        self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices],
+                                            velocities[self.indices if self.velocities else []], efforts))
         if self.grasped is not None:
             self.grasped.publish(Bool(data=bool(self.node.sim.grasped[self.group.name])))
         if self.group.tip:

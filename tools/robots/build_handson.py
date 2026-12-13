@@ -65,7 +65,7 @@ def main():
             f"ROKAE AR5 seven-joint {side} arm, commanded by the pose of its palm link.",
             [f"joint{i}_{side}" for i in range(1, 8)], home(side),
             rigs.pose_frame("world:base", rigs.body_world(data, model.body(f"link0_{side}").id)),
-            tip="palm", pose="The arm's own IK tracks it and may stop short of a pose.")
+            tip="palm", pose="The arm's own IK tracks it and may stop short of a pose.", velocities=False)
         files[f"devices/{side}_arm/arm.urdf"] = rigs.mujoco_chain(
             model, [f"link{i}_{side}" for i in range(1, 8)] + [f"attachment_{side}", f"{side}_hand_mount", palm],
             f"rokae_ar5_{side}_arm",
@@ -81,7 +81,7 @@ def main():
             "its distal link.",
             joints, [float(np.clip(0., *model.joint(joint).range)) for joint in joints],
             rigs.frame(f"{side}_arm:palm", (0, 0, 0), (0, 0, 0, 1)), tip=None, model="hand.urdf",
-            keep_target=True, tip_links=list(tips[side]))
+            keep_target=True, tip_links=list(tips[side]), velocities=False)
         files[f"devices/{side}_hand/hand.urdf"] = rigs.mujoco_tree(
             model, palm, f"wuji_{side}_hand",
             f"HandsOn Wuji {side} hand from rokae_wuji1_{side}.xml: base_link is the {palm} body frame, and each "

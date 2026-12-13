@@ -79,6 +79,9 @@ def test_handson_graph_serves_its_devices_from_a_native_worker(tmp_path, monkeyp
         graph.until(lambda: all(k in last for k in ("arm", "palm", "hand", "info", "spectator")))
         assert last["arm"].name == [f"joint{i}_left" for i in range(1, 8)]
         assert last["hand"].name[:4] == [f"right_finger1_joint{j}" for j in range(1, 5)]
+        # The leaderboard's policies observe joint positions alone (leaderboard/README.md, rule 5).
+        for state in (last["arm"], last["hand"]):
+            assert state.position and not state.velocity and not state.effort
         assert (last["info"].width, last["info"].height, last["info"].header.frame_id) == (
             854, 480, "head_camera/base")
         # The head camera's lens, in ROS pixel centers.

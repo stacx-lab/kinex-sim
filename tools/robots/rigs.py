@@ -87,19 +87,20 @@ def world(description):
 
 
 def joint(name, description, joints, home, base, *, tip="flange", model="arm.urdf", pose=None, tip_pose=False,
-          targets=True, effort=None, keep_target=False, tip_links=None):
+          targets=True, effort=None, keep_target=False, tip_links=None, velocities=True):
     """A joint device; tip is its FK/IK link, None for trees such as hands. With pose, a sentence on how its
     controller tracks them, the device takes pose targets of its tip instead of joint targets. With tip_pose, it
     reports its tip's measured pose. Without targets it takes no targets on a topic: its actions command it.
     effort: a sentence on the effort its joint_state carries, starting "Effort". With keep_target its stop keeps
     the applied joint targets, as its backend's keep_target group does. tip_links, for a tree (tip None), names the
-    links that end its chains, such as a hand's fingertips."""
+    links that end its chains, such as a hand's fingertips. Without velocities its joint_state carries positions
+    alone, as its backend's joint_velocities False publishes it."""
     timing = ("with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero "
               "header stamp not in the past, runs")
     ops = {
         "joint_state": operation(
-            "Measured joint positions and velocities in URDF units, stamped at acquisition."
-            + (f" {effort}" if effort else ""),
+            f"Measured joint positions{' and velocities' if velocities else ''} in URDF units, stamped at "
+            "acquisition." + (f" {effort}" if effort else ""),
             "topic", "output", f"/{name}/joint_state", "sensor_msgs/msg/JointState",
             qos(durability="transient_local")),
     }
