@@ -82,7 +82,7 @@ the `eval_flex` tasks keep their native durations), from 222 steps (`t19`) to 72
 
 Success is upstream's `succeed` at each step. The evaluator ends a trial at its first
 outcome (`evaluation/rollout.py`), and so does a run launched with `--early-stop`: at a
-success, or at a task failure, whose cause the wait reply and the record name:
+success, or at a task failure, whose cause the record names:
 - `native_failed`, with the native info that explains it, such as
   `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`: 38 tasks have failure
   predicates, from a dropped object or a forbidden contact to a step order violated or a

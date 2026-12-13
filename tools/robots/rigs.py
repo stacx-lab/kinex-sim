@@ -76,7 +76,7 @@ def world(description):
         "wait": operation(
             f"{WAIT} A command a device refused since the previous reply ends the wait at once with success false; "
             "message names it and why. Once the episode has ended, a wait with seconds left fails and message says "
-            "why.", "service", "input", "/world/wait", "custom_interfaces/srv/Wait", timeout_s=120),
+            "so.", "service", "input", "/world/wait", "custom_interfaces/srv/Wait", timeout_s=120),
         "stop": operation("Cancel the pending wait.", "service", "input", "/world/stop",
                           "std_srvs/srv/Trigger"),
     }

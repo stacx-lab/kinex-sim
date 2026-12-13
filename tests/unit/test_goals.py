@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kinex_sim.runtime.waits import ENDED
 from kinex_sim.runtime.world import WorldRuntime
 from tests.toy_backend import PairPoseToy
 
@@ -124,7 +125,7 @@ def test_a_newer_goal_a_stop_and_the_episodes_end_end_the_active_goal():
     last, _ = start(runtime, "right", 1., -.5)
     result, _ = wait(runtime, last)
     assert result.done == (True,) and runtime.steps == 3  # the end finished the goal the wait was for
-    assert result.message == "ok; the episode ended because the time limit was reached"
-    assert last == [aborted("the episode ended because the time limit was reached")]
+    assert result.message == f"ok; {ENDED}"
+    assert last == [aborted(ENDED)]
     late, _ = start(runtime, "right", 1., -.5)
-    assert late == [aborted("the episode ended because the time limit was reached")]
+    assert late == [aborted(ENDED)]

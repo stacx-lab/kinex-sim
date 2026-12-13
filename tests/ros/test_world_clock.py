@@ -7,10 +7,10 @@ from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 from kinex_sim.clients import WorldClockClient
+from kinex_sim.runtime.waits import ENDED
 from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, seconds
 
-TIME_LIMIT = "the episode ended because the time limit was reached"
 
 
 @pytest.fixture
@@ -116,9 +116,9 @@ def test_terminal_tick_and_runtime_unavailable(tmp_path):
     try:
         result = graph.wait(.2)
         assert result.success and result.waited_s == pytest.approx(.2)
-        assert result.message == f"ok; {TIME_LIMIT}"
+        assert result.message == f"ok; {ENDED}"
         later = graph.wait(.1)
-        assert not later.success and later.message == f"episode is done; {TIME_LIMIT}"
+        assert not later.success and later.message == ENDED
         graph.stop(graph.owner)
         graph.until(lambda: not graph.wait_client.service_is_ready(), 15.)
         with pytest.raises(TimeoutError, match="unavailable"):
@@ -127,16 +127,13 @@ def test_terminal_tick_and_runtime_unavailable(tmp_path):
         graph.close()
 
 
-@pytest.mark.parametrize("task, message", [
-    ("succeeds", "episode ended during wait; the episode ended because the task succeeded"),
-    ("stumbles", "episode ended during wait; the episode ended because the task failed (toy_stumbled)"),
-])
-def test_an_early_stop_run_ends_saying_why(tmp_path, task, message):
+@pytest.mark.parametrize("task", ["succeeds", "stumbles"])
+def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
     graph = Graph(tmp_path, max_steps=5, task=task, early_stop=True)
     try:
         result = graph.wait(1.)
         assert not result.success and result.waited_s == pytest.approx(.2)
-        assert result.message == message
+        assert result.message == ENDED
     finally:
         graph.close()
 
@@ -146,7 +143,7 @@ def test_scene_options_reach_reset_and_the_episode_record(tmp_path, monkeypatch)
     monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     graph = Graph(tmp_path, backend="scene_toy", max_steps=1, scene={"layout": 4})
     try:
-        assert graph.wait(.1).message == f"ok; {TIME_LIMIT}"
+        assert graph.wait(.1).message == f"ok; {ENDED}"
     finally:
         graph.close()
     record, = (json.loads(line) for line in (tmp_path / "episode-results.jsonl").read_text().splitlines())
@@ -155,12 +152,11 @@ def test_scene_options_reach_reset_and_the_episode_record(tmp_path, monkeypatch)
 
 def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_path):
     graph = Graph(tmp_path, task="fails")
-    failed = "the episode ended because the simulation failed (FloatingPointError)"
     try:
         result = graph.wait(1.)
         assert not result.success and result.waited_s == pytest.approx(.1)
-        assert result.message == f"episode ended during wait; {failed}"
-        assert graph.wait(.1).message == f"episode is done; {failed}"
+        assert result.message == ENDED
+        assert graph.wait(.1).message == ENDED
     finally:
         graph.close()
 
