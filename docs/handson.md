@@ -221,8 +221,10 @@ which predate the hold, and the five Core tasks upstream exempts from it (`t11`,
 
 Hands are `joint` devices of 20 joints, `<side>_finger1_joint1`..`<side>_finger5_joint4`.
 The order is finger-major from the thumb, the order of EEF52's hand20 values. Targets are
-absolute joint positions in radians that pass through the native hand path, including its
-target slewing. A hand's stop keeps the finger targets applied so far (the reset posture
+absolute joint positions in radians, handed to upstream unchanged at each step; its PhysX path
+sets them as the finger drives' targets at once, except in `eval_flex01`, which spreads each step's
+change over its substeps. The drives are the task's own ([known issues](handson-known-issues.md),
+12.3). A hand's stop keeps the finger targets applied so far (the reset posture
 before the first command), as a gripper's keeps its grip under Kinex's grip contract: fingers
 stalled on an object sit short of their targets, so holding their measured posture would loosen
 the grasp, and Kinex stops every device a failed invocation commanded. The rig
