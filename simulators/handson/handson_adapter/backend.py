@@ -94,7 +94,9 @@ class HandsOnSim(Devices):
     # The leaderboard's policies observe joint positions, never velocities (leaderboard/README.md, rule 5).
     joint_velocities = False
 
-    def __init__(self, *, max_steps=None, early_stop=False):
+    def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
+        if configuration not in (None, "basic"):
+            raise ValueError(f"Unknown HandsOn configuration {configuration!r}")
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.cameras = tuple(CAMERAS)
