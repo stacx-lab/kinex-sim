@@ -189,6 +189,10 @@ kinex-sim launch robodojo/stack-bowls --config hexashell --execution-mode steppe
 | `<side>_gripper/grasp`, `release` | action | close and keep squeezing; `{opening}` |
 | `<side>_gripper/grasped` | topic (`std_msgs/msg/Bool`) | whether it holds what a close caught |
 
+On the same arm, `move` and `home` can replace each other. The previous goal ends as `aborted`
+with `stop_reason` set to `ended`. The next simulation step uses the new goal's first joint target.
+If the other action rejects a malformed request, the current goal continues.
+
 - **Planning.** A move solves its pose once for the arm's joints: Levenberg-Marquardt on the TCP's pose error
   from several starts (the joints now, the wrist half a turn round, the start posture, perturbations), keeping
   to the joint ranges the arms reach and out of the table: no joint within 1.5 cm of the table top, nor the

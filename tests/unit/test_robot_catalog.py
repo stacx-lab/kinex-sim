@@ -96,7 +96,7 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     shipped = {name for name in SHIPPED if (source / name).is_dir()}
     assert sorted(path.name for path in root.iterdir()) == sorted({"devices", "kinex.json", "workspace.yaml", *shipped})
     if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
-        has_perception = configuration == "hexashell" or (identifier.startswith("robocasa/") and configuration == "goals")
+        has_perception = configuration == "hexashell" or (identifier.startswith("robocasa/") and configuration == "handcrafted")
         assert (root / "lib/perception.py").is_file() == has_perception
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
@@ -403,7 +403,7 @@ def test_default_and_basic_select_the_standard_devices_of_robodojo_and_robocasa(
         return result["configuration"], {
             path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
 
-    actions = "hexashell" if task.startswith("robodojo/") else "goals"
+    actions = "hexashell" if task.startswith("robodojo/") else "handcrafted"
     (selected, standard), (named, default), (basic, by_name), (_, goals) = (
         exported(str(configuration), configuration) for configuration in (None, "default", "basic", actions))
     assert (selected, named, basic) == (None, None, "basic") and standard == default == by_name != goals

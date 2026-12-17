@@ -1,5 +1,5 @@
 """The RoboCasa graph: base velocity and odometry, torso, RGB-D, and by default, as in the basic configuration and
-v10, the arm's joint targets and the gripper's grip targets; in the goals configuration the arm's move and the
+v10, the arm's joint targets and the gripper's grip targets; in the handcrafted configuration the arm's move and the
 gripper's grasp and release goals; in the hexashell configuration every actuator's own goals."""
 import json
 
@@ -47,9 +47,9 @@ def response(graph, handle):
     return json.loads(reply.result().result.response)
 
 
-def test_robocasa_goals_graph_serves_its_mobile_devices(tmp_path):
+def test_robocasa_handcrafted_graph_serves_its_mobile_devices(tmp_path):
     # Launched in the target split's kitchen 4: the scene options reach the backend through the launch files.
-    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='goals',
+    graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='handcrafted',
                   scene={'split': 'target', 'layout_id': 4, 'style_id': 4})
     node, last = graph.node, {}
     try:

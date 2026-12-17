@@ -39,7 +39,7 @@ camera_wrist = "rgbd"
 description = "The standard devices, by name: absolute joint targets for the arm and torso, which robosuite's JOINT_POSITION controller executes in place of upstream's OSC_POSE and delta torso, and grip targets on topics"
 devices = {}  # [devices] above, unchanged
 
-[configurations.goals]
+[configurations.handcrafted]
 description = "Goals for the arm and gripper, in place of basic's targets on topics: the arm's move steps the gripper's TCP to a pose through upstream's OSC_POSE, and the gripper's grasp and release run the fingers until they stop; the torso's joint targets reach upstream's delta-input controller. Ships kinex.lib.perception"
 devices = {}  # the same devices, commanded otherwise
 

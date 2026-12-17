@@ -238,7 +238,7 @@ and results, and ends its wait when a goal ends. The [action executor](../src/ki
 manages the active goals and reports on the native thread.
 
 Keep the control policy separate from this lifecycle. RoboCasa uses
-[`kinex_sim.manipulation`](../src/kinex_sim/manipulation.py) for its `goals` configuration.
+[`kinex_sim.manipulation`](../src/kinex_sim/manipulation.py) for its `handcrafted` configuration.
 RoboDojo's [HexaShell controller](../simulators/robodojo/robodojo_adapter/configurations/hexashell/controller.py)
 implements `ActionExecutor` directly and plans moves with its own inverse kinematics.
 

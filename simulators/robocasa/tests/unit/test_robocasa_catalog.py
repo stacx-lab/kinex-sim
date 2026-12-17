@@ -36,14 +36,14 @@ def test_manifest_scene_options_are_the_backend_reset_keywords():
 
 
 def test_manifest_configurations_are_the_backend_configurations():
-    """RGB-D cameras and an arm and gripper on joint and grip targets by default, which basic names; goals gives
+    """RGB-D cameras and an arm and gripper on joint and grip targets by default, which basic names; handcrafted gives
     the arm and gripper goals, hexashell gives every actuator HexaShell's goals and v10 is basic with a library, all
     with the same device kinds."""
     from kinex_sim.catalog import simulator
     manifest = simulator('robocasa')[2]
     from kinex_sim.catalog.robots import catalog_profiles
     from robocasa_adapter.configurations import CONFIGURATIONS
-    assert list(manifest['configurations']) == list(CONFIGURATIONS) == ['basic', 'goals', 'hexashell', 'v10']
+    assert list(manifest['configurations']) == list(CONFIGURATIONS) == ['basic', 'handcrafted', 'hexashell', 'v10']
     for name, config in CONFIGURATIONS.items():
         profiles = catalog_profiles(simulator('robocasa')[0], 'robocasa/robocasa-panda-omron', name)
         actions = {(device, key): op['type'] for device, profile in profiles.items()
@@ -54,7 +54,7 @@ def test_manifest_configurations_are_the_backend_configurations():
                                                  for op in profiles[device]['operations'].values())
     cameras = {name: kind for name, kind in manifest['devices'].items() if name.startswith('camera_')}
     assert len(cameras) == 3 and set(cameras.values()) == {'rgbd'}
-    for configuration in ('basic', 'goals', 'hexashell', 'v10'):
+    for configuration in ('basic', 'handcrafted', 'hexashell', 'v10'):
         assert manifest['configurations'][configuration]['devices'] == {}
 
 

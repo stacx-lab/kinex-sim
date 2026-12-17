@@ -293,19 +293,28 @@ def test_a_goal_ended_holds_the_arm_where_it_is():
     assert np.allclose(station.q["left"], at)
 
 
-def test_home_keeps_its_first_command_when_it_replaces_a_move():
+@pytest.mark.parametrize("replacement", ["home", "move"])
+def test_replacing_an_arm_goal_preserves_the_first_command(replacement):
     station = Station()
     arms = station.arms
-    arms.start("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .85), 90, 0)})
+    move = {"pose": station.pose("left", (-.2, -.2, .85), 90, 0)}
+    arms.start("left_arm/move", move)
     for _ in range(4):
         station.step()
     arms.start("left_arm/home", {"unexpected": True})
     assert arms.goals["left_arm/home"]["result"]["stop_reason"] == "invalid"
     assert "left_arm/move" in arms.active
-    arms.start("left_arm/home", {})
-    first = arms.goals["left_arm/home"]["commands"]["left_arm"]
-    arms.end("left_arm/move", "replaced by a newer goal")  # the world settles the old goal
-    assert arms.goals["left_arm/move"]["status"] == "aborted"
+    old, new = "left_arm/move", "left_arm/home"
+    if replacement == "move":
+        arms.start(new, {})
+        station.step()
+        old, new = new, old
+    assert old in arms.active
+    arms.start(new, move if replacement == "move" else {})
+    first = arms.goals[new]["commands"]["left_arm"].copy()
+    arms.end(old, "replaced by a newer goal")  # the world settles the old goal
+    assert arms.goals[old]["status"] == "aborted"
+    assert not np.allclose(first, station.joints("left"))
     assert arms.commands()["left_arm"] == pytest.approx(first)
 
 

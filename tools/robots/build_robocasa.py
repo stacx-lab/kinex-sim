@@ -1,6 +1,6 @@
 """Measure the RoboCasa PandaOmron rig from MuJoCo and write simulators/robocasa/rigs/robocasa-panda-omron: its
 standard devices, a joint-target arm, a grip-target gripper and RGB-D cameras, which the basic configuration names
-and v10 shares, the goals configuration's arm and gripper commanded by goals, and the hexashell configuration's
+and v10 shares, the handcrafted configuration's arm and gripper commanded by goals, and the hexashell configuration's
 actuators, which take HexaShell's goals.
 
 Run in the RoboCasa environment after `kinex-sim prepare robocasa`:
@@ -17,7 +17,7 @@ sys.path[:0] = [str(ROOT / "simulators/robocasa"), str(Path(__file__).parent)]
 import rigs  # noqa: E402
 from kinex_sim.core.commands import VELOCITY_TIMEOUT_S  # noqa: E402
 from robocasa_adapter.backend import OPTICAL, RoboCasaSim  # noqa: E402
-from robocasa_adapter.configurations.goals.profiles import profiles as goal_profiles  # noqa: E402
+from robocasa_adapter.configurations.handcrafted.profiles import profiles as handcrafted_profiles  # noqa: E402
 from robocasa_adapter.configurations.hexashell.profiles import profiles as hexashell_profiles  # noqa: E402
 
 
@@ -43,7 +43,7 @@ def gripper_urdf(model, controller, fingers):
 
 
 def main():
-    sim = RoboCasaSim(configuration="goals")  # upstream's own controllers, whose OSC clip the goals' texts state
+    sim = RoboCasaSim(configuration="handcrafted")  # upstream's own controllers, whose OSC clip the goals' texts state
     sim.reset(sim.default_task, 0)
     model, data, robot = sim.model, sim.data, sim.robot
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)
@@ -94,7 +94,7 @@ def main():
         "gripper": gripper("Panda parallel two-finger gripper.", False),
     }
     radius = float(np.linalg.norm(rigs.relative(flange, pose["gripper0_right_eef"])[:3, 3]))
-    by_goals = goal_profiles(rigs, sim, arm, gripper, radius)
+    handcrafted = handcrafted_profiles(rigs, sim, arm, gripper, radius)
     hexashell = hexashell_profiles(rigs, sim, devices, arm, gripper, low, high)
     for name, camera, parent, frame in (
             ("camera_left", "robot0_agentview_left", "torso:top", top),
@@ -126,7 +126,7 @@ def main():
                    {name: devices[name] for name in order}, files,
                    # basic names the standard devices, and v10 is basic with a library in the workspace.
                    adapter=ROOT / "simulators/robocasa/robocasa_adapter",
-                   configurations={"basic": {}, "goals": by_goals, "hexashell": hexashell, "v10": {}})
+                   configurations={"basic": {}, "handcrafted": handcrafted, "hexashell": hexashell, "v10": {}})
     sim.close()
 
 
