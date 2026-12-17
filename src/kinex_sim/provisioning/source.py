@@ -26,14 +26,15 @@ def nested_sources(config):
     return config.get("nested_sources", [])
 
 
-def sync_source(root, config):
+def sync_source(root, config, runtime_only=False):
     """Clone the pinned checkout and any nested pinned checkouts."""
     for nested in nested_sources(config):
         _sync(root, root / nested["source"], nested["source_url"], nested["source_revision"])
-    return _sync(root, root / config["source"], config["source_url"], config["source_revision"])
+    omit = config.get("bundled_assets", {}) if runtime_only else ()
+    return _sync(root, root / config["source"], config["source_url"], config["source_revision"], omit)
 
 
-def _sync(root, source, url, revision):
+def _sync(root, source, url, revision, omit=()):
     """Clone a pinned checkout without relying on a parent git repository."""
     source.parent.mkdir(parents=True, exist_ok=True)
     if not source.exists():
@@ -41,7 +42,11 @@ def _sync(root, source, url, revision):
         if temporary.exists():
             shutil.rmtree(temporary)
         try:
-            run("git", "clone", "--no-checkout", url, str(temporary), cwd=root)
+            options = ["--filter=blob:none"] if omit else []
+            run("git", "clone", "--no-checkout", *options, url, str(temporary), cwd=root)
+            if omit:
+                run("git", "sparse-checkout", "set", "--no-cone", "/*",
+                    *(f"!/{name}/" for name in omit), cwd=temporary)
             run("git", "checkout", "--detach", revision, cwd=temporary)
             temporary.rename(source)
         finally:
@@ -71,10 +76,21 @@ def fingerprint(root, config, revision):
     return result
 
 
-def _export(source, revision, destination):
-    archive = subprocess.check_output(["git", "archive", revision], cwd=source)
+def _export(source, revision, destination, *paths):
+    archive = subprocess.check_output(["git", "archive", revision, "--", *paths], cwd=source)
     with tarfile.open(fileobj=io.BytesIO(archive)) as contents:
         contents.extractall(destination, filter="data")
+
+
+def _export_runtime(source, revision, destination, bundles):
+    if not bundles:
+        return _export(source, revision, destination)
+    # git archive prefetches every blob even with exclusions. The index was checked
+    # against the pinned revision above. Export only its non-asset entries.
+    paths = subprocess.check_output(
+        ["git", "ls-files", "-z", "--", ".", *(f":(exclude){path}" for path in bundles)], cwd=source)
+    subprocess.run(["git", "checkout-index", "-z", "--stdin", f"--prefix={destination.resolve()}/"],
+                   input=paths, cwd=source, check=True)
 
 
 def materialize(root, name):
@@ -104,7 +120,8 @@ def materialize(root, name):
     with tempfile.TemporaryDirectory(prefix=f".{name}-", dir=destination.parent) as temporary:
         staging = Path(temporary) / "source"
         staging.mkdir()
-        _export(source, revision, staging)
+        # Bundles are restored separately only when populating a missing asset store.
+        _export_runtime(source, revision, staging, config.get("bundled_assets"))
         for nested in nested_sources(config):
             target = staging / nested["path"]
             if target.exists() and any(target.iterdir()):
@@ -127,23 +144,32 @@ def main():
     parser.add_argument("simulator")
     parser.add_argument("--project", type=Path)
     parser.add_argument("--task", help="download assets only for this task; default: all cataloged tasks")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--runtime-only", action="store_true")
+    stage.add_argument("--assets-only", action="store_true")
     args = parser.parse_args()
     root = project_root(args.project)
     os.environ.update(local_environment(root))
-    from kinex_sim.assets import file_lock
+    from kinex_sim.assets import asset_root, file_lock
 
     _, _, selected = preparation_tasks(args.simulator, root, args.task)
     with file_lock(root / ".runtime" / f"{args.simulator}.lock"):
         destination, config = materialize(root, args.simulator)
-        # Exclude upstream policy/training extras; the environment owns dependencies.
-        editables = [(destination / package, {}) for package in config.get("install", ["."])]
-        # Exported trees carry no git metadata; a nested source may pin its build version.
-        editables += [(destination / nested["path"] / package, nested.get("build_environment", {}))
-                      for nested in nested_sources(config) for package in nested.get("install", [])]
-        for editable, environment in editables:
-            subprocess.run(["uv", "pip", "install", "--python", sys.executable,
-                            "--no-deps", "-e", str(editable)], check=True,
-                           env={**os.environ, **environment})
+        if not args.assets_only:
+            # Exclude upstream policy/training extras; the environment owns dependencies.
+            editables = [(destination / package, {}) for package in config.get("install", ["."])]
+            # Exported trees carry no git metadata; a nested source may pin its build version.
+            editables += [(destination / nested["path"] / package, nested.get("build_environment", {}))
+                          for nested in nested_sources(config) for package in nested.get("install", [])]
+            for editable, environment in editables:
+                subprocess.run(["uv", "pip", "install", "--python", sys.executable,
+                                "--no-deps", "-e", str(editable)], check=True,
+                               env={**os.environ, **environment})
+        if args.runtime_only:
+            return
+        for path, cached in config.get("bundled_assets", {}).items():
+            if not (asset_root(root) / args.simulator / cached).is_dir() and not (destination / path).exists():
+                _export(root / config["source"], config["source_revision"], destination, path)
         # A newly installed editable .pth is only loaded by the next interpreter.
         sys.path.insert(0, str(destination))
         sys.path.insert(0, str(root / config["python_path"]))

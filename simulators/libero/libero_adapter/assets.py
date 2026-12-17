@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import shutil
 
-from kinex_sim.assets import link_asset
+from kinex_sim.assets import asset_root, link_asset
 from kinex_sim.catalog import resolve
 from kinex_sim.project import project_root
 from kinex_sim.storage import write_json
@@ -44,13 +44,13 @@ def prepare(runtime, task):
     # The upstream bundles these assets. Move them once into a single copy that
     # outlives regenerated source; preparation holds the source lock.
     source = runtime / 'libero/libero/assets'
-    destination = runtime.parent / 'assets/libero/assets'
+    destination = asset_root(runtime.parent.parent) / 'libero/assets'
     if not source.is_symlink() and source.is_dir():
         if destination.exists():
             shutil.rmtree(source)
         else:
             destination.parent.mkdir(parents=True, exist_ok=True)
-            source.rename(destination)
+            shutil.move(source, destination)
     link_asset(destination, source)
     files = task_files(runtime, task)
     marker = runtime / '.asset_tasks.json'

@@ -29,3 +29,16 @@ def test_preparation_caches_bundled_assets_once_and_links_them(tmp_path, monkeyp
     (cache / 'scenes/floor.xml').write_text('cached')
     assets.prepare(runtime, TASK)
     assert linked.is_symlink() and (linked / 'scenes/floor.xml').read_text() == 'cached'
+
+
+def test_libero_links_operator_store(tmp_path, monkeypatch):
+    monkeypatch.setattr(assets, '_logging_config', lambda: tmp_path / 'macros_private.py')
+    monkeypatch.setenv('KINEX_SIM_ASSET_ROOT', str(tmp_path / 'mounted'))
+    runtime = tmp_path / '.runtime/libero'
+    generated(runtime)
+    cache = tmp_path / 'mounted/libero/assets'
+    cache.mkdir(parents=True)
+    (cache / 'sentinel').touch()
+    assets.prepare(runtime, TASK)
+    assert (runtime / 'libero/libero/assets').resolve() == cache
+    assert list(cache.iterdir()) == [cache / 'sentinel']

@@ -1,5 +1,7 @@
 """Declarative simulator and task discovery; never import native backends."""
+import importlib
 from pathlib import Path
+import sys
 import tomllib
 
 import yaml
@@ -55,6 +57,31 @@ def tasks(project=None, name=None):
                 raise ValueError(f"{task['id']}: max_steps must be a positive integer")
             result[task["id"]] = dict(task, simulator=item)
     return result
+
+
+def adapter_hook(root, config, key):
+    """Load a catalog hook without installing the adapter or importing its simulator."""
+    module, function = config[key].split(":")
+    path = str(root / config["python_path"])
+    added = path not in sys.path
+    if added:
+        sys.path.insert(0, path)
+    try:
+        return getattr(importlib.import_module(module), function)
+    finally:
+        if added:
+            sys.path.remove(path)
+
+
+def instances(name, project=None):
+    """Saved instances by task ID in native seed order, from an already prepared asset store."""
+    from kinex_sim.assets import asset_root
+
+    root, _, config = simulator(name, project)
+    if "instance_catalog" not in config:
+        return {}
+    read_instances = adapter_hook(root, config, "instance_catalog")
+    return read_instances(asset_root(root) / name, tasks(root, name).values())
 
 
 def resolve(selection, project=None, task=None):
