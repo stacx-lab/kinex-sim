@@ -40,6 +40,10 @@ parameters and scoring are unchanged.
 
 ## Nodes and controls
 
+The YAM joint and grip target mapping, measurements and RGB-D cameras are defined in the
+[standard configuration](../simulators/abc/abc_adapter/configurations/basic/).
+The [rig data](../simulators/abc/rigs/) supplies measured frames, profiles and URDFs for setup.
+
 The simulator hosts these devices on one `world` node:
 
 | Device | Interfaces |

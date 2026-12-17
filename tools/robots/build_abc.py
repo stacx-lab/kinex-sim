@@ -1,4 +1,4 @@
-"""Measure the ABC YAM rig from MuJoCo and write catalog/robots/abc/abc-yam.
+"""Measure the ABC YAM rig from MuJoCo and write simulators/abc/rigs/abc-yam.
 
 Run in the ABC environment after `kinex-sim prepare abc`:
     pixi run --frozen -e abc python tools/robots/build_abc.py
@@ -11,7 +11,8 @@ sys.path[:0] = [str(ROOT / "simulators/abc"), str(ROOT / ".runtime/abc"), str(Pa
 
 import mujoco  # noqa: E402
 import rigs  # noqa: E402
-from kinex_sim_abc.backend import GRIPPER_SCALE, OPTICAL, AbcSim  # noqa: E402
+from abc_adapter.backend import AbcSim  # noqa: E402
+from abc_adapter.configurations.basic.configuration import GRIPPER_SCALE, OPTICAL  # noqa: E402
 
 HOME = {"left": [-0.20656902, 0.47283894, 0.99431604, -0.7043946, -0.30842298, -0.32864118],
         "right": [0.20160982, 0.39005876, 1.1182956, -0.8726253, 0.13332571, 0.42629892]}
@@ -86,7 +87,7 @@ def main():
         rigs.pose_frame("world:base", optical("top")), (near, far))
     order = ["world", "left_arm", "left_gripper", "right_arm", "right_gripper",
              "camera_top", "camera_left", "camera_right"]
-    rigs.write_rig(ROOT / "catalog/robots/abc/abc-yam",
+    rigs.write_rig(ROOT / "simulators/abc/rigs/abc-yam",
                    rigs.workspace("abc-yam", "ABC bimanual YAM", "arm", "YAM"),
                    {name: devices[name] for name in order}, files)
     sim.close()

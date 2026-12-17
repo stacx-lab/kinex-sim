@@ -17,7 +17,7 @@ kinex-sim launch robodojo/stack-bowls --execution-mode stepped --timeout 1800
 kinex-sim setup robodojo/stack-bowls --directory ../my-robodojo-workspace
 kinex-sim setup robodojo/stack-bowls --config depth --directory ../my-robodojo-depth-workspace
 kinex-sim launch robodojo/stack-bowls --config depth --execution-mode stepped --timeout 1800
-kinex-sim launch robodojo/stack-bowls --config goals --execution-mode stepped --timeout 1800
+kinex-sim launch robodojo/stack-bowls --config hexashell --execution-mode stepped --timeout 1800
 ```
 
 `robodojo` selects `pack_objects_into_box`. Each `*_random` variant
@@ -30,7 +30,7 @@ it is not a device.
 
 Isaac Sim 5.1 publishes Python 3.11 wheels only, while ROS Jazzy from RoboStack is
 Python 3.12. The world node therefore runs in the `robodojo` environment (the
-shared ROS environment) and proxies `kinex_sim_robodojo.backend.RoboDojoSim`,
+shared ROS environment) and proxies `robodojo_adapter.backend.RoboDojoSim`,
 which runs on the main thread of a worker process in `robodojo-native` (Python
 3.11, Isaac Sim 5.1, CUDA 12.8 torch 2.7, RoboEnv's pins). Calls are sequential
 over a private socket, so the ROS clock, waits and device semantics are the same
@@ -39,6 +39,7 @@ only one GPU, the first in `CUDA_VISIBLE_DEVICES` (default 0), and renders on it
 Vulkan device: on IOMMU hosts Kit otherwise validates peer-to-peer access between
 every GPU, holding each for minutes. It imports torch before Kit starts, since
 torch's bundled OpenMP needs static TLS that Kit's plugins would otherwise use up.
+See [Isaac Sim 5.1 startup](README.md#isaac-sim-51-startup) for the optional RTX workaround on the L40S host.
 `robodojo-native` carries its own FFmpeg, because upstream's EvalEnv streams every episode's
 camera frames to an ffmpeg process (libx264) from the worker: without one, every episode
 would end in an error at its end. The worker runs from the generated tree, `.runtime/robodojo`, as
@@ -75,15 +76,15 @@ changed files replaced, bumps the pin without copying.
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
-| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/joint_target`, `<arm>/stop`; `<arm>/move` in place of `<arm>/joint_target` with `--config goals` |
-| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/target`, `<gripper>/stop`; `<gripper>/grasp` and `<gripper>/release` in place of `<gripper>/target` with `--config goals` |
+| `left_arm`, `right_arm` | `<arm>/joint_state`, `<arm>/pose_state`, `<arm>/joint_target`, `<arm>/stop`; `<arm>/move`, `<arm>/home` and `<arm>/plan` in place of `<arm>/joint_target` with `--config hexashell` |
+| `left_gripper`, `right_gripper` | `<gripper>/joint_state`, `<gripper>/target`, `<gripper>/stop`; `<gripper>/grasp`, `<gripper>/release` and `<gripper>/grasped` in place of `<gripper>/target` with `--config hexashell` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info`; `<camera>/depth` with `--config depth` |
 
 Both arms keep upstream's joint names `joint1..joint6` (radians; native limits
 ±10 rad for joints 1–5 and ±3.14 for joint 6); the device disambiguates them.
 Targets on topics command the devices by default, the [basic configuration](#basic-configuration): upstream's
 `<side>_arm_joint_state` action entries and its normalized `<side>_ee_joint_state`
-value. `--config goals` gives them [goals](#goals) instead. A gripper's position runs from 0 (closed) to 1 (open), mapped by `gripper_scale`
+value. `--config hexashell` selects [HexaShell actions](#hexashell-configuration). A gripper's position runs from 0 (closed) to 1 (open), mapped by `gripper_scale`
 to finger targets `-0.01 + 0.054 v` metres; `joint_state` reports the same
 normalization of the measured primary finger (about 0.185 when the fingers touch).
 Each arm `stop` holds the measured position; a gripper `stop` keeps its commanded
@@ -100,18 +101,35 @@ ahead of `link6`) and the measured camera mounts. The yaw is the one upstream's 
 `[0.707, 0, 0, 0.707]`, gets in Isaac, which completes it to unit length by its last component; the
 mounts are measured from the simulation, so the rig has it too.
 
-In the goals configuration the rig ships
-`kinex.lib.perception` (`configurations/goals/lib/perception.py`, `.kinex/lib/perception.py` in an exported
-workspace),
-uni-robot-agent's `locate(method=triangulate)` for these cameras:
-`triangulate(views, frame)` takes the pixels of one point in two or more views, each `(camera, [u, v])`
-or `(camera, [u, v], image or stamp)`. Each ray comes from the camera's profile geometry and its tf pose
-at that stamp, so a wrist camera serves from any arm pose. The point is valid when the rays are at least
-1° apart, it lies in front of every camera, and it reprojects within 3 px of every pixel.
+The flange is `link6`, upstream's `ee_link` and cuRobo's tool frame. `pose_state` reports its
+measured pose in `<arm>/base`. HexaShell moves the gripper's TCP, `<gripper>/tcp`.
 
-The flange is `link6`, upstream's `ee_link` and cuRobo's tool frame, and `pose_state` reports its
-measured pose in `<arm>/base`. Move goals control the TCP, `<gripper>/tcp`, as uni-robot-agent's
-`move` controls its grasp site.
+## Configuration layout
+
+The [manifest](../simulators/robodojo/simulator.toml) lists the four choices for `--config`.
+The Python and ROS package is `robodojo_adapter`. After updating an existing checkout, run
+`kinex-sim prepare robodojo --task pack_objects_into_box` to rebuild the ROS workspace.
+
+| Configuration | Device composition | Workspace content |
+|---|---|---|
+| [basic](../simulators/robodojo/robodojo_adapter/configurations/basic/configuration.py) (default) | Joint and grip target topics, RGB cameras | None |
+| [depth](../simulators/robodojo/robodojo_adapter/configurations/depth/configuration.py) | Standard arms and grippers, RGB-D cameras | None |
+| [hexashell](../simulators/robodojo/robodojo_adapter/configurations/hexashell/configuration.py) | Arm and gripper actions, a planning service, grasp state, RGB cameras | [Two libraries](../simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib/) |
+| [v10](../simulators/robodojo/robodojo_adapter/configurations/v10/configuration.py) | Standard devices | [Tools and skills](../simulators/robodojo/robodojo_adapter/configurations/v10/workspace/) |
+
+The [backend](../simulators/robodojo/robodojo_adapter/backend.py) binds the selected operations to the
+[native environment](../simulators/robodojo/robodojo_adapter/native/environment.py), which owns Isaac,
+sensors, actuators and scoring. The [rig builder](../tools/robots/build_robodojo.py) reads the same device
+declarations and combines them with measured geometry. The [rig](../simulators/robodojo/rigs/robodojo-arx-x5/)
+stores measured profiles and URDFs. Each adapter configuration holds its generated `profiles.yaml`
+and any client files in `workspace/`. Offline `setup` copies the selected files into the Kinex workspace.
+Its libraries run on the client.
+
+For HexaShell, edit [arm.py](../simulators/robodojo/robodojo_adapter/configurations/hexashell/arm.py)
+for `move`, `home` and the `plan` binding, and
+[gripper.py](../simulators/robodojo/robodojo_adapter/configurations/hexashell/gripper.py)
+for `grasp`, `release` and `grasped`. One [controller](../simulators/robodojo/robodojo_adapter/configurations/hexashell/controller.py)
+per episode coordinates both sides. The common ROS runtime provides state, target and stop endpoints.
 
 ### Basic configuration
 
@@ -120,83 +138,6 @@ devices on topics, with upstream's own action entries: each arm takes `<arm>/joi
 `<gripper>/target`, and no device serves a goal. The rig's device profiles are basic's, so its
 `configurations/basic/profiles.yaml` changes none of them, and it ships no library.
 
-### Goals
-
-With `--config goals` each arm and gripper takes goals in place of targets, the stepped, closed-loop counterparts
-of uni-robot-agent's `move`, `grasp` and `release` tools. The rig's `configurations/goals/` holds these profile
-changes and the library above. They are `custom_interfaces/action/Json` actions of this backend's own
-(`kinex_sim_robodojo.move` and `grip`): a goal, its feedback and its result are JSON objects, the backend
-advances each goal inside its step, and the world only carries them (see
-[Actions](adding-a-simulator.md#actions)). A goal ends other goals of its device, and a stop ends it.
-Nothing plans a path around objects.
-
-`<arm>/move` takes uni-robot-agent's `move` parameters for one arm,
-`{pose, profile, position_tolerance_m, orientation_tolerance_rad, max_steps}`: the pose of
-`<gripper>/tcp` to reach, `[x, y, z, qx, qy, qz, qw]` in `<arm>/base`; a gear, uni-robot-agent's motion
-profile; tolerances that replace the gear's, 0.001–0.1 m and 0.02–0.5 rad; and the most frames the goal
-takes, 1–24 and 24 by default.
-
-| `profile` | Most a 0.04 s frame moves the TCP | Reached within |
-|---|---|---|
-| `standard` (default) | 4 cm | 0.03 m, 0.1 rad |
-| `approach` | 4 cm | 0.02 m, 0.05 rad |
-| `precision` | 1 cm | 0.005 m, 0.05 rad |
-
-1. Each frame commands a TCP pose at most the gear's step from the measured one, uni-robot-agent's
-   waypoint: the TCP turns toward the goal's orientation by at most the angle that sweeps the flange,
-   0.150 m away, through half the step (0.13 rad at 4 cm, 0.033 rad at 1 cm), and moves on the straight
-   line to the goal by what the sweep leaves of the step. A blocked TCP is never driven far past where
-   it is.
-2. cuRobo's `InverseKinematics`, the solver upstream's `ee_pose` action uses (32 seeds, self and table
-   collision, 1 mm and 0.02 rad), solves the flange of that pose from the measured joints
-   (`RoboDojoSim.joint_step`); when none of its solutions can be taken, one with 128 seeds and the same
-   settings solves it again, as uni-robot-agent's adapter does.
-   Of its solutions, the one nearest the measured joints is taken that lies within the joint limits, a
-   whole turn nearer where they allow, asks no joint for more than 1 rad, and has a joint path, sampled
-   every 0.025 rad, that passes cuRobo's self and table constraints. These checks follow
-   uni-robot-agent's RoboDojo adapter, with the nearest solution in place of cuRobo's first. A joint
-   asked for more than a frame's 0.2 rad (the X5 actuators' 5 rad/s `velocity_limit_sim`) saturates, and
-   the next frame goes on from where the arm is.
-3. The goal is judged after each frame, never before the first, as uni-robot-agent's `move` is. It
-   succeeds, the arm holding its last step, once the TCP is within the tolerance of the pose
-   (`stop_reason` `reached`) or after `max_steps` frames (`max_steps`, message "reached max_steps"),
-   whose errors say how far it still is from the pose.
-4. It is aborted, the arm holding its measured joints, when the TCP moves away from the pose on two
-   frames running (`diverging`: its distance in metres plus a tenth of its radians grows by more than
-   0.01 each time), when it stalls (over four frames it gains less than a tenth of the tolerance), or
-   when a frame has no IK solution (`unreachable`). A cancel, a newer goal or a stop ends it the same way
-   (`ended`). The result's `message` says why and how far from the pose it ended; the result also gives
-   the measured TCP `pose`, `position_error_m`, `orientation_error_rad`, `steps` and `recovered`.
-5. Before a goal is unreachable it is recovered, once, as uni-robot-agent recovers a move
-   (`kinex_sim_robodojo.region`): the TCP goes on to a pose the arm can reach within 80% of the
-   goal's tolerance, and still arrives when it is within the tolerance of the goal's own pose. That
-   pose is the TCP of one of the IK's own solutions for the goal, converged or not, that
-   cuRobo's constraints allow; failing one, of the joints nearest the measured ones that a search
-   finds, by the arm's kinematics from `X5A.urdf` and within 10 s of wall time. No world time passes
-   meanwhile.
-
-A frame that moves a TCP too far ends goals as `unsafe_motion`: more than 0.2 m or 0.8 rad for an arm
-its goal moves, which ends that goal; more than 0.05 m or 0.25 rad for an arm that holds still, which
-ends every goal that runs, a gripper's too.
-
-`<gripper>/grasp` takes `{}` and closes: it commands the closed value, which lies past the finger stop
-to squeeze, and keeps it. `<gripper>/release` takes `{opening}`, a grip joint position, fully open by
-default. A goal ends once the opening is within 0.02 of its target, about 2 mm of pad gap (`reached`:
-for a grasp, nothing is between the fingers), once the fingers gain less than 0.005 on it over eight
-frames (`stalled`: for a grasp, they have stopped on an object), or after 24 frames (`late`). A grasp
-succeeds reached or stalled, a release only reached. The result gives `stop_reason`, the measured
-`opening` and `steps`. The arms hold while a gripper goal runs: nothing moves them.
-
-Sending a goal advances no time. Send both arms their goals, then wait on the world: a wait ends on the
-frame a goal ends and names it, so waiting for goals costs no more budget than their motion (see the
-shared [wait semantics](README.md)). A client that gives up on a goal cancels it.
-
-The joints run through `EvalEnv.take_action`, as joint targets do, so evaluation and scoring are
-unchanged. To solve them, Kinex-Sim builds upstream's cuRobo planner for the arms, as upstream's
-evaluation does by default (`need_planner`). RoboEnv's adapter, whose arms took joints only, skipped it.
-`robodojo-native` carries cuRobo's `[cu12]` extra (`cuda-core`), as upstream's install does, because the
-planner compiles its kernels through it.
-
 ### v10 configuration
 
 `--config v10` is the basic configuration's devices with a tool and skill library built on them in the workspace.
@@ -204,9 +145,8 @@ Setup exports its sixteen modules as `.kinex/lib/` (`kinex.lib.tabletop`, `wrist
 `fitcheck`, `axialmotion`, `contactmarks`, `contactpath`, `entrypoints`, `fixedaxis`, `gripmarks`, `liftmarks`,
 `stageview`, `stepbudget`, `stereomarks` and `trackmarks`) and its seven skills as `.kinex/skills/<name>/SKILL.md`
 (`playbook`, `visual-registration`, `staged-transfer`, `precision-fit`, `coordinated-contact`,
-`contents-transfer` and `metered-contact`). The arms and grippers take basic's targets, and the backend runs it as
-basic. The rig's `configurations/v10/` holds its `lib/` and `skills/`, and a `profiles.yaml` that, as basic's,
-changes no profile.
+`contents-transfer` and `metered-contact`). Its device declarations come from basic, so
+`configurations/v10/profiles.yaml` is empty. Edit the libraries and skills under `v10/workspace/` in the adapter.
 
 ### Depth configuration
 
@@ -221,7 +161,7 @@ clipping ranges as valid ranges:
 - head camera: 0.005–10 m;
 - wrist cameras: 0.001–10 m. Their 0.0001 m near clip is below the millimetre encoding.
 
-0 marks a missing sample. The rig's `configurations/depth/profiles.yaml` holds the cameras' profile
+0 marks a missing sample. The adapter's `configurations/depth/profiles.yaml` holds the cameras' profile
 changes, so setup and launch must name the same configuration. Upstream's policy observations
 are unchanged: `vision.depth` stays off.
 
@@ -229,9 +169,10 @@ are unchanged: `vision.depth` stays off.
 
 `--config hexashell` serves the arms and grippers as [HexaShell](https://github.com/HexaFuture/HexaShell)'s
 RoboDojo tools move them (its `hexashell/motion/driver.py`, `ik.py` and `chain.py`, Apache License 2.0), in
-place of basic's targets and of the goals configuration's goals, uni-robot-agent's. The devices and the native action are the same: every 0.04 s step carries
-joint targets for both arms and an opening for both grippers. What differs is how a goal becomes those targets
-(`kinex_sim_robodojo.hexa` and `hexa_goals`), and that cuRobo is not asked. The cameras stay RGB, as
+place of basic's targets. Every 0.04 s step carries
+joint targets for both arms and an opening for both grippers. The [planner](../simulators/robodojo/robodojo_adapter/configurations/hexashell/planner.py)
+uses the same [X5 inverse kinematics](../simulators/robodojo/robodojo_adapter/configurations/hexashell/kinematics.py)
+for `plan` and `move`. Neither calls cuRobo. The cameras stay RGB, as
 upstream's policies see them. The frames are the rig's own: a pose is of `<side>_gripper/tcp` in
 `<side>_arm/base`.
 
@@ -284,12 +225,12 @@ kinex-sim launch robodojo/stack-bowls --config hexashell --execution-mode steppe
 
 The workspace ships two function libraries, and no skills:
 
-- `kinex.lib.arms` (`configurations/hexashell/lib/arms.py`): `move`, `move_by`, `plan`, `both` (plans both
+- `kinex.lib.arms` ([arms.py](../simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib/arms.py)): `move`, `move_by`, `plan`, `both` (plans both
   arms first, and with `together` stretches the shorter move), `home`, `grasp`, `release`, `grasped`, `state`,
   and the conversions `in_arm`, `hand_rotation` and `hand_angles` (HexaShell's pitch, yaw and roll of the hand in
   `world:base`). Targets are given in a frame, `world:base` by default; a motion returns its goal's result, also
   when the device aborted it.
-- `kinex.lib.perception` (`lib/perception.py`), without depth: `triangulate`, `project`, `at_height` (where a
+- `kinex.lib.perception` ([perception.py](../simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib/perception.py)), without depth: `triangulate`, `project`, `at_height` (where a
   pixel's ray meets a level plane of known height, such as the table top), `annotate` and `tile`.
 
 What HexaShell's tools did that this configuration does not: its `find` and `measure` outline objects with
@@ -356,10 +297,11 @@ pixi run --frozen -e robodojo-native smoke                       # native checks
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robodojo-native smoke  # every task boots Isaac (hours)
 pixi run --frozen -e robodojo test-ros
 kinex-sim demo robodojo --timeout 1800                # joint and grip targets
-kinex-sim demo robodojo --config goals --timeout 1800 # move, grasp and release goals
+kinex-sim demo robodojo --config hexashell --timeout 1800 # move, grasp and release goals
 ```
 
-`simulators/robodojo/tests/unit/test_robodojo_hexa.py` checks the hexashell configuration's kinematics, paths
+`simulators/robodojo/tests/unit/test_robodojo_catalog.py` rebuilds the four sets of device profiles from saved
+geometry and checks them against the catalog. `simulators/robodojo/tests/unit/test_robodojo_hexa.py` checks the hexashell configuration's kinematics, paths
 and goals on a stand-in pair of arms, without Isaac, and `tests/kinex/unit/test_arms.py` its libraries.
 
 The native checks run the backend in worker subprocesses because Isaac's shutdown

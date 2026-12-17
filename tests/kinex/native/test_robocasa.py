@@ -2,7 +2,7 @@
 the arm reports in the goals configuration."""
 import numpy as np
 
-from kinex_sim_robocasa.backend import RoboCasaSim
+from robocasa_adapter.backend import RoboCasaSim
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt, xyzq
 
 pytestmark = requires_kinex

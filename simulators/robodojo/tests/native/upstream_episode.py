@@ -21,7 +21,8 @@ import types
 
 import numpy as np
 
-from kinex_sim_robodojo import backend, move
+from robodojo_adapter import backend, move
+from robodojo_adapter.native.environment import SIDES, boot
 
 mode, task, seed, limit, frames = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
 
@@ -170,7 +171,7 @@ class Replay:
         manager, chunk = self.env.robot_manager, []
         for action in self.actions[:self.chunk]:
             entry = {}
-            for side, offset in zip(backend.SIDES, (0, 7)):
+            for side, offset in zip(SIDES, (0, 7)):
                 robot = manager.get_robot_by_arm_name(f"{side}_arm")
                 entry[manager.process_name(robot.arm_name)] = list(action[offset:offset + 6])
                 entry[manager.process_name(robot.gripper_name)] = [action[offset + 6]]
@@ -182,7 +183,7 @@ class Replay:
 def run_upstream(source, path):
     with open(source) as file:
         actions = json.load(file)["actions"]
-    app = backend.boot()
+    app = boot()
     for name in ("XPolicyLab", "XPolicyLab.policy", "XPolicyLab.policy.kinex_parity",
                  "XPolicyLab.policy.kinex_parity.deploy"):
         sys.modules[name] = types.ModuleType(name)

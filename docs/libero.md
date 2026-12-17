@@ -45,6 +45,11 @@ flowchart LR
 
 ## Arm and gripper
 
+The [standard controller](../simulators/libero/libero_adapter/configurations/basic/configuration.py)
+and [OSC controller](../simulators/libero/libero_adapter/configurations/osc/configuration.py)
+define their own initialization and arm targets. All five [rigs](../simulators/libero/rigs/)
+use the same OSC profile patch, preserving each rig's calibrated arm base.
+
 `arm/joint_target` takes a `trajectory_msgs/msg/JointTrajectory` naming
 `robot0_joint1` through `robot0_joint7` once each, with position-only points in
 radians and strictly increasing `time_from_start` ending within 120 seconds. A

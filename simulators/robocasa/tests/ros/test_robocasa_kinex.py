@@ -18,7 +18,7 @@ def test_the_kitchen_library_commands_the_graph_through_kinex(tmp_path):
     from kinex_sim.catalog.robots import catalog_profiles
     from tests.ros.support import Graph
     spec = importlib.util.spec_from_file_location(
-        'kitchen', PROJECT / 'catalog/robots' / RIG / 'configurations/hexashell/lib/kitchen.py')
+        'kitchen', PROJECT / 'simulators/robocasa/robocasa_adapter/configurations/hexashell/workspace/lib/kitchen.py')
     kitchen = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(kitchen)
     # The exported profiles' operations, as Kinex's catalog names them.

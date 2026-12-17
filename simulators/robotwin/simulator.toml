@@ -6,10 +6,10 @@ patches = "patches/robotwin"
 python_path = "simulators/robotwin"
 # RoboTwin is a source tree, not an installable package; the backend imports it in place.
 install = []
-asset_preparer = "kinex_sim_robotwin.assets:prepare"
-asset_checker = "kinex_sim_robotwin.assets:check_task"
+asset_preparer = "robotwin_adapter.assets:prepare"
+asset_checker = "robotwin_adapter.assets:check_task"
 default_task = "handover_block"
-ros_package = "kinex_sim_robotwin"
+ros_package = "robotwin_adapter"
 environment = "robotwin"
 task_catalog = "tasks.toml"
 

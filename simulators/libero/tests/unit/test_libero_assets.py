@@ -1,7 +1,7 @@
 """LIBERO's bundled assets move into the shared cache, from a fresh or a regenerated tree."""
 import shutil
 
-from kinex_sim_libero import assets
+from libero_adapter import assets
 
 TASK = 'libero-spatial-01'
 

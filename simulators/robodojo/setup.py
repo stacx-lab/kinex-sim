@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_robodojo"
+package = "robodojo_adapter"
 
 setup(
     name=package,
@@ -13,7 +13,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["robodojo = kinex_sim_robodojo.worker:RoboDojoWorker"],
-        "console_scripts": ["control_demo = kinex_sim_robodojo.demos.control:main"],
+        "kinex_sim.backends": ["robodojo = robodojo_adapter.worker:RoboDojoWorker"],
+        "console_scripts": ["control_demo = robodojo_adapter.demos.control:main"],
     },
 )

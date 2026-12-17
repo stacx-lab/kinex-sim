@@ -14,7 +14,7 @@ from std_msgs.msg import Bool, Float64
 from std_srvs.srv import Trigger
 from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
 
-from kinex_sim_robodojo import move
+from robodojo_adapter import move
 from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, ended, execute, seconds
 
@@ -42,9 +42,8 @@ def response(graph, handle):
     return json.loads(reply.result().result.response)
 
 
-def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(tmp_path):
-    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S,
-                  configuration="goals")
+def test_robodojo_default_graph_serves_joint_targets_and_cameras_from_a_native_worker(tmp_path):
+    graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S)
     node, last = graph.node, {}
     try:
         native = workers(graph)
@@ -57,12 +56,11 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
                                  (MultiDOFJointState, "right_arm/pose_state", "right_flange"),
                                  (Image, "world/spectator/third_person/image_raw", "spectator")):
             node.create_subscription(kind, topic, lambda msg, k=key: last.update({k: msg}), STREAM_QOS)
-        moves = [ActionClient(node, Json, f"{arm}/move") for arm in ("left_arm", "right_arm")]
-        grasp, release = (ActionClient(node, Json, f"left_gripper/{name}") for name in ("grasp", "release"))
         stop = node.create_client(Trigger, "left_arm/stop")
-        graph.until(lambda: all(client.server_is_ready() for client in (*moves, grasp, release)) and stop.service_is_ready())
-        # Goals are the devices' only commands.
-        assert not node.count_subscribers("left_arm/joint_target") and not node.count_subscribers("left_gripper/target")
+        arm = node.create_publisher(JointTrajectory, "left_arm/joint_target", 1)
+        grip = node.create_publisher(Float64, "left_gripper/target", 1)
+        graph.until(lambda: arm.get_subscription_count() and grip.get_subscription_count() and stop.service_is_ready())
+        assert not any("/move/" in name or "/grasp/" in name for name, _ in node.get_topic_names_and_types())
         assert graph.wait(.2).success
         graph.until(lambda: all(k in last for k in ("arm", "right", "gripper", "flange", "right_flange", "info", "spectator")))
         # Both arms keep the native joint names; devices disambiguate them.
@@ -73,47 +71,10 @@ def test_robodojo_graph_serves_its_devices_and_their_goals_from_a_native_worker(
         assert last["info"].k[2] == 319.5 and (last["spectator"].width, last["spectator"].height) == (960, 720)
         assert (last["flange"].header.frame_id, list(last["flange"].joint_names)) == ("left_arm/base", ["flange"])
 
-        def raised(key, dz, **fields):
-            """The height of a flange lifted dz from where it is, and the move goal that lifts its gripper's TCP, which
-            move goals control, by dz."""
-            pose = last[key].transforms[0]
-            t, q = pose.translation, pose.rotation
-            goal = move.tcp(np.array([t.x, t.y, t.z, q.x, q.y, q.z, q.w])) + np.r_[0., 0., dz, 0., 0., 0., 0.]
-            return t.z + dz, Json.Goal(request=json.dumps({"pose": goal.tolist(), **fields}))
-
-        # Both arms at once, each in its gear: one wait ends with both.
-        heights, goals = zip(raised("flange", .06), raised("right_flange", .04, profile="precision"))
-        handles = [execute(graph, move, goal) for move, goal in zip(moves, goals)]
-        both = graph.wait(None, 120., goals=handles, limit=3.)
-        assert both.success and both.finished == [True, True] and both.waited_s < 1.
-        for handle, tolerance in zip(handles, (.03, .005)):
-            status, success, text = ended(graph, handle)
-            assert (status, success) == (GoalStatus.STATUS_SUCCEEDED, True) and text.startswith("reached: "), text
-            result = response(graph, handle)
-            assert result["stop_reason"] == "reached" and result["position_error_m"] <= tolerance
-        graph.spin(.1)
-        for key, height, tolerance in zip(("flange", "right_flange"), heights, (.03, .005)):
-            assert abs(last[key].transforms[0].translation.z - height) <= tolerance + 1e-3
-        # A grasp closes the empty fingers to their stop, and a release opens them again.
-        closing = execute(graph, grasp, Json.Goal(request="{}"))
-        assert graph.wait(None, 120., goals=[closing], limit=2.).finished == [True]
-        closed = response(graph, closing)
-        assert ended(graph, closing)[:2] == (GoalStatus.STATUS_SUCCEEDED, True) and closed["stop_reason"] == "reached"
-        assert closed["opening"] < .25  # the finger stop, short of the closed command
-        opening = execute(graph, release, Json.Goal(request="{}"))
-        assert graph.wait(None, 120., goals=[opening], limit=2.).finished == [True]
-        assert response(graph, opening)["opening"] > .95
         image, _ = graph.frame("left_camera", timeout=60.)
         assert image.header.frame_id == "left_camera/base" and (image.width, image.height) == (640, 480)
         assert np.frombuffer(bytes(image.data), np.uint8).std() > 1
         assert not node.count_publishers("left_camera/depth")  # RGB cameras, as upstream's evaluation renders them
-        # A goal beyond reach is aborted short of its pose, with the reason: the TCP steps toward it until the arm
-        # stops gaining at the edge of its reach (stalled), or until upstream's IK has no next step (unreachable).
-        beyond = execute(graph, moves[0], raised("flange", 3.)[1])
-        assert graph.wait(None, 120., goals=[beyond]).finished == [True]
-        status, success, text = ended(graph, beyond)
-        assert (status, success) == (GoalStatus.STATUS_ABORTED, False), text
-        assert response(graph, beyond)["stop_reason"] in ("stalled", "unreachable"), text
         assert graph.call(stop, Trigger.Request()).success
         before = seconds(last["spectator"].header.stamp)
         assert graph.wait(.2).success

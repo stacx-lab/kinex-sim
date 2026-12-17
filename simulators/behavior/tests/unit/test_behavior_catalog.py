@@ -7,9 +7,9 @@ import pytest
 
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import resolve, simulator, tasks
-from kinex_sim_behavior import assets
-from kinex_sim_behavior.backend import R1ProSim
-from kinex_sim_behavior.r1pro import R1Pro
+from behavior_adapter import assets
+from behavior_adapter.backend import R1ProSim
+from behavior_adapter.configurations.basic.r1pro import R1Pro
 
 
 def test_catalog_holds_the_100_challenge_activities():
@@ -27,7 +27,7 @@ def test_catalog_holds_the_100_challenge_activities():
 def test_manifest_runs_omnigibson_in_a_native_worker():
     _, _, config = simulator("behavior")
     assert (config["environment"], config["native_environment"]) == ("behavior", "behavior-native")
-    assert config["native_backend"] == "kinex_sim_behavior.backend:R1ProSim"
+    assert config["native_backend"] == "behavior_adapter.backend:R1ProSim"
     assert config["install"] == ["bddl3", "OmniGibson"]
 
 
