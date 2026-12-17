@@ -174,6 +174,21 @@ per task but no seeds, so their episodes need not be the protocol's trials. A su
 policy transports, not through Kinex-Sim.
 
 
+## Workspace configurations
+
+The default and `--config basic` use the standard devices without a library.
+`--config v14` adds the [RSI HandsOn Core-50 V14 global workspace](../simulators/handson/handson_adapter/configurations/v14/workspace/).
+It ships `kinex.lib.bimanual`, `pathcheck`, `sight`, `wuji` and seven skills, including
+`playbook`. Task-specific practice files are excluded. The standard profiles, seeded
+camera geometry and read-only left devices on held tasks are unchanged. The library
+was developed using Core-50 practice episodes and requires arm joint positions and
+camera calibration. Use it for experiments outside the official zero-shot protocol.
+
+```sh
+kinex-sim setup handson/t24-place-ball-in-bowl --config v14 --seed 0 --directory ../hands-v14
+kinex-sim launch handson/t24-place-ball-in-bowl --config v14 --seed 0 --execution-mode stepped --early-stop
+```
+
 ## Devices
 
 Palm poses, hand joint targets and camera operations are defined in the

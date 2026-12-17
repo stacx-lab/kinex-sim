@@ -40,3 +40,7 @@ right_camera = "rgb"
 [configurations.basic]
 description = "Standard palm pose and finger joint targets with three RGB cameras"
 devices = {}
+
+[configurations.v14]
+description = "Basic devices with the RSI HandsOn Core-50 V14 workspace libraries and skills"
+devices = {}

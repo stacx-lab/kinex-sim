@@ -65,3 +65,26 @@ def test_each_finger_ends_at_upstreams_fingertip_centre():
             assert (joint.get("type"), joint.find("parent").get("link")) == ("fixed", link)
             np.testing.assert_allclose(np.fromstring(joint.find("origin").get("xyz"), sep=" "), offset, atol=1e-12)
             assert joint.find("origin").get("rpy") == "0 0 0"
+
+
+def test_v14_adds_only_global_libraries_and_skills_to_basic(tmp_path, monkeypatch):
+    from handson_adapter.backend import HandsOnSim
+
+    from kinex_sim.catalog import robots
+
+    monkeypatch.setattr(robots, "changes", lambda *args: {})
+    exports = {}
+    for name in (None, "basic", "v14"):
+        directory = tmp_path / str(name)
+        result = robots.setup("handson", directory, configuration=name, project=ROOT)
+        assert result["configuration"] == name
+        assert HandsOnSim(configuration=name).cameras == HandsOnSim().cameras
+        root = directory / ".kinex"
+        exports[name] = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    assert exports[None] == exports["basic"]
+    extra = {f"lib/{module}.py" for module in ("bimanual", "pathcheck", "sight", "wuji")}
+    extra.update(f"skills/{skill}/SKILL.md" for skill in (
+        "actuate-controls", "moving-parts", "playbook", "precision-contact",
+        "rgb-survey", "shared-loads", "wuji-grasps"))
+    assert set(exports["v14"]) - set(exports["basic"]) == extra
+    assert {k: v for k, v in exports["v14"].items() if k not in extra} == exports["basic"]

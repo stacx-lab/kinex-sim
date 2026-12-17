@@ -95,7 +95,8 @@ class HandsOnSim(Devices):
     joint_velocities = False
 
     def __init__(self, *, max_steps=None, early_stop=False, configuration=None):
-        if configuration not in (None, "basic"):
+        # v14 adds client files only. Both configurations use the same native devices.
+        if configuration not in (None, "basic", "v14"):
             raise ValueError(f"Unknown HandsOn configuration {configuration!r}")
         self.max_steps = max_steps
         self.early_stop = early_stop

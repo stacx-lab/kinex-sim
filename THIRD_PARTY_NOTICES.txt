@@ -56,6 +56,11 @@ MIT License, Copyright (c) 2023 Stanford Vision and Learning Group
   omnigibson/object_states/particle_modifier.py, omnigibson/object_states/slicer_active.py,
   omnigibson/systems/macro_particle_system.py and omnigibson/tasks/behavior_task.py.
 
+RSI HandsOn Core-50 V14
+Apache License, Version 2.0 (see LICENSE for the text)
+  The HandsOn v14 configuration includes the four Python modules and seven skills
+  from this version's global workspace, unchanged.
+
 HandsOn
 https://github.com/TsinghuaC3I/HandsOn at 879b5344bfbfd432c6b9627c3d0f7249587f0b9c
 MIT License, Copyright (c) 2026 HandsOn contributors
