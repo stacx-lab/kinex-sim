@@ -106,7 +106,7 @@ Nothing has been reported to HandsOn yet. Section 14 lists the reports worth fil
 | 11.6 | all | The head camera rendered without its lens; every principal point was half a pixel off | Kinex-Sim |
 | 12.1 | all | No torsional friction at fingertips; default friction 1.0/0.8 | property |
 | 12.2 | all | Heavily damped PD arm drives | property |
-| 12.3 | all but `eval_flex01` | Stiff finger drives | property |
+| 12.3 | all but `t13`, `eval_flex01`, `eval_flex03` | Stiff finger drives | property |
 | 12.4 | all | Hand collision shapes differ from the hand's look | property |
 | 12.5 | `t22` | A grasp-assist spring holds the screwdriver; success latches at touchdown | property |
 | 12.6 | all | What the demonstrations do and do not show | property |
@@ -117,7 +117,7 @@ Section 15 lists what has not been investigated. The largest item there is wheth
 
 ### 2.1 A latched native failure was silent, and the episode ran to its horizon
 
-A native failure latches at its first step, and success is impossible from then on, but nothing ended the episode or told the client; upstream's evaluator ends a trial at its first success or failure (`evaluation/rollout.py:119,140`). *Measured*: `t14` failed (a click before the mouse was on its pad) at step 100 of 375, and every wait reply until step 375 was `ok`. *Recorded*: rules that fail silently decided many episodes (`t36` 27 of 31, `eval_comb06` 12 of 32; 6.5, 6.8). Status: Kinex-Sim. With `--early-stop` the episode ends where the evaluator ends a trial, at a success or a reported failure; the wait reply and the record name the end and the native cause. A step that succeeds and fails at once is a success, as upstream scores it.
+A native failure latches at its first step, and success is impossible from then on, but nothing ended the episode or told the client; upstream's evaluator ends a trial at its first success or failure (`evaluation/rollout.py:119,140`). *Measured*: `t14` failed (a click before the mouse was on its pad) at step 100 of 375, and every wait reply until step 375 was `ok`. *Recorded*: rules that fail silently decided many episodes (`t36` 27 of 31, `eval_comb06` 12 of 32; 6.5, 6.8). Status: Kinex-Sim. With `--early-stop` the episode ends where the evaluator ends a trial, at a success or a reported failure; the record names the end and the native cause. A step that succeeds and fails at once is a success, as upstream scores it.
 
 ### 2.2 A run judged on its final state loses a success reached earlier
 
@@ -413,7 +413,7 @@ The task runs on a provisional acceptance calibration (`sim/isaaclab/b320_bc021_
 ### 9.1 The record held no checklist and no failure cause
 
 - **What happened** (*read*). Upstream's evaluator records binary success only (`evaluation/rollout.py:154-171`). Every environment does have a task-specific success checklist, `_success_condition_rows()`, which headless runs never compute (`sim/isaaclab/abc_collection_env.py:37512-37519`). A failure was recorded as `native_failed`; its cause existed only in per-task info entries such as `ycb01_failure_reason` and `b320_failure_reason`.
-- **Status.** Kinex-Sim, for the cause: with `--early-stop` a failure ends the episode, and the wait reply and the record give the native info that explains it, such as `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`. The checklist and a partial score are not recorded.
+- **Status.** Kinex-Sim, for the cause: with `--early-stop` a failure ends the episode, and the record gives the native info that explains it, such as `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`. The checklist and a partial score are not recorded.
 
 ### 9.2 `eval_comb06`: the stream is drawn hit or miss
 
@@ -490,7 +490,13 @@ The arms are implicit PD drives, 380/300/105 N·m/rad with damping 52/44/18 (joi
 
 ### 12.3 Stiff finger drives
 
-The fingers are implicit drives of 8 N·m/rad, damping 0.12, effort 6 N·m (`sim/isaaclab/bimanual_assembly_scene.py:1177-1182`); the source MJCF's actuators have kp 0.18–0.69 and 0.29–1.30 N·m (`sim/envs/xmls/rokae_wuji1_left.xml:291-310`). Closing past contact squeezes at tens of newtons (0.1 rad of error is about 9 N at a tip): it flings a 20 g block, tips a 0.22 kg mug and clamps cloth. `eval_flex01` replaces the hand drive with the source gains (`sim/isaaclab/ycb11_compress_sponge_env.py:360-372`).
+*Read, and measured in PhysX on every task but `t22`.* The fingers are implicit drives of 8 N·m/rad, damping 0.12, effort 6 N·m, with no velocity limit (`sim/isaaclab/bimanual_assembly_scene.py:1177-1182`); the source MJCF's actuators have kp 0.18–0.69 and 0.29–1.30 N·m (`sim/envs/xmls/rokae_wuji1_left.xml:291-310`). Closing past contact squeezes at tens of newtons (0.1 rad of error is about 9 N at a tip): it flings a 20 g block, tips a 0.22 kg mug and clamps cloth. Three tasks drive the fingers otherwise:
+
+- `t13` uses the source gains (`sim/isaaclab/bc012_env.py:185-191`).
+- `eval_flex01` uses the source gains with a 2 rad/s velocity limit (`sim/isaaclab/ycb11_compress_sponge_env.py:360-372`), and spreads each step's target change over its substeps.
+- `eval_flex03` uses 20 N·m/rad, damping 0.8, effort 15 N·m and 2 rad/s (`sim/isaaclab/g01_deformable_asset_env.py:676-680`).
+
+In every other task a hand target applies at once, with no slewing.
 
 ### 12.4 Hand collision shapes
 

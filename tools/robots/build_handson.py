@@ -1,9 +1,9 @@
-"""Measure the HandsOn ROKAE AR5 / Wuji rig and write catalog/robots/handson/handson-rokae-wuji.
+"""Measure the HandsOn ROKAE AR5 / Wuji rig and write simulators/handson/rigs/handson-rokae-wuji.
 
 Chains come from upstream's robot MJCF (sim/envs/xmls/rokae_wuji1_<side>.xml), which Isaac imports
 at the same base poses for every task. Cameras are the default profile of the camera contract at
 their nominal mounts: the head camera fixed in the world, each wrist camera on its palm. kinex-sim
-setup changes them to the task's profile and the episode's drawn mounts (kinex_sim_handson.workspace);
+setup changes them to the task's profile and the episode's drawn mounts (handson_adapter.configurations.basic.workspace);
 the native test checks that workspace against the live Isaac scene. Runs in the native environment after
 `kinex-sim prepare handson`:
     pixi run --frozen -e handson-native env PYTHONPATH=src:simulators/handson:.runtime/handson \
@@ -21,8 +21,8 @@ sys.path[:0] = [str(ROOT / "simulators/handson"), str(Path(__file__).parent)]
 import mujoco  # noqa: E402
 import rigs  # noqa: E402
 from handson.evaluation.camera_contracts import current  # noqa: E402
-from kinex_sim_handson.backend import SIDES  # noqa: E402
-from kinex_sim_handson.cameras import CAMERAS, OPENGL_TO_OPTICAL, distortion, lens  # noqa: E402
+from handson_adapter.configurations.basic.configuration import SIDES  # noqa: E402
+from handson_adapter.configurations.basic.cameras import CAMERAS, OPENGL_TO_OPTICAL, distortion, lens  # noqa: E402
 
 PACKAGE = ROOT / ".runtime/handson/handson/handson"
 
@@ -65,7 +65,7 @@ def main():
             f"ROKAE AR5 seven-joint {side} arm, commanded by the pose of its palm link.",
             [f"joint{i}_{side}" for i in range(1, 8)], home(side),
             rigs.pose_frame("world:base", rigs.body_world(data, model.body(f"link0_{side}").id)),
-            tip="palm", pose="The arm's own IK tracks it and may stop short of a pose.")
+            tip="palm", pose="The arm's own IK tracks it and may stop short of a pose.", velocities=False)
         files[f"devices/{side}_arm/arm.urdf"] = rigs.mujoco_chain(
             model, [f"link{i}_{side}" for i in range(1, 8)] + [f"attachment_{side}", f"{side}_hand_mount", palm],
             f"rokae_ar5_{side}_arm",
@@ -81,7 +81,7 @@ def main():
             "its distal link.",
             joints, [float(np.clip(0., *model.joint(joint).range)) for joint in joints],
             rigs.frame(f"{side}_arm:palm", (0, 0, 0), (0, 0, 0, 1)), tip=None, model="hand.urdf",
-            keep_target=True, tip_links=list(tips[side]))
+            keep_target=True, tip_links=list(tips[side]), velocities=False)
         files[f"devices/{side}_hand/hand.urdf"] = rigs.mujoco_tree(
             model, palm, f"wuji_{side}_hand",
             f"HandsOn Wuji {side} hand from rokae_wuji1_{side}.xml: base_link is the {palm} body frame, and each "
@@ -100,7 +100,7 @@ def main():
         distortion=distortion(spec))
     order = ["world", "right_arm", "right_hand", "left_arm", "left_hand",
              "head_camera", "left_camera", "right_camera"]
-    rigs.write_rig(ROOT / "catalog/robots/handson/handson-rokae-wuji",
+    rigs.write_rig(ROOT / "simulators/handson/rigs/handson-rokae-wuji",
                    rigs.workspace("handson-rokae-wuji", "HandsOn ROKAE AR5 with Wuji hands", "arm",
                                   "ROKAE AR5 (dual) with Wuji hands"),
                    {name: devices[name] for name in order}, files)

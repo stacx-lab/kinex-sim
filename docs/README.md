@@ -1,8 +1,8 @@
 # Design and usage
 
 Kinex-Sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin,
-RoboDojo, RoboCasa, BEHAVIOR, HandsOn and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics and
-services, with no HTTP or WebSocket bridge. The command-line environment stays
+RoboDojo, RoboCasa, BEHAVIOR, HandsOn and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics,
+services and actions, with no HTTP or WebSocket bridge. The command-line environment stays
 separate from simulator environments.
 
 ## Setup and lifecycle
@@ -31,15 +31,32 @@ preparation reuses source and assets. `doctor SIMULATOR [--task TASK]` checks
 readiness without installation or downloads. Preparation refuses to modify
 environments used by active managed runs.
 
+For a container sharing an existing asset store, split preparation into two stages.
+
+1. Build the image with `kinex-sim prepare SIMULATOR --runtime-only`. This installs
+   environments, pinned source and the ROS workspace. The command succeeds with
+   `runtime_installed: true` and `ready: false` until assets are linked.
+2. Mount the host's `.runtime/assets/SIMULATOR` read-only at
+   `/opt/kinex-assets/SIMULATOR` and set `KINEX_SIM_ASSET_ROOT=/opt/kinex-assets`.
+   Run `kinex-sim prepare SIMULATOR --assets-only` in that installed runtime to
+   create the links, record task metadata and check readiness. Retain the prepared
+   runtime and restore the mount at the same absolute path for every launch.
+
+On a writable store the second stage can populate missing assets. Prepare the store
+on the host before mounting it read-only. Keep the runtime, workspaces, and logs
+writable and private to each container. If a simulator uses another simulator's
+asset packs, mount those subdirectories as well. `KINEX_SIM_ASSET_SEED` imports
+unpacked files by moving them and is unsuitable for a shared read-only store.
+
 `launch` accepts `SIMULATOR/TASK`, an unambiguous native task name or task slug,
 or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--config`,
 `--early-stop`, `--domain-id`, `--timeout`, `--record DIR` and
 `--record-type`. It requires preparation; launch never downloads assets.
 A simulator that serves alternative device sets names them in its manifest's
 `configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (basic with RGB-D
-cameras), its `goals` (goals for its arms and grippers in place of joint and grip targets), its `hexashell`
+cameras), its `hexashell`
 (HexaShell's goals for its arms and grippers) or its `v10` (basic with a tool and skill library), RoboCasa's
-`goals` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
+`handcrafted` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
 for every actuator and two function libraries) or its `v10` (basic with a tool and skill library).
 Without it the simulator serves its standard devices, which `--config default` selects too. RoboDojo's and
 RoboCasa's standard devices are their `basic` configuration, joint and grip targets on topics, so
@@ -67,17 +84,47 @@ exactly one live run exists. Process identity checks prevent signalling reused P
 
 Management commands accept `--project` and `--json`.
 
+### Isaac Sim 5.1 startup
+
+RoboDojo, HandsOn and BEHAVIOR use Kit's default RTX allocation settings.
+On our NVIDIA L40S host with driver 595.112.07, Isaac Sim 5.1 can
+segfault in `librtx.scenedb.plugin.so` during startup. On this host, prefix
+the launch command with the following Kit environment variable. Pick the
+command for the simulator you want to run.
+
+```bash
+env OMNI_KIT_rtx-transient_resourcemanager_maxCommittedResourceAllocationSize=3221225472 kinex-sim launch robodojo --config hexashell
+env OMNI_KIT_rtx-transient_resourcemanager_maxCommittedResourceAllocationSize=3221225472 kinex-sim launch handson
+env OMNI_KIT_rtx-transient_resourcemanager_maxCommittedResourceAllocationSize=3221225472 kinex-sim launch behavior
+```
+
+Use `env` because the hyphen in `rtx-transient` is invalid in a Bash variable
+name. The setting applies only to that command and its child processes.
+Omit the prefix on unaffected machines. The same prefix works before
+`pixi run --frozen -e handson-native smoke` and other native test commands.
+
+The value is in bytes and limits each RTX resource allocation to 3 GiB.
+The worker can use more GPU memory across multiple allocations. We also tried
+4 GiB, which allowed startup but produced a nearly uniform wrist image in
+HandsOn's `t24` task. At 3 GiB the wrist images matched their camera profiles.
+
 ## Runtime architecture
 
 | Layer | Responsibility |
 |---|---|
 | `src/kinex_sim/cli`, `catalog`, `provisioning`, `runs`, `recording` | Discovery, source/assets, environments, run supervision, recording |
-| `src/kinex_sim/core`, `runtime` | Backend/device contracts, commands, stepping, wait scheduling |
+| `src/kinex_sim/core`, `runtime` | Backend/device contracts, commands, action execution, stepping, wait scheduling |
+| `src/kinex_sim/manipulation.py` | Shared pose utilities and goal validation, plus the move and grip controllers for RoboCasa |
 | `ros2/kinex_sim_runtime` | The world node, device endpoints, observation publication, shared launch files |
 | `simulators/<sim>` | Native backend, asset preparation, catalog, demo and tests |
+| `simulators/<sim>/<sim>_adapter/configurations/<name>` | Device operations, configuration profile patches and optional client libraries |
 | `tools/robots` | Rig builders that measure device profiles and URDFs from each simulator |
-| `catalog/robots` | Robot rigs: device profiles and URDFs; see [Devices and robot catalog](devices.md) |
+| `simulators/<sim>/rigs/<rig>` | Robot rigs: device profiles and URDFs; see [Devices and robot catalog](devices.md) |
 | `third_party/<sim>`, `patches/<sim>` | Pinned upstream source and explicit patch series |
+
+Each simulator uses `<sim>_adapter` for its Python and ROS package. After updating a checkout
+with an older ROS build, run `kinex-sim prepare <sim> --task <task>` for the simulator and task you use.
+The simulator names, task and robot IDs, and CLI configuration names stay the same.
 
 A run has one process containing a `world` node that hosts every device's
 endpoints: `<device>/...` for each arm, gripper and observation camera, plus the
@@ -138,9 +185,8 @@ their pages). The record states why as its `reason`: `success`, `failure` with t
 `cause`, `timeout`, `error` with the error, or `stopped` for a run stopped before its
 episode ended; `first_success_step` is the step of the first success either way, and
 `early_stop` says how the run was launched. Termination completes a wait due on that tick
-and fails an unfinished one; from then on, every valid wait's reply adds `; the episode
-ended because the task succeeded`, `because the task failed (<cause>)`, `because the time
-limit was reached` or `because the simulation failed (<exception type>)`. A run stopped before its episode ended has a simulator whose evaluator makes final checks
+and fails an unfinished one; from then on, every wait's reply and every goal's result say
+`the episode has ended`, never why: the reason is the evaluator's, kept in the record. A run stopped before its episode ended has a simulator whose evaluator makes final checks
 at the step limit (RoboDojo's include ending poses) make them on the state the episode is
 left in; its record's `final_checked` says so. A wait admitted before a client times out stays pending until it completes
 or `world/stop` cancels it; abrupt process loss may prevent a response, so use wall
@@ -166,11 +212,9 @@ device; two arms may keep the same native names. An arm the simulator commands b
 pose of its tip link, as HandsOn's arms and LIBERO's under `--config osc` are, takes instead a
 `trajectory_msgs/msg/MultiDOFJointTrajectory` of tip poses in `<arm>/base` on
 `<arm>/pose_target`, timed alike, and reports the measured tip on `<arm>/pose_state`
-(`sensor_msgs/msg/MultiDOFJointState`). Under `--config goals`, RoboDojo's and RoboCasa's arms and grippers
-take goals instead, on Json actions of their own: `<arm>/move` steps the gripper's TCP to a pose in a gear, and
-`<gripper>/grasp` and `<gripper>/release` run the fingers until they stop (see
-[RoboDojo's goals](robodojo.md#goals) and [RoboCasa's](robocasa.md#goals)); by default they
-take the joint and grip targets of the others. Grippers accept a
+(`sensor_msgs/msg/MultiDOFJointState`). [RoboDojo's HexaShell configuration](robodojo.md#hexashell-configuration)
+and [RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration) provide Json actions for `move`, `grasp` and `release`.
+By default both take joint and grip targets. Grippers accept a
 `std_msgs/msg/Float64` position on `<gripper>/target`, in each simulator's native
 command units (LIBERO's finger metres; the normalized 0..1 opening of ABC, RoboTwin
 and RoboDojo; RoboCasa's integrated -1..1 command; BEHAVIOR's smooth -1..1 R1Pro command).
@@ -328,9 +372,9 @@ kinex-sim demo abc
 kinex-sim demo libero --execution-mode realtime
 kinex-sim demo robotwin
 kinex-sim demo robodojo
-kinex-sim demo robodojo --config goals
+kinex-sim demo robodojo --config hexashell
 kinex-sim demo robocasa
-kinex-sim demo robocasa --config goals
+kinex-sim demo robocasa --config handcrafted
 kinex-sim demo behavior --timeout 1800
 kinex-sim demo handson --timeout 1800
 kinex-sim demo bidex

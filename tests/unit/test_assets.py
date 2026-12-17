@@ -139,3 +139,16 @@ def test_adoption_moves_a_verified_seed_without_copying(tmp_path):
     assert store.adopt("sim", "pack", "rev1", seed, verify=reject) == data
     with pytest.raises(ValueError, match="not a directory"):
         store.adopt("sim", "other", "rev1", seed, verify=checked.append)
+
+
+def test_complete_store_hit_needs_no_writable_lock(tmp_path, monkeypatch):
+    store = AssetStore(tmp_path / "cache")
+    pkg = package(tmp_path)
+    data = ensure(store, pkg)
+
+    def refuse(*args, **kwargs):
+        pytest.fail("complete cache hit attempted a write or download")
+
+    monkeypatch.setattr("kinex_sim.assets.cache.file_lock", refuse)
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    assert ensure(store, pkg) == data

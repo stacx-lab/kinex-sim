@@ -3,6 +3,7 @@ import pytest
 import numpy as np
 from sensor_msgs.msg import CameraInfo, Image, JointState
 
+from kinex_sim.runtime.waits import ENDED
 from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, seconds
 
@@ -42,7 +43,7 @@ def test_the_launch_files_max_steps_ends_the_episode(tmp_path):
     graph = Graph(tmp_path, backend="abc", max_steps=3)  # ros2 launch ... max_steps:=3
     try:
         result = graph.wait(1.)
-        assert not result.success and "time limit" in result.message
+        assert not result.success and result.message == ENDED
         assert result.time_s == pytest.approx(3 * .034, abs=1e-6)
     finally:
         graph.close()
@@ -72,6 +73,8 @@ def test_world_publishes_spectator_streams(tmp_path, mode):
         assert graph.wait(.34).success
         graph.until(lambda: all(seconds(m.header.stamp) > before for m in frames.values()))
         if mode == 'stepped':
+            # Delivery can lag the wait reply. At 10 Hz the last sample in .34 s is the first step at or after .3 s.
+            graph.until(lambda: all(seconds(m.header.stamp) >= .3 for m in frames.values()))
             stamps = {k: seconds(v.header.stamp) for k, v in frames.items()}
             graph.spin(.3)
             assert stamps == {k: seconds(v.header.stamp) for k, v in frames.items()}

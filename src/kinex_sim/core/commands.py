@@ -76,7 +76,7 @@ class CommandBuffer:
         self._target = self._vector(initial, len(layout.joint_names), "initial action").copy()
         self._trajectory = dict.fromkeys(self._groups)
         self._expiry = {}
-        self._pose = {group.name: None for group in layout.groups if group.tip and not group.joint_targets}
+        self._pose = {group.name: None for group in layout.groups if group.pose_control}
         for group in layout.groups:
             if group.velocity:
                 self._target[list(group.indices)] = 0.

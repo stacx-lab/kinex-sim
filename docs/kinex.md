@@ -5,7 +5,10 @@ Kinex-Sim does not depend on Kinex: its graphs, profiles and tests stand on thei
 profile format are Kinex's, so a workspace that `kinex-sim setup` exports is a Kinex
 workspace: `.kinex/workspace.yaml`, `.kinex/devices/<name>/profile.yaml` and
 `.kinex/kinex.json` with the `ros-jazzy` provider. Setup neither starts Kinex nor prepares
-its Python environment.
+its Python environment. Use the same task, configuration and seed for setup and launch.
+The [export order](devices.md#robot-catalog-and-workspace-setup) matters when a task changes a
+camera's calibration or disables a device command. Only the selected configuration's client
+libraries, programs and skills are copied into the workspace.
 
 ```sh
 kinex-sim setup libero/libero-spatial-01 --directory ../my-libero-workspace --domain-id 83
@@ -25,8 +28,10 @@ simulator instead of relaying it. What Kinex adds runs in Kinex:
 
 The world's `now` is `custom_interfaces/srv/Now`, its `wait` is
 `custom_interfaces/srv/Wait`, and a lensed camera's `geometry`,
-`unproject` and `project` are `custom_interfaces/srv/Json`. A device's goals, such as the `move`,
-`grasp` and `release` of RoboDojo's `goals` configuration and those of RoboCasa's `hexashell` configuration, are `custom_interfaces/action/Json`. Kinex-Sim and Kinex each build an
+`unproject` and `project` are `custom_interfaces/srv/Json`.
+[RoboDojo HexaShell](robodojo.md#configuration-layout) uses the same service type for each arm's `plan`
+and publishes each gripper's `grasped` as `std_msgs/msg/Bool`. A device's goals, such as the `move`,
+`grasp` and `release` of RoboDojo's `hexashell` configuration and those of RoboCasa's `hexashell` configuration, are `custom_interfaces/action/Json`. Kinex-Sim and Kinex each build an
 identical copy of the package, from `ros2/custom_interfaces` here and from Kinex's own assets
 there, so the types are the same on the wire and neither project needs the other to build or
 to call them. The camera
@@ -40,7 +45,7 @@ run without it. They take Kinex Python from
 
 | Directory | Checks | Runs in |
 |---|---|---|
-| `tests/kinex/unit` | `custom_interfaces` is the same package here and in Kinex; Kinex's profile schema and readiness plan accept every rig; the `kinex.lib.perception` that RoboDojo's and RoboCasa's `goals` configurations ship triangulate, and RoboCasa's locates from depth; the libraries of their `hexashell` configurations send their goals and measure | the default environment, next to a Kinex checkout |
+| `tests/kinex/unit` | `custom_interfaces` is the same package here and in Kinex; Kinex's profile schema and readiness plan accept every rig; the `kinex.lib.perception` that RoboDojo's `hexashell` and RoboCasa's `handcrafted` configurations ship triangulate, and RoboCasa's locates from depth; the libraries of their `hexashell` configurations send their goals and measure | the default environment, next to a Kinex checkout |
 | `tests/kinex/ros` | Kinex's ROS communication and device host on a Kinex-Sim overlay; `workspace.mjs`, an end-to-end program against a launched LIBERO run | a sourced simulator overlay |
 | `tests/kinex/native` | `test_<simulator>.py`: the exported rig's FK, mounts and camera frames, through Kinex's kinematics, against the simulator | that simulator's native environment |
 

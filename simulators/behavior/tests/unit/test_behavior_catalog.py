@@ -7,9 +7,9 @@ import pytest
 
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import resolve, simulator, tasks
-from kinex_sim_behavior import assets
-from kinex_sim_behavior.backend import R1ProSim
-from kinex_sim_behavior.r1pro import R1Pro
+from behavior_adapter import assets
+from behavior_adapter.backend import R1ProSim
+from behavior_adapter.configurations.basic.r1pro import R1Pro
 
 
 def test_catalog_holds_the_100_challenge_activities():
@@ -27,7 +27,7 @@ def test_catalog_holds_the_100_challenge_activities():
 def test_manifest_runs_omnigibson_in_a_native_worker():
     _, _, config = simulator("behavior")
     assert (config["environment"], config["native_environment"]) == ("behavior", "behavior-native")
-    assert config["native_backend"] == "kinex_sim_behavior.backend:R1ProSim"
+    assert config["native_backend"] == "behavior_adapter.backend:R1ProSim"
     assert config["install"] == ["bddl3", "OmniGibson"]
 
 
@@ -142,3 +142,11 @@ def test_a_following_overview_turns_after_the_robot_the_short_way():
     assert 170 < heading(-170) < 172  # across ±180°, a tenth of a second into a one-second lag
     sim.steps = 10
     assert heading(-170) == pytest.approx(-170)  # after a gap, as after a cut, it starts over
+
+
+def test_prepared_key_does_not_need_a_writable_asset_directory(tmp_path, monkeypatch):
+    key = tmp_path / "behavior" / assets.KEY
+    key.parent.mkdir()
+    key.touch()
+    monkeypatch.setattr(assets, "file_lock", lambda *_: pytest.fail("unexpected lock"))
+    assert assets.key(AssetStore(tmp_path)) == key

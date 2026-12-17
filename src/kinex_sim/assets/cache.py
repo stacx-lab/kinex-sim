@@ -22,11 +22,12 @@ def seed_root():
     return Path(seed).expanduser().resolve() if seed else None
 
 
-def asset_root():
+def asset_root(project=None):
+    """Shared asset store for this checkout, optionally relocated by the operator."""
     override = os.environ.get("KINEX_SIM_ASSET_ROOT")
     if override:
         return Path(override).expanduser().resolve()
-    return project_root() / ".runtime/assets"
+    return (Path(project).resolve() if project is not None else project_root()) / ".runtime/assets"
 
 
 @contextmanager
@@ -137,18 +138,19 @@ class AssetStore:
         key = checksum or "url-" + hashlib.sha256(url.encode()).hexdigest()
         parent = self.root / simulator / name
         destination = parent / key
+
+        def available():
+            data = self.cached(simulator, name, key)
+            if data is not None and all((data / entry).exists() for entry in entries):
+                print(f"[assets] cached {simulator}/{name}", flush=True)
+                return data
+
+        # A cache hit needs no writable lock file, including on a read-only volume.
+        if (data := available()) is not None:
+            return data
         with file_lock(parent / f".{key}.lock"):
-            marker = destination / "complete.json"
-            if marker.exists():
-                try:
-                    saved = json.loads(marker.read_text())
-                    data = destination / "data"
-                    if (saved["key"] == key and saved["files"] == _inventory(data)
-                            and all((data / entry).exists() for entry in entries)):
-                        print(f"[assets] cached {simulator}/{name}", flush=True)
-                        return data
-                except (OSError, ValueError, KeyError):
-                    pass
+            if (data := available()) is not None:
+                return data
             with tempfile.TemporaryDirectory(prefix=f".{key}-", dir=parent) as temporary:
                 staging = Path(temporary)
                 archive = staging / "download"

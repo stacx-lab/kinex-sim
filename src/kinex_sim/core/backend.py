@@ -35,6 +35,11 @@ class CommandGroup:
     targets: bool = True
     keep_target: bool = False
 
+    @property
+    def pose_control(self) -> bool:
+        """Pose commands travel separately from the joint vector, whether sent by a topic or an action."""
+        return self.tip is not None and not self.joint_targets
+
 
 @dataclass(frozen=True)
 class Action:
@@ -73,8 +78,7 @@ class ActionLayout:
                     or (group.velocity and (group.scalar or len(group.indices) != 3))
                     or (group.tip is not None and (not group.tip or group.scalar or group.velocity))
                     or (group.joint_targets and group.tip is None)
-                    or (group.keep_target and (group.scalar or group.velocity
-                                               or (group.tip is not None and not group.joint_targets)))
+                    or (group.keep_target and (group.scalar or group.velocity or group.pose_control))
                     or not all(0 <= i < len(self.joint_names) for i in group.indices)):
                 raise ValueError(f"invalid command group: {group.name}")
             if len({self.joint_names[i] for i in group.indices}) != len(group.indices):
@@ -124,24 +128,21 @@ class SimulatorBackend(Protocol):
 
     A backend with a joint group that has a tip has tip_pose(group).
 
-    Optionally, actions lists the ROS actions the backend executes for its devices,
-    and the backend, not the world, knows what each does. An operation is the
-    action's `<device>/<name>`, and a goal crosses as the fields of its messages,
-    or for custom_interfaces/action/Json as the objects they carry, a result's
-    "message" being the action's own:
-    start(operation, goal) begins a goal, given as its Goal's fields, in place of
-    the operation's active one; end(operation, reason) ends the active one at once.
-    A goal also ends the other actions' goals that command its groups.
-    Neither raises for the goal's sake: a goal the backend cannot take ends as it
-    starts. The backend advances its goals in step, where the groups a goal
-    commands take its commands in place of the action's, and reports them in goals:
-    each operation's {"status": None while it executes, then "succeeded" or
-    "aborted", "result" and "feedback": the fields of the action's Result, once it
-    has ended, and of its latest Feedback, or None, "commands": by command group,
-    what the goal commands it, or leaves it commanded once ended; none for a goal
-    that commands no group}. The world takes these as the groups' commands, so a
-    goal and a group's targets replace each other, and a goal's end leaves its
-    groups where the backend puts them.
+    The device inventory, layout and observation methods determine the
+    standard topics. A group with targets=False omits its target topic.
+
+    Optionally, actions lists the ROS actions the backend executes. For each
+    <device>/<name>, the world calls start(operation, goal) and end(operation,
+    reason), and reads goals[operation] after either call and after each step.
+    kinex_sim.core.actions.ActionBackend supplies these through the episode's
+    ActionExecutor. In step, call executor.apply on writable targets before
+    physics and executor.stepped after measurements update.
+
+    Each report gives status (None, then "succeeded" or "aborted"), feedback
+    and result (message fields or None), and commands by group for the next
+    step or final hold. The world replaces goals and topic targets by group.
+    For custom_interfaces/action/Json the fields are the objects the messages
+    carry, with "message" in the result giving the action's own message.
 
     Optionally, services lists the (device, name) pairs of the Json services the
     backend answers for its devices, `<device>/<name>`: call(operation, request)
@@ -152,6 +153,8 @@ class SimulatorBackend(Protocol):
     effort, and efforts() returns each channel's measured effort, in the layout's
     order, NaN where there is none. Optionally, grasped maps a gripper's group to
     whether its fingers hold something now, which its device publishes as `grasped`.
+    Optionally, joint_velocities False keeps velocities out of every joint_state, positions alone, for an
+    evaluator whose policies observe no velocities.
 
     Optionally, camera_rate_hz sets how many times per simulated second a
     subscribed camera renders (default 30), for a simulator whose renders are

@@ -71,7 +71,7 @@ def tree(simulator="robotwin"):
 
 
 def table_path(simulator, task_config):
-    """The table a launch reads (kinex_sim_robotwin.backend.seed_table)."""
+    """The table a launch reads (robotwin_adapter.backend.seed_table)."""
     if simulator == "robotwin" and task_config == "demo_clean":
         return SEEDS
     return ROOT / f"simulators/{simulator}/seeds-{task_config}.json"
@@ -90,7 +90,7 @@ def export(revision, simulator="robotwin"):
     archive = subprocess.run(["git", "-C", str(ROOT / manifest(simulator)["source"]), "archive", revision],
                              capture_output=True, check=True).stdout
     subprocess.run(["tar", "-x", "-C", str(root)], input=archive, check=True)
-    assets = ROOT / f".runtime/{simulator}/assets"  # kinex_sim_robotwin.assets.ARCHIVES
+    assets = ROOT / f".runtime/{simulator}/assets"  # robotwin_adapter.assets.ARCHIVES
     (root / "assets/objects").symlink_to((assets / "objects").resolve())
     shutil.copytree((assets / "embodiments").resolve(), root / "assets/embodiments", copy_function=os.symlink)
     subprocess.run([sys.executable, f"{SIMULATORS[simulator][1]}/update_embodiment_config_path.py"], cwd=root,
@@ -101,7 +101,7 @@ def export(revision, simulator="robotwin"):
 def link_backgrounds(simulator="robotwin"):
     """demo_randomized and Plus's configurations draw backgrounds from assets/background_texture, prepared with a
     Hard or Plus task."""
-    textures = ROOT / f".runtime/{simulator}/assets/background_texture"  # kinex_sim_robotwin.assets.BACKGROUND
+    textures = ROOT / f".runtime/{simulator}/assets/background_texture"  # robotwin_adapter.assets.BACKGROUND
     if not textures.is_dir():
         raise SystemExit(f"prepare a task first (kinex-sim prepare {simulator} --task TASK, a Hard task for "
                          "robotwin): its configurations need the background textures")

@@ -52,7 +52,7 @@ def test_each_finger_ends_at_upstreams_fingertip_centre():
                               for key, value in zip(node.value.keys, node.value.values)})
         copies.append(table)
     assert len(copies) >= 7 and all(table == copies[0] for table in copies)  # the shared base and frozen bases
-    devices = ROOT / "catalog/robots/handson/handson-rokae-wuji/devices"
+    devices = ROOT / "simulators/handson/rigs/handson-rokae-wuji/devices"
     for side in ("right", "left"):
         tips = [f"{side}_finger{n}_tip" for n in range(1, 6)]
         profile = yaml.safe_load((devices / f"{side}_hand/profile.yaml").read_text())

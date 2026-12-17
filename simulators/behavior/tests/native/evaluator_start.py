@@ -10,8 +10,8 @@ import sys
 
 import torch as th
 
-from kinex_sim_behavior.backend import R1ProSim
-from kinex_sim_behavior.environment import boot
+from behavior_adapter.backend import R1ProSim
+from behavior_adapter.environment import boot
 
 boot()
 import omnigibson as og  # noqa: E402

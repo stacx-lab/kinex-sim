@@ -126,38 +126,49 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
             [f"kinex-sim prepare {config['name']}{task_option}"]}
 
 
-def prepare(selection, *, project=None, task=None):
+def prepare(selection, *, project=None, task=None, runtime_only=False, assets_only=False):
+    """Install a simulator, optionally separating the build from asset preparation."""
+    if runtime_only and assets_only:
+        raise ValueError("Select only one preparation stage")
     root, config, selected = preparation_tasks(selection, project, task)
     all_tasks = task is None and selection == config["name"]
     with workspace_lock(root, config["name"]):
         def run(command, **kwargs):
             subprocess.run(list(map(str, command)), cwd=root, stdout=sys.stderr, stderr=sys.stderr,
                            check=True, **kwargs)
-        for environment in dict.fromkeys((config["environment"], native(config)["environment"])):
-            run(["pixi", "install", "--locked", "--manifest-path", root / "pixi.toml",
-                 "-e", environment], env=local_environment(root))
+        if not assets_only:
+            from .source import sync_source
+            for environment in dict.fromkeys((config["environment"], native(config)["environment"])):
+                run(["pixi", "install", "--locked", "--manifest-path", root / "pixi.toml",
+                     "-e", environment], env=local_environment(root))
+            sync_source(root, config, runtime_only)
         python, env = activated(root, config)
-        from .source import sync_source
-        sync_source(root, config)
         # Upstream source and assets are prepared by the interpreter that imports them.
         source_python, source_env = (native_activated(root, config) if config.get("native_environment")
                                      else (python, env))
         command = [source_python, "-m", "kinex_sim.provisioning.source", config["name"], "--project", root]
         if not all_tasks:
             command += ["--task", selected_task(config, selected[0])]
+        if runtime_only:
+            command.append("--runtime-only")
+        if assets_only:
+            command.append("--assets-only")
         run(command, env=source_env)
-        workspace = root / ".workspaces" / config["name"]
-        marker = workspace / "project.json"
-        identity = build_identity(root, config)
-        previous = json.loads(marker.read_text()) if marker.is_file() else None
-        interpreter_marker = workspace / "interpreter.json"
-        old_interpreter = json.loads(interpreter_marker.read_text()) if interpreter_marker.exists() else None
-        if workspace.exists() and (previous != identity or old_interpreter != environment_interpreter(python, env)):
-            print(f"[prepare] rebuilding generated workspace for {config['name']}", file=sys.stderr)
-            shutil.rmtree(workspace)
-        run([python, "-m", "kinex_sim.provisioning.workspace", "--project", root,
-             "--simulator", config["name"]], env=env)
-        marker.write_text(json.dumps(identity, indent=2) + "\n")
+        if not assets_only:
+            workspace = root / ".workspaces" / config["name"]
+            marker = workspace / "project.json"
+            identity = build_identity(root, config)
+            previous = json.loads(marker.read_text()) if marker.is_file() else None
+            interpreter_marker = workspace / "interpreter.json"
+            old_interpreter = json.loads(interpreter_marker.read_text()) if interpreter_marker.exists() else None
+            if workspace.exists() and (previous != identity or old_interpreter != environment_interpreter(python, env)):
+                print(f"[prepare] rebuilding generated workspace for {config['name']}", file=sys.stderr)
+                shutil.rmtree(workspace)
+            run([python, "-m", "kinex_sim.provisioning.workspace", "--project", root,
+                 "--simulator", config["name"]], env=env)
+            marker.write_text(json.dumps(identity, indent=2) + "\n")
+    if runtime_only:
+        return {"simulator": config["name"], "runtime_installed": True, "ready": False}
     result = doctor(selection, project=root, task=task, all_tasks=all_tasks)
     if not result["ready"]:
         raise ValueError("Preparation checks failed: " + "; ".join(result["issues"]))

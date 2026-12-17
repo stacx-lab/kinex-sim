@@ -76,7 +76,7 @@ def world(description):
         "wait": operation(
             f"{WAIT} A command a device refused since the previous reply ends the wait at once with success false; "
             "message names it and why. Once the episode has ended, a wait with seconds left fails and message says "
-            "why.", "service", "input", "/world/wait", "custom_interfaces/srv/Wait", timeout_s=120),
+            "so.", "service", "input", "/world/wait", "custom_interfaces/srv/Wait", timeout_s=120),
         "stop": operation("Cancel the pending wait.", "service", "input", "/world/stop",
                           "std_srvs/srv/Trigger"),
     }
@@ -87,19 +87,20 @@ def world(description):
 
 
 def joint(name, description, joints, home, base, *, tip="flange", model="arm.urdf", pose=None, tip_pose=False,
-          targets=True, effort=None, keep_target=False, tip_links=None):
+          targets=True, effort=None, keep_target=False, tip_links=None, velocities=True):
     """A joint device; tip is its FK/IK link, None for trees such as hands. With pose, a sentence on how its
     controller tracks them, the device takes pose targets of its tip instead of joint targets. With tip_pose, it
     reports its tip's measured pose. Without targets it takes no targets on a topic: its actions command it.
     effort: a sentence on the effort its joint_state carries, starting "Effort". With keep_target its stop keeps
     the applied joint targets, as its backend's keep_target group does. tip_links, for a tree (tip None), names the
-    links that end its chains, such as a hand's fingertips."""
+    links that end its chains, such as a hand's fingertips. Without velocities its joint_state carries positions
+    alone, as its backend's joint_velocities False publishes it."""
     timing = ("with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero "
               "header stamp not in the past, runs")
     ops = {
         "joint_state": operation(
-            "Measured joint positions and velocities in URDF units, stamped at acquisition."
-            + (f" {effort}" if effort else ""),
+            f"Measured joint positions{' and velocities' if velocities else ''} in URDF units, stamped at "
+            "acquisition." + (f" {effort}" if effort else ""),
             "topic", "output", f"/{name}/joint_state", "sensor_msgs/msg/JointState",
             qos(durability="transient_local")),
     }
@@ -482,7 +483,7 @@ def patch(base, target):
     return changes
 
 
-def write_rig(directory, manifest, devices, files=None, configurations=None):
+def write_rig(directory, manifest, devices, files=None, *, configurations=None, adapter=None):
     """devices: name -> profile; files: relative path -> text, for URDFs; configurations: name -> {device:
     profile}, the profiles that differ in each configuration the simulator declares, written as patches of
     devices' profiles to configurations/<name>/profiles.yaml."""
@@ -496,13 +497,13 @@ def write_rig(directory, manifest, devices, files=None, configurations=None):
     for path, text in (files or {}).items():
         (directory / path).write_text(text)
     for configuration, profiles in (configurations or {}).items():
-        write_configuration(directory, configuration, devices, profiles)
+        write_configuration(adapter, configuration, devices, profiles)
 
 
-def write_configuration(directory, name, devices, profiles):
-    """Write configurations/<name>/profiles.yaml under a rig directory: the patches of devices' profiles that
+def write_configuration(adapter, name, devices, profiles):
+    """Write configurations/<name>/profiles.yaml under the adapter: the patches of devices' profiles that
     give profiles, by device."""
-    folder = Path(directory) / "configurations" / name
+    folder = Path(adapter) / "configurations" / name
     folder.mkdir(parents=True, exist_ok=True)
     changes = {device: patch(devices[device], profile) for device, profile in profiles.items()}
     (folder / "profiles.yaml").write_text(yaml_text(changes))

@@ -5,7 +5,7 @@ import pytest
 
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import resolve, selected_task, simulator, tasks
-from kinex_sim_robotwin import assets
+from robotwin_adapter import assets
 
 
 def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig_clean_and_hard():
@@ -85,7 +85,7 @@ def test_every_task_has_the_seeds_upstream_evaluates():
     for eval seed 0, in order, from its first candidate 100000; a launch's seed k is the k-th."""
     import json
     from kinex_sim.catalog import simulator
-    from kinex_sim_robotwin.backend import SEEDS, native_seed
+    from robotwin_adapter.backend import SEEDS, native_seed
     table = json.loads(SEEDS.read_text())
     assert (table["eval_seed"], table["planner"]) == (0, "curobo v0.7.8")
     assert table["source_revision"] == simulator("robotwin")[2]["source_revision"]
@@ -99,7 +99,7 @@ def test_every_task_has_the_seeds_upstream_evaluates():
 
 
 def test_hard_reads_the_seeds_screened_under_its_own_configuration(tmp_path, monkeypatch):
-    from kinex_sim_robotwin import backend
+    from robotwin_adapter import backend
     assert backend.seed_table("demo_randomized").name == "seeds-demo_randomized.json"
     monkeypatch.setattr(backend, "seed_table",
                         lambda task_config="demo_clean", simulator="robotwin": tmp_path / f"{task_config}.json")
@@ -112,7 +112,7 @@ def test_hard_reads_the_seeds_screened_under_its_own_configuration(tmp_path, mon
 def test_scene_context_names_the_objects_and_arm_a_goal_refers_to(tmp_path):
     import json
     from types import SimpleNamespace
-    from kinex_sim_robotwin.backend import scene_context
+    from robotwin_adapter.backend import scene_context
 
     def model(name, identifier, raw, seen):
         folder = tmp_path / "description/objects_description" / name

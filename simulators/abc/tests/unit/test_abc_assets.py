@@ -8,7 +8,7 @@ import urllib.request
 import zipfile
 from types import SimpleNamespace
 import pytest
-from kinex_sim_abc import assets as abc_assets
+from abc_adapter import assets as abc_assets
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import tasks
 from tests.asset_helpers import package, ensure

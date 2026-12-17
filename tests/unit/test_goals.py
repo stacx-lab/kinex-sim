@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kinex_sim.runtime.waits import ENDED
 from kinex_sim.runtime.world import WorldRuntime
 from tests.toy_backend import PairPoseToy
 
@@ -124,7 +125,21 @@ def test_a_newer_goal_a_stop_and_the_episodes_end_end_the_active_goal():
     last, _ = start(runtime, "right", 1., -.5)
     result, _ = wait(runtime, last)
     assert result.done == (True,) and runtime.steps == 3  # the end finished the goal the wait was for
-    assert result.message == "ok; the episode ended because the time limit was reached"
-    assert last == [aborted("the episode ended because the time limit was reached")]
+    assert result.message == f"ok; {ENDED}"
+    assert last == [aborted(ENDED)]
     late, _ = start(runtime, "right", 1., -.5)
-    assert late == [aborted("the episode ended because the time limit was reached")]
+    assert late == [aborted(ENDED)]
+
+
+def test_rejected_goal_does_not_take_another_operations_group():
+    runtime, sim = world()
+    move, _ = start(runtime, "left", 1., -.5)
+    wait(runtime, seconds=.1)
+    home, _ = start(runtime, "left")
+    assert move == [aborted("replaced by a newer goal")]
+    refused = []
+    runtime.start("left/move", {}, lambda status, result: refused.append((status, result)), pytest.fail)
+    assert refused == [("aborted", {"stop_reason": "invalid", "message": "a goal needs a tip pose"})]
+    assert not home and not sim.goals["left/move"]["commands"]
+    wait(runtime, home)
+    assert home == [REACHED]

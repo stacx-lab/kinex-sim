@@ -18,6 +18,13 @@ Launch never downloads assets. Upstream LIBERO is pinned to
 patch. The isolated environment pins robosuite 1.4.0, MuJoCo 3.2.3, NumPy 1.26.4
 and CPU PyTorch 2.5.1.
 
+## External assets
+
+LIBERO bundles its model assets in Git. Normal preparation stores them in
+`.runtime/assets/libero/assets` or under `KINEX_SIM_ASSET_ROOT/libero/assets`.
+On a fresh runtime-only build, sparse checkout and a filtered clone omit this
+model tree. The asset stage links the shared copy into the generated runtime.
+
 ## Graph
 
 Every interface runs on the single `world` node; names match the devices of
@@ -44,6 +51,11 @@ flowchart LR
 ```
 
 ## Arm and gripper
+
+The [standard controller](../simulators/libero/libero_adapter/configurations/basic/configuration.py)
+and [OSC controller](../simulators/libero/libero_adapter/configurations/osc/configuration.py)
+define their own initialization and arm targets. All five [rigs](../simulators/libero/rigs/)
+use the same OSC profile patch, preserving each rig's calibrated arm base.
 
 `arm/joint_target` takes a `trajectory_msgs/msg/JointTrajectory` naming
 `robot0_joint1` through `robot0_joint7` once each, with position-only points in

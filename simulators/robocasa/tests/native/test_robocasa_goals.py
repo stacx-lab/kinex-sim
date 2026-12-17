@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 
 from kinex_sim.core import CommandBuffer
-from kinex_sim_robocasa import goals as G
-from kinex_sim_robocasa.backend import RoboCasaSim
+from kinex_sim.runtime.world import WorldRuntime
+from robocasa_adapter.configurations.hexashell import parameters as G, motion
+from robocasa_adapter.backend import RoboCasaSim
 
 
 class World:
@@ -50,18 +51,19 @@ def world():
 
 def test_every_actuator_takes_goals_and_no_targets(world):
     sim = world.sim
-    assert [f'{a.device}/{a.name}' for a in sim.actions] == list(G.Goals.OPERATIONS)
+    assert [f'{a.device}/{a.name}' for a in sim.actions] == [
+        'arm/move', 'arm/push', 'gripper/grasp', 'gripper/release', 'base/drive', 'torso/move']
     assert all(a.type == 'custom_interfaces/action/Json' for a in sim.actions)
     assert not any(group.targets for group in sim.layout.groups)
     assert {d.name: d.kind for d in sim.devices} == {
         'arm': 'joint', 'gripper': 'gripper', 'torso': 'joint', 'base': 'locomotion', 'camera_wrist': 'rgbd'}
-    # The goals configuration serves its own three goals, and the standard devices, basic by name, none.
-    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=(), configuration='goals').actions] == [
+    # The handcrafted configuration serves its own three goals, and the standard devices, basic by name, none.
+    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=(), configuration='handcrafted').actions] == [
         'arm/move', 'gripper/grasp', 'gripper/release']
     assert RoboCasaSim(cameras=(), configuration='basic').actions == RoboCasaSim(cameras=()).actions == ()
     # gripper/tcp is the grip site upstream's OSC tracks, and base/odom the frame the base's joints are read in.
     assert np.allclose(sim.tcp_in_site, np.eye(4), atol=1e-9)
-    assert np.allclose(sim._goals.base.pose(), sim.state()[0][-3:], atol=1e-9)
+    assert np.allclose(sim.executor.base.pose(), sim.state()[0][-3:], atol=1e-9)
     # The depth image is registered to the image, in metres.
     depth = sim.render_depth('robot0_eye_in_hand')
     assert depth.shape == (256, 256) and np.isfinite(depth).all() and depth.max() > 0
@@ -72,12 +74,12 @@ def test_the_library_states_the_elbow_and_the_torque_limits_the_goals_measure(wo
     measure: they are the ones the goals take from the model."""
     import ast
     from kinex_sim.project import project_root
-    source = (project_root() / 'catalog/robots/robocasa/robocasa-panda-omron/configurations/hexashell/lib/kitchen.py')
+    source = (project_root() / 'simulators/robocasa/robocasa_adapter/configurations/hexashell/workspace/lib/kitchen.py')
     stated = {node.targets[0].elts[0].id: [ast.literal_eval(v) for v in node.value.elts]
               for node in ast.parse(source.read_text()).body if isinstance(node, ast.Assign)
               and isinstance(node.targets[0], ast.Tuple) and node.targets[0].elts[0].id == 'ELBOW_STRAIGHT'}
     straight, limits = stated['ELBOW_STRAIGHT']
-    arm = world.sim._goals.arm
+    arm = world.sim.executor.arm
     assert straight == pytest.approx(arm.elbow.straight, abs=2e-3) and list(limits) == list(arm.torque_max)
 
 
@@ -141,7 +143,7 @@ def test_a_pose_out_of_reach_stops_the_arm_before_its_elbow_straightens(world):
     # The arm gave way and holds: its elbow is still bent, and no motor strains.
     assert result['elbow_bend_rad'] > G.STRETCH_STOP
     world.step(5)
-    assert not sim._goals.arm.straining() and sim._goals.arm.routine is None
+    assert not sim.executor.arm.straining() and sim.executor.arm.routine is None
     assert world.run('arm/move', {'pose': home.tolist()})['stop_reason'] == 'reached'
 
 
@@ -161,12 +163,20 @@ def test_a_newer_goal_and_an_end_stop_the_goal_where_the_hand_is(world):
     assert .005 < np.linalg.norm(stopped[:3] - home[:3]) < .14
     world.step(15)  # it holds near where it was stopped, coasting to rest
     assert np.linalg.norm(sim.tcp_pose()[:3] - stopped[:3]) < .03
-    # A push takes the arm from a move: the arm has one goal at a time.
-    sim.start('arm/move', {'pose': home.tolist()})
-    world.step(2)
-    sim.start('arm/push', {'center': [float(v) for v in home[:3] + (.3, 0., 0.)], 'angle_rad': .2})
-    assert sim._goals.arm_operation == 'arm/push'
-    sim.end('arm/push', 'stopped')
+    # Alternating actions must complete the previous client exactly once and retire its feedback.
+    runtime = WorldRuntime(sim, 'stepped', lambda: None)
+    completed = []
+    move = {'pose': home.tolist()}
+    push = {'center': (home[:3] + (.3, 0., 0.)).tolist(), 'angle_rad': .2}
+    for operation, goal in [('arm/move', move), ('arm/push', push), ('arm/move', move)]:
+        runtime.start(operation, goal,
+                      lambda status, result, op=operation: completed.append((op, status, result['message'])),
+                      lambda feedback: None)
+        assert list(runtime.goals) == [operation]
+        assert sim.executor.arm.routine is sim.executor.active[operation]
+        world.step(2)
+    assert completed == [(op, 'aborted', 'replaced by a newer goal') for op in ('arm/move', 'arm/push')]
+    runtime.end('arm/move', 'stopped')
     assert world.run('arm/move', {'pose': home.tolist()})['stop_reason'] == 'reached'
 
 
@@ -247,10 +257,10 @@ def test_the_base_drives_to_poses_and_round_points_and_stops_at_what_blocks_it(w
 
 def test_the_arm_reports_its_motor_torques(world):
     sim = world.sim
-    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=(), configuration='goals').effort_groups == ()
+    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=(), configuration='handcrafted').effort_groups == ()
     efforts = sim.efforts()
     assert efforts.shape == (len(sim.layout.joint_names),) and np.isnan(efforts[7:]).all()
-    arm = sim._goals.arm
+    arm = sim.executor.arm
     assert np.all(np.abs(efforts[:7]) <= arm.torque_max) and np.abs(efforts[:7]).max() > 1  # it holds its weight
     assert list(arm.torque_max) == [80., 80., 80., 80., 80., 12., 12.]
 
@@ -258,20 +268,20 @@ def test_the_arm_reports_its_motor_torques(world):
 def test_paths_run_rest_to_rest_within_the_arm_speeds():
     start, goal = np.eye(4), np.eye(4)
     goal[:3, 3] = (.3, 0., 0.)
-    goal[:3, :3] = G.rotation([0., 0., math.pi / 2])
-    path = G.path_through(start, [goal])
+    goal[:3, :3] = motion.rotation([0., 0., math.pi / 2])
+    path = motion.path_through(start, [goal])
     steps = np.linalg.norm(np.diff([start[:3, 3], *(pose[:3, 3] for pose in path)], axis=0), axis=1)
-    turns = [G.turn_between(a[:3, :3], b[:3, :3]) for a, b in zip([start, *path], path)]
+    turns = [motion.turn_between(a[:3, :3], b[:3, :3]) for a, b in zip([start, *path], path)]
     assert np.allclose(path[-1], goal) and steps.max() <= G.ARM_SPEED * G.DT + 1e-9
     assert max(turns) <= G.ARM_TURN * G.DT + 1e-9 and steps[0] < steps.max() / 2 and steps[-1] < steps.max() / 2
-    assert len(G.path_through(start, [goal], speed=.05)) > 3 * len(path)
+    assert len(motion.path_through(start, [goal], speed=.05)) > 3 * len(path)
     # Through a pose and back is one motion that ends where it began.
     there = np.eye(4)
     there[:3, 3] = (.1, 0., 0.)
-    both = G.path_through(start, [there, start])
+    both = motion.path_through(start, [there, start])
     assert np.allclose(both[-1], start) and max(pose[0, 3] for pose in both) == pytest.approx(.1, abs=.01)
-    assert G.path_through(start, [start]) == []
+    assert motion.path_through(start, [start]) == []
     # Where the way leaves the elbow little room, it slows to SLOWEST of the speed.
-    slow = G.path_through(start, [there], room=lambda pose: G.SLOWEST_ROOM)
-    assert len(slow) > len(G.path_through(start, [there]))
+    slow = motion.path_through(start, [there], room=lambda pose: G.SLOWEST_ROOM)
+    assert len(slow) > len(motion.path_through(start, [there]))
     assert np.linalg.norm(slow[len(slow) // 2][:3, 3] - slow[len(slow) // 2 - 1][:3, 3]) <= G.SLOWEST * G.ARM_SPEED * G.DT + 1e-9

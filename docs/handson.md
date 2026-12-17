@@ -22,10 +22,11 @@ hyphens, such as `handson/eval-flex02-fold-towel-twice`.
 ## Native worker, source and assets
 
 The world node runs in the `handson` environment (the shared ROS environment) and proxies
-`kinex_sim_handson.backend.HandsOnSim`, which runs on the main thread of a worker in
+`handson_adapter.backend.HandsOnSim`, which runs on the main thread of a worker in
 `handson-native`: Python 3.11, Isaac Sim 5.1, CUDA 12.8 torch 2.7 and Isaac Lab's direct
 requirements, the pins `robodojo-native` shares, plus HandsOn's own. As for RoboDojo, the
 worker sees one GPU, the first in `CUDA_VISIBLE_DEVICES`, and renders on its Vulkan device.
+See [Isaac Sim 5.1 startup](README.md#isaac-sim-51-startup) for the optional RTX workaround on the L40S host.
 
 HandsOn bundles its robot, task and rendering assets in git, so nothing is downloaded:
 preparation clones upstream (6.5 GB with history), exports it into `.runtime/handson`
@@ -82,7 +83,7 @@ the `eval_flex` tasks keep their native durations), from 222 steps (`t19`) to 72
 
 Success is upstream's `succeed` at each step. The evaluator ends a trial at its first
 outcome (`evaluation/rollout.py`), and so does a run launched with `--early-stop`: at a
-success, or at a task failure, whose cause the wait reply and the record name:
+success, or at a task failure, whose cause the record names:
 - `native_failed`, with the native info that explains it, such as
   `native_failed: ycb01_failure_reason=ball_or_hand_touched_gate`: 38 tasks have failure
   predicates, from a dropped object or a forbidden contact to a step order violated or a
@@ -175,12 +176,22 @@ policy transports, not through Kinex-Sim.
 
 ## Devices
 
+Palm poses, hand joint targets and camera operations are defined in the
+[standard configuration](../simulators/handson/handson_adapter/configurations/basic/).
+The [rig data](../simulators/handson/rigs/) supplies measured frames, profiles and URDFs for setup.
+
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
 | `right_arm`, `left_arm` | `<arm>/joint_state`, `<arm>/pose_target`, `<arm>/pose_state`, `<arm>/stop` |
 | `right_hand`, `left_hand` | `<hand>/joint_state`, `<hand>/joint_target`, `<hand>/stop` |
 | `head_camera`, `left_camera`, `right_camera` | `<camera>/image`, `<camera>/camera_info` |
+
+Upstream's leaderboard lets a policy observe the three images, the measured 52-D state (each
+palm's position and rotation, each hand's 20 joints) and the instruction
+(`leaderboard/README.md`, rule 5), so every `joint_state` carries positions alone, without
+velocities or efforts. The arms' seven joint positions are the one state beyond it: Kinex
+places the arm links, and on them each palm, hand and wrist camera, from them.
 
 Arms are commanded as upstream's EEF52 actions command them: by the pose of the palm,
 `<side>_palm_link`, the arm's tip link `palm`. A `pose_target` is a
@@ -221,8 +232,10 @@ which predate the hold, and the five Core tasks upstream exempts from it (`t11`,
 
 Hands are `joint` devices of 20 joints, `<side>_finger1_joint1`..`<side>_finger5_joint4`.
 The order is finger-major from the thumb, the order of EEF52's hand20 values. Targets are
-absolute joint positions in radians that pass through the native hand path, including its
-target slewing. A hand's stop keeps the finger targets applied so far (the reset posture
+absolute joint positions in radians, handed to upstream unchanged at each step; its PhysX path
+sets them as the finger drives' targets at once, except in `eval_flex01`, which spreads each step's
+change over its substeps. The drives are the task's own ([known issues](handson-known-issues.md),
+12.3). A hand's stop keeps the finger targets applied so far (the reset posture
 before the first command), as a gripper's keeps its grip under Kinex's grip contract: fingers
 stalled on an object sit short of their targets, so holding their measured posture would loosen
 the grasp, and Kinex stops every device a failed invocation commanded. The rig
@@ -259,7 +272,7 @@ evaluator's for the task and seed:
 
 `kinex-sim setup handson/TASK --seed K` exports the workspace of that task and seed: the rig
 with each camera's intrinsics and drawn mount, and in the five held tasks the left arm and
-hand without commands (`kinex_sim_handson.workspace`, from upstream's camera contracts
+hand without commands (`handson_adapter.configurations.basic.workspace`, from upstream's camera contracts
 without Isaac; it needs `kinex-sim prepare handson`). The catalog rig itself holds the
 default profile at nominal mounts.
 

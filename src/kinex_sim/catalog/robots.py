@@ -1,30 +1,17 @@
-"""Export the Kinex workspace of a task and seed from the robot catalog, without importing ROS or simulators.
+"""Discover measured rigs and export an offline Kinex workspace.
 
-Each robot is a complete workspace skeleton whose profiles carry its calibration; it may also ship Kinex
-workspace content (SHIPPED) for its standard devices. Files shared by several robots are symlinks; export copies
-their content.
-
-A simulator that declares configurations in its manifest, alternative device sets such as RoboDojo's RGB-D
-cameras, gives each of its rigs a `configurations/<name>/` directory: its optional `profiles.yaml` holds
-profile changes by device, and its SHIPPED directories are the content that configuration ships, in place of the
-rig's.
-
-A simulator whose devices differ by task or seed, such as HandsOn's cameras, names a `workspace` hook in its
-manifest: "module:function" under its python_path, called with its runtime directory, the native task, the
-seed and the robot's profiles by device, which returns profile changes by device.
-
-Profile changes are JSON merge patches (see merge).
+A simulator owns its rigs, plus a directory per device configuration in its adapter.
+Read fresh rig profiles, merge the selected configuration, then apply the task and
+seed hook to that result. Only workspace content is copied from the adapter.
 """
-import importlib
 from pathlib import Path
 import json
 import shutil
-import sys
 import tempfile
 
 import yaml
 
-from kinex_sim.catalog import check_configuration, resolve, yaml_text
+from kinex_sim.catalog import adapter_hook, check_configuration, resolve, simulator, yaml_text
 from kinex_sim.project import project_root
 from kinex_sim.runs.domains import check_domain
 
@@ -35,8 +22,14 @@ IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc")
 
 
 def list_robots(project=None):
-    root = project_root(project) / "catalog/robots"
-    return sorted(str(file.parent.relative_to(root)) for file in root.glob("*/*/workspace.yaml"))
+    root = project_root(project) / "simulators"
+    return sorted(f"{path.parents[2].name}/{path.parent.name}"
+                  for path in root.glob("*/rigs/*/workspace.yaml"))
+
+
+def rig_directory(root, identifier):
+    name, rig = identifier.split("/")
+    return root / "simulators" / name / "rigs" / rig
 
 
 def merge(profile, changes):
@@ -62,23 +55,28 @@ def apply(profiles, changes, source):
 
 
 def configuration_directory(root, identifier, configuration):
-    """A robot's directory for a configuration of its simulator; None for its standard devices."""
-    if configuration is None:
-        return None
-    directory = root / "catalog/robots" / identifier / "configurations" / configuration
+    """Resolve the device set without importing the simulator or its native dependencies."""
+    name, _ = identifier.split("/")
+    _, folder, manifest = simulator(name, root)
+    selected = check_configuration(manifest, configuration) or "basic"
+    directory = folder / manifest["ros_package"] / "configurations" / selected
     if not directory.is_dir():
-        raise ValueError(f"robot {identifier} has no configuration {configuration!r}")
+        raise ValueError(f"robot {identifier} has no configuration {selected!r}")
     return directory
 
 
 def catalog_profiles(root, identifier, configuration=None):
     """A catalog robot's device profiles by device name, in a configuration of its simulator."""
-    devices = root / "catalog/robots" / identifier / "devices"
-    profiles = {path.parent.name: yaml.safe_load(path.read_text()) for path in sorted(devices.glob("*/profile.yaml"))}
-    overlay = configuration_directory(root, identifier, configuration)
-    if overlay is not None and (overlay / "profiles.yaml").is_file():
-        apply(profiles, yaml.safe_load((overlay / "profiles.yaml").read_text()) or {},
-              f"configuration {configuration!r}")
+    return _profiles(rig_directory(root, identifier), configuration_directory(root, identifier, configuration))
+
+
+def _profiles(rig, selected):
+    """Load a fresh copy for each export so task and seed changes stay local to the episode."""
+    profiles = {path.parent.name: yaml.safe_load(path.read_text())
+                for path in sorted((rig / "devices").glob("*/profile.yaml"))}
+    patch = selected / "profiles.yaml"
+    if patch.is_file():
+        apply(profiles, yaml.safe_load(patch.read_text()) or {}, f"configuration {selected.name!r}")
     return profiles
 
 
@@ -87,25 +85,16 @@ def changes(root, config, task, seed, profiles=None):
     catalog profiles); none without a workspace hook."""
     if not config.get("workspace"):
         return {}
-    module, function = config["workspace"].split(":")
-    path = str(root / config["python_path"])
-    added = path not in sys.path
-    if added:
-        sys.path.insert(0, path)
-    try:
-        hook = getattr(importlib.import_module(module), function)
-    finally:
-        if added:
-            sys.path.remove(path)
+    hook = adapter_hook(root, config, "workspace")
     return hook(root / ".runtime" / config["name"], task["native_task"], seed,
                 catalog_profiles(root, task["robot"]) if profiles is None else profiles)
 
 
 def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, configuration=None):
-    """The workspace a launch of the same task, seed and configuration serves, every device loaded (Kinex activates
-    loaded devices when it starts): the task's robot in that
-    configuration, with its simulator's profile changes for that task and seed and the content that configuration
-    ships. The seed defaults as a launch's does."""
+    """Export the devices and client files for the requested task, seed and configuration.
+
+    Resolve the seed as launch does. Mark all devices loaded so Kinex activates them at startup.
+    """
     check_domain(domain_id)
     root, config, task = resolve(selection, project)
     configuration = check_configuration(config, configuration)
@@ -113,10 +102,10 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
     identifier = task["robot"]
     if identifier not in list_robots(root):
         raise ValueError(f"task {task['id']} names an unknown robot {identifier!r}")
-    rig = root / "catalog/robots" / identifier
-    # The content the standard devices ship, or the configuration's own.
-    source = configuration_directory(root, identifier, configuration) or rig
-    profiles = catalog_profiles(root, identifier, configuration)
+    rig = rig_directory(root, identifier)
+    selected = configuration_directory(root, identifier, configuration)
+    source = selected / "workspace"
+    profiles = _profiles(rig, selected)
     apply(profiles, changes(root, config, task, seed, profiles), f"{config['name']}'s workspace hook")
     exported = ["workspace.yaml", "devices", *(name for name in SHIPPED if (source / name).is_dir())]
     target = Path(directory or Path.cwd()).resolve() / ".kinex"

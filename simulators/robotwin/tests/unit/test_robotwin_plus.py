@@ -27,7 +27,7 @@ def test_plus_catalogs_every_task_under_each_configuration_with_robotwin_limits(
 
 
 def test_plus_mounts_background_textures_and_reads_its_own_seed_tables():
-    from kinex_sim_robotwin import assets, backend
+    from robotwin_adapter import assets, backend
     for name in ("adjust-bottle-aloha-agilex-clean", "adjust-bottle-aloha-agilex-vision-noise"):
         assert set(assets.packs(name, "robotwin-plus")[1]) == {"embodiments", "objects", "background_texture"}
     assert set(assets.packs("adjust_bottle")[1]) == {"embodiments", "objects"}
@@ -41,7 +41,7 @@ def test_plus_mounts_background_textures_and_reads_its_own_seed_tables():
 @pytest.mark.parametrize("mode,pool", [("seen", ["seen a", "seen b"]),
                                        ("language_plus", ["r1", "r2", "r3"]), ("r2", ["r2"])])
 def test_plus_draws_its_evaluation_instruction_pool(tmp_path, monkeypatch, mode, pool):
-    from kinex_sim_robotwin.plus import RoboTwinPlusSim
+    from robotwin_adapter.plus import RoboTwinPlusSim
     language = SimpleNamespace(
         generate_episode_descriptions=lambda task, infos, count: [{"seen": ["seen a", "seen b"]}],
         load_plus_instructions=lambda task: {"r1_distraction": ["r1"], "r2_commonsense": ["r2"],

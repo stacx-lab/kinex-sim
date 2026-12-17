@@ -5,12 +5,15 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from robodojo_adapter import move
+from robodojo_adapter.configurations.hexashell import controller as G
+from robodojo_adapter.configurations.hexashell import kinematics as H
+from robodojo_adapter.configurations.hexashell.arm import held_way
+from robodojo_adapter.configurations.hexashell.configuration import configuration
+from robodojo_adapter.configurations.hexashell.gripper import finger_gap
+from robodojo_adapter.configurations.hexashell.parameters import STOP_LAG_M
 
-from kinex_sim_robodojo import hexa as H
-from kinex_sim_robodojo import hexa_goals as G
-from kinex_sim_robodojo import move
-
-URDF = Path(__file__).resolve().parents[4] / "catalog/robots/robodojo/robodojo-arx-x5/devices/left_arm/arm.urdf"
+URDF = Path(__file__).resolve().parents[4] / "simulators/robodojo/rigs/robodojo-arx-x5/devices/left_arm/arm.urdf"
 JOINTS = H.urdf_joints(URDF, [f"joint{i}" for i in range(1, 7)])
 TABLE = .765
 
@@ -30,6 +33,7 @@ class Station:
         self.grip = dict.fromkeys(G.SIDES, 1.)
         self.width = dict.fromkeys(G.SIDES, 0.)
         self.floor = {}
+        self.configuration = configuration
         self.arms = G.Arms(self, {side: chain(side) for side in G.SIDES})
 
     def joints(self, side):
@@ -185,7 +189,7 @@ def test_an_arm_that_meets_something_stops_and_says_which_way_it_was_held():
     station.floor["left"] = .86  # something under the hand
     down = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .78), 90, 0)})
     assert down["stop_reason"] == "stalled" and down["sent"] < down["planned"] and down["held"] == "up"
-    assert down["fingertips_resting"] and down["lag_m"] > G.STOP_LAG_M
+    assert down["fingertips_resting"] and down["lag_m"] > STOP_LAG_M
     assert station.arms.tcp("left")[2, 3] >= .86 - 1e-9
     # It holds where it stopped, not pushing on: its command is where it is.
     assert np.allclose(station.arms.command["left"], station.q["left"])
@@ -193,8 +197,8 @@ def test_an_arm_that_meets_something_stops_and_says_which_way_it_was_held():
     press = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .84), 90, 0), "contact": True})
     assert press["stop_reason"] == "blocked" and press["sent"] == press["planned"] and press["contact"]
     assert station.arms.goals["left_arm/move"]["status"] == "succeeded"
-    assert G.held_way([0, 0, -.02], [0, 0, -.1]) == "up" and G.held_way([0, 0, .02], [0, 0, .1]) == "down"
-    assert G.held_way([.02, 0, 0], [.1, 0, 0]) == "back" and G.held_way([0, .02, 0], [.1, 0, 0]) == "sideways"
+    assert held_way([0, 0, -.02], [0, 0, -.1]) == "up" and held_way([0, 0, .02], [0, 0, .1]) == "down"
+    assert held_way([.02, 0, 0], [.1, 0, 0]) == "back" and held_way([0, .02, 0], [.1, 0, 0]) == "sideways"
 
 
 def test_a_gripper_is_judged_by_its_reading_and_a_slip_stops_the_carry():
@@ -206,7 +210,7 @@ def test_a_gripper_is_judged_by_its_reading_and_a_slip_stops_the_carry():
     station.width["left"] = .3  # something between the fingers: the reading stops on it
     caught = station.run("left_gripper/grasp", {})
     assert caught["holding"] and caught["reading"] == pytest.approx(.3) and not caught["fingers_blocked"]
-    assert caught["width_m"] == pytest.approx(G.finger_gap(.3, True)) and station.arms.carrying("left")
+    assert caught["width_m"] == pytest.approx(finger_gap(.3, True)) and station.arms.carrying("left")
     assert station.arms.commands()["left_gripper"] == [0.]  # it keeps squeezing
     lifted = station.run("left_arm/move", {"pose": station.pose("left", (-.2, -.2, .90), 90, 0)})
     assert lifted["stop_reason"] == "reached" and lifted["holding"] and not lifted["dropped"]
@@ -287,6 +291,57 @@ def test_a_goal_ended_holds_the_arm_where_it_is():
     for _ in range(5):
         station.step()
     assert np.allclose(station.q["left"], at)
-    assert list(station.arms.OPERATIONS)[:4] == ["left_arm/move", "left_arm/home", "left_gripper/grasp",
-                                                 "left_gripper/release"]
-    assert station.arms.SERVICES == ("left_arm/plan", "right_arm/plan")
+
+
+@pytest.mark.parametrize("replacement", ["home", "move"])
+def test_replacing_an_arm_goal_preserves_the_first_command(replacement):
+    station = Station()
+    arms = station.arms
+    move = {"pose": station.pose("left", (-.2, -.2, .85), 90, 0)}
+    arms.start("left_arm/move", move)
+    for _ in range(4):
+        station.step()
+    arms.start("left_arm/home", {"unexpected": True})
+    assert arms.goals["left_arm/home"]["result"]["stop_reason"] == "invalid"
+    assert "left_arm/move" in arms.active
+    old, new = "left_arm/move", "left_arm/home"
+    if replacement == "move":
+        arms.start(new, {})
+        station.step()
+        old, new = new, old
+    assert old in arms.active
+    arms.start(new, move if replacement == "move" else {})
+    first = arms.goals[new]["commands"]["left_arm"].copy()
+    arms.end(old, "replaced by a newer goal")  # the world settles the old goal
+    assert arms.goals[old]["status"] == "aborted"
+    assert not np.allclose(first, station.joints("left"))
+    assert arms.commands()["left_arm"] == pytest.approx(first)
+
+
+def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkeypatch):
+    from robodojo_adapter.backend import RoboDojoSim
+    from robodojo_adapter.native.environment import Environment
+
+    # Supply the native measurements, leaving the real configuration, URDF loader and dispatch in place.
+    sim = RoboDojoSim(configuration="hexashell")
+    monkeypatch.setattr(Environment, "reset", lambda *args: None)
+    monkeypatch.setattr(Environment, "urdf", URDF)
+    monkeypatch.setattr(sim, "joint_names", lambda side: [f"joint{i}" for i in range(1, 7)])
+    monkeypatch.setattr(sim, "arm_base", lambda side: chain(side).base)
+    monkeypatch.setattr(sim, "joints", lambda side: np.zeros(6))
+    readings = {"left": 1., "right": 1.}
+    monkeypatch.setattr(sim, "reading", readings.get)
+    sim.reset(sim.default_task, 0)
+    initial = sim.executor
+    goal = {"pose": Station().pose("left", (-.2, -.2, .85), 90, 0)}
+    assert sim.call("left_arm/plan", goal)["reachable"] and not sim.goals
+    sim.start("left_gripper/grasp", {})
+    readings["left"] = .3
+    for _ in range(3):
+        sim.executor.stepped()
+    assert sim.goals["left_gripper/grasp"]["result"]["holding"]
+    assert sim.grasped == {"left_gripper": True, "right_gripper": False}
+
+    sim.reset(sim.default_task, 1)
+    assert sim.executor is not initial and not sim.goals
+    assert sim.grasped == {"left_gripper": False, "right_gripper": False}

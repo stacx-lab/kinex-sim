@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from kinex_sim_bidex.backend import BiDexSim
+from bidex_adapter.backend import BiDexSim
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt
 
 pytestmark = requires_kinex

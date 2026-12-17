@@ -1,0 +1,96 @@
+name: right_hand
+runtime:
+  domain_id: 0
+  nodes: []
+  ready_timeout_s: 30
+operations:
+  joint_state:
+    description: Measured joint positions in URDF units, stamped at acquisition.
+    transport: topic
+    direction: output
+    endpoint: /right_hand/joint_state
+    type: sensor_msgs/msg/JointState
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: transient_local
+    timeout_s: 10
+  joint_target:
+    description: Position trajectory naming every joint once, without velocities, accelerations or effort, with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero header stamp not in the past, runs linearly from the current target and replaces the active command. One that is malformed or leaves the joint limits is refused, which the world's next wait reply reports.
+    transport: topic
+    direction: input
+    endpoint: /right_hand/joint_target
+    type: trajectory_msgs/msg/JointTrajectory
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+  stop:
+    description: Stop motion and keep the joint targets applied so far, so a held object stays held; before the first command, hold the starting posture.
+    transport: service
+    direction: input
+    endpoint: /right_hand/stop
+    type: std_srvs/srv/Trigger
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+loaded: true
+meta:
+  created_at: '2026-10-24T00:00:00Z'
+  updated_at: '2026-10-24T00:00:00Z'
+type: joint
+description: Wuji 20-joint right hand; finger1 is the thumb and finger5 the little finger. Each finger ends at right_finger<n>_tip, its fingertip centre, about 2 mm inside the end of the fingertip and turned as its distal link.
+source: introspected
+calibrated_at: null
+method: introspection
+model:
+  format: urdf
+  path: hand.urdf
+  base_link: base_link
+  tip_links:
+  - right_finger1_tip
+  - right_finger2_tip
+  - right_finger3_tip
+  - right_finger4_tip
+  - right_finger5_tip
+limits: native
+home:
+  right_finger1_joint1: 0.0475
+  right_finger1_joint2: 0.0
+  right_finger1_joint3: 0.0
+  right_finger1_joint4: 0.0
+  right_finger2_joint1: 0.0
+  right_finger2_joint2: 0.0
+  right_finger2_joint3: 0.0
+  right_finger2_joint4: 0.0
+  right_finger3_joint1: 0.0
+  right_finger3_joint2: 0.0
+  right_finger3_joint3: 0.0
+  right_finger3_joint4: 0.0
+  right_finger4_joint1: 0.0
+  right_finger4_joint2: 0.0
+  right_finger4_joint3: 0.0
+  right_finger4_joint4: 0.0
+  right_finger5_joint1: 0.0
+  right_finger5_joint2: 0.0
+  right_finger5_joint3: 0.0
+  right_finger5_joint4: 0.0
+stop:
+  behavior: hold
+  affected_devices:
+  - right_hand
+frames:
+  base:
+    translation_m:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation_xyzw:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+    parent: right_arm:palm

@@ -9,10 +9,10 @@ ros_source = "simulators/robotwin"
 robot_namespace = "robotwin"
 # RoboTwin Plus is a source tree, not an installable package; the backend imports it in place.
 install = []
-asset_preparer = "kinex_sim_robotwin.assets:prepare_plus"
-asset_checker = "kinex_sim_robotwin.assets:check_plus_task"
+asset_preparer = "robotwin_adapter.assets:prepare_plus"
+asset_checker = "robotwin_adapter.assets:check_plus_task"
 default_task = "handover-block-aloha-agilex-clean"
-ros_package = "kinex_sim_robotwin"
+ros_package = "robotwin_adapter"
 environment = "robotwin"
 task_catalog = "tasks.toml"
 # Every native task appears under each of Plus's eight configurations: launches name the catalog task.

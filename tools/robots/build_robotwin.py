@@ -1,4 +1,4 @@
-"""Measure the RoboTwin ALOHA AgileX rig and write catalog/robots/robotwin/robotwin-aloha-agilex.
+"""Measure the RoboTwin ALOHA AgileX rig and write simulators/robotwin/rigs/robotwin-aloha-agilex.
 
 Chains come from the embodiment URDF; mounts, wrist cameras and the TCP are
 measured in the live SAPIEN scene. Run after `kinex-sim prepare robotwin`:
@@ -11,7 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "simulators/robotwin"), str(Path(__file__).parent)]
 
 import rigs  # noqa: E402
-from kinex_sim_robotwin.backend import OPTICAL, RoboTwinSim, pose_matrix, runtime  # noqa: E402
+from robotwin_adapter.backend import RoboTwinSim, runtime  # noqa: E402
+from robotwin_adapter.configurations.basic.configuration import OPTICAL, pose_matrix  # noqa: E402
 
 PREFIX = {"left": "fl", "right": "fr"}
 
@@ -81,7 +82,7 @@ def main():
         rigs.pose_frame("world:base", optical), (camera.get_near(), camera.get_far()))
     order = ["world", "left_arm", "left_gripper", "right_arm", "right_gripper",
              "head_camera", "left_camera", "right_camera"]
-    rigs.write_rig(ROOT / "catalog/robots/robotwin/robotwin-aloha-agilex",
+    rigs.write_rig(ROOT / "simulators/robotwin/rigs/robotwin-aloha-agilex",
                    rigs.workspace("robotwin-aloha-agilex", "RoboTwin ALOHA AgileX", "arm",
                                   "ALOHA AgileX (dual ARX5)"),
                    {name: devices[name] for name in order}, files)

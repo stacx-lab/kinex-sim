@@ -43,9 +43,8 @@ def test_round_trip_keeps_layout_state_and_errors():
         sim.reset("toy", 3, False)
         assert sim.max_steps is None and sim.seed == 3 and not sim.done
         assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the reset's, proxied again
-        with pytest.raises(WorkerError, match="AttributeError") as error:
+        with pytest.raises(WorkerError, match="AttributeError"):
             sim.native("missing_method")
-        assert error.value.kind == "AttributeError"
     finally:
         sim.close()
     assert sim._process.returncode == 0
@@ -71,9 +70,9 @@ def test_scene_options_reach_the_native_reset():
     try:
         sim.reset("toy", 3, False, layout=4)
         assert sim.seed == 3 and sim.native("measures") == {"layout": 4}
-        with pytest.raises(WorkerError, match="TypeError") as error:
+        with pytest.raises(WorkerError, match="TypeError"):
             sim.reset("toy", 3, False, style=2)  # a keyword the backend does not declare
-        assert error.value.kind == "TypeError" and sim.native("measures") == {"layout": 4}
+        assert sim.native("measures") == {"layout": 4}
     finally:
         sim.close()
 
@@ -163,3 +162,23 @@ def test_worker_dies_with_its_proxy_process():
             return
         time.sleep(.05)
     raise AssertionError("worker outlived its proxy process")
+
+
+def test_action_reports_cross_the_worker_boundary_and_reset_clears_them():
+    class PairWorker(WorkerBackend):
+        target = "tests.toy_backend:PairPoseToy"
+
+    sim = PairWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)))
+    try:
+        sim.start("left/move", {"x": .7, "y": -.5})
+        assert sim.goals["left/move"]["feedback"]["x"] == pytest.approx(.6)
+        sim.step(sim.state()[0])
+        sim.end("left/move", "canceled")
+        report = sim.goals["left/move"]
+        assert report["status"] == "aborted" and report["result"]["message"] == "canceled"
+        assert report["commands"]["left"] == pytest.approx([.6, -.5])
+        sim.start("right/move", {"x": 1., "y": -.5})
+        sim.reset("toy", 1, False)
+        assert sim.goals == {}
+    finally:
+        sim.close()

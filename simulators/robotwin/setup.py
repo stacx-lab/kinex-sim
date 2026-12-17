@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_robotwin"
+package = "robotwin_adapter"
 
 setup(
     name=package,
@@ -13,8 +13,8 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["robotwin = kinex_sim_robotwin.backend:RoboTwinSim",
-                               "robotwin-plus = kinex_sim_robotwin.plus:RoboTwinPlusSim"],
-        "console_scripts": ["control_demo = kinex_sim_robotwin.demos.control:main"],
+        "kinex_sim.backends": ["robotwin = robotwin_adapter.backend:RoboTwinSim",
+                               "robotwin-plus = robotwin_adapter.plus:RoboTwinPlusSim"],
+        "console_scripts": ["control_demo = robotwin_adapter.demos.control:main"],
     },
 )

@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from kinex_sim_abc.backend import AbcSim
+from abc_adapter.backend import AbcSim
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt
 
 pytestmark = requires_kinex

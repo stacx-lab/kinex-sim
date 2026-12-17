@@ -1,4 +1,4 @@
-"""Measure BEHAVIOR's R1Pro and write catalog/robots/behavior/behavior-r1pro.
+"""Measure BEHAVIOR's R1Pro and write simulators/behavior/rigs/behavior-r1pro.
 
 Chains come from the R1Pro URDF; the grasp frames and camera mounts are measured in the live
 OmniGibson scene. Runs in the native environment after `kinex-sim prepare behavior`:
@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT / "simulators/behavior"), str(Path(__file__).parent)]
 
 import rigs  # noqa: E402
 from kinex_sim.core.commands import VELOCITY_TIMEOUT_S  # noqa: E402
-from kinex_sim_behavior.backend import R1ProSim  # noqa: E402
+from behavior_adapter.backend import R1ProSim  # noqa: E402
 
 SIDES = ("left", "right")
 
@@ -97,7 +97,7 @@ def main():
             f"fingers mimic it from {lower} to {upper} m.", limits=(-1, 1))
     order = ["world", "base", "torso", "left_arm", "left_gripper", "right_arm", "right_gripper",
              "head_camera", "left_camera", "right_camera"]
-    rigs.write_rig(ROOT / "catalog/robots/behavior/behavior-r1pro",
+    rigs.write_rig(ROOT / "simulators/behavior/rigs/behavior-r1pro",
                    rigs.workspace("behavior-r1pro", "BEHAVIOR R1Pro", "mobile",
                                   "Galaxea R1 Pro (wheeled dual-arm mobile manipulator)"),
                    {name: devices[name] for name in order}, files)

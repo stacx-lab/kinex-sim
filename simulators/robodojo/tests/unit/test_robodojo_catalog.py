@@ -5,7 +5,7 @@ import pytest
 
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import resolve, simulator, tasks
-from kinex_sim_robodojo import assets
+from robodojo_adapter import assets
 
 
 def test_catalog_pairs_the_base_tasks_with_the_dual_x5_rig():
@@ -24,10 +24,31 @@ def test_catalog_pairs_the_base_tasks_with_the_dual_x5_rig():
     assert resolve("make_toast_random")[2]["id"] == "robodojo/make-toast-random"
 
 
+@pytest.mark.parametrize("configuration", ["basic", "depth", "hexashell", "v10"])
+def test_device_inputs_match_the_configured_backend(configuration):
+    from kinex_sim.catalog.robots import catalog_profiles
+    from robodojo_adapter.backend import RoboDojoSim
+
+    sim = RoboDojoSim(configuration=configuration)
+    profiles = catalog_profiles(simulator("robodojo")[0], "robodojo/robodojo-arx-x5", configuration)
+    inputs = {(device, name): op for device, profile in profiles.items()
+              for name, op in profile["operations"].items() if op["direction"] == "input"}
+    actions = {key: op["type"] for key, op in inputs.items() if op["transport"] == "action"}
+    services = {key for key, op in inputs.items() if op["type"] == "custom_interfaces/srv/Json"}
+    topics = {key for key, op in inputs.items() if op["transport"] == "topic"}
+    targets = {(f"{side}_{part}", name) for side in ("left", "right")
+               for part, name in (("arm", "joint_target"), ("gripper", "target"))
+               if getattr(sim.configuration, part).targets}
+    assert actions == {(action.device, action.name): action.type for action in sim.actions}
+    assert services == set(sim.services)
+    assert topics == targets
+    assert set(sim.grasped) == {name for name, profile in profiles.items() if "grasped" in profile["operations"]}
+
+
 def test_manifest_runs_isaac_in_a_native_worker_with_pinned_forks():
     _, _, config = simulator("robodojo")
     assert (config["environment"], config["native_environment"]) == ("robodojo", "robodojo-native")
-    assert config["native_backend"] == "kinex_sim_robodojo.backend:RoboDojoSim"
+    assert config["native_backend"] == "robodojo_adapter.backend:RoboDojoSim"
     assert [(n["path"], len(n["source_revision"])) for n in config["nested_sources"]] == [
         ("third_party/IsaacLab", 40), ("third_party/curobo", 40)]
 
@@ -71,29 +92,28 @@ def test_files_verify_by_lfs_sha256_or_git_blob_and_seeds_must_match_exactly(tmp
 
 def test_the_v10_configuration_is_the_basic_devices_with_a_library_and_skills():
     """v10 changes no profile, as basic, the standard devices by name, so its devices take joint and grip targets on
-    topics, and ships its library modules and skills; the backend runs it as basic. Goals take the targets' place
-    in the goals configuration."""
-    from kinex_sim_robodojo.backend import RoboDojoSim
+    topics, and ships its library modules and skills; the backend runs it as basic."""
+    from robodojo_adapter.backend import RoboDojoSim
     root, _, manifest = simulator("robodojo")
     assert manifest["configurations"]["v10"]["devices"] == manifest["configurations"]["basic"]["devices"] == {}
-    folder = root / "catalog/robots/robodojo/robodojo-arx-x5/configurations"
+    folder = root / "simulators/robodojo/robodojo_adapter/configurations"
     assert (folder / "v10/profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes() == b"{}\n"
-    assert sorted(path.name for path in (folder / "basic").iterdir()) == ["profiles.yaml"]
-    assert sorted(path.name for path in (folder / "goals").iterdir()) == ["lib", "profiles.yaml"]
-    assert sorted(path.stem for path in (folder / "v10/lib").glob("*.py")) == [
+    assert not (folder / "basic/workspace").exists()
+    assert set(manifest["configurations"]) == {"basic", "depth", "hexashell", "v10"}
+    assert {path.name for path in folder.iterdir() if path.is_dir() and path.name != "__pycache__"} == set(manifest["configurations"])
+    assert sorted(path.stem for path in (folder / "v10/workspace/lib").glob("*.py")) == [
         "axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
         "landmarks", "liftmarks", "stages", "stageview", "stepbudget", "stereomarks", "tabletop", "trackmarks",
         "wrists"]
-    shipped = sorted((folder / "v10/skills").glob("*/SKILL.md"))
+    shipped = sorted((folder / "v10/workspace/skills").glob("*/SKILL.md"))
     assert len(shipped) == 7
     assert all(path.read_text().startswith("---\nname: " + path.parent.name) for path in shipped)
-    for name in (None, "basic", "v10"):
+    for name in (None, "default", "basic", "v10"):
         sim = RoboDojoSim(configuration=name)
-        assert sim.targets and not sim.depth and not sim.hexa and sim.actions == ()
-    sim = RoboDojoSim(configuration="goals")
-    assert not sim.targets and not sim.depth and not sim.hexa
-    assert sorted({action.name for action in sim.actions}) == ["grasp", "move", "release"]
-    for name in ("v5", "v8", "v13"):
+        assert sim.configuration.arm.targets and sim.configuration.gripper.targets
+        assert not sim.configuration.camera.depth
+        assert sim.configuration.controller is None and sim.actions == sim.services == ()
+    for name in ("goals", "v5", "v8", "v13"):
         with pytest.raises(ValueError, match="has no configuration"):
             RoboDojoSim(configuration=name)
 
@@ -103,15 +123,15 @@ def test_the_depth_configuration_is_the_basic_devices_with_rgbd_cameras():
     makes the three cameras RGB-D; it ships nothing, as basic."""
     import yaml
     from kinex_sim.catalog.robots import catalog_profiles
-    from kinex_sim_robodojo.backend import RoboDojoSim
+    from robodojo_adapter.backend import RoboDojoSim
     root, _, manifest = simulator("robodojo")
     cameras = {"head_camera": "rgbd", "left_camera": "rgbd", "right_camera": "rgbd"}
     assert manifest["configurations"]["depth"]["devices"] == cameras
-    folder = root / "catalog/robots/robodojo/robodojo-arx-x5/configurations"
+    folder = root / "simulators/robodojo/robodojo_adapter/configurations"
     basic, depth = (yaml.safe_load((folder / name / "profiles.yaml").read_text()) for name in ("basic", "depth"))
     assert {name: change for name, change in depth.items() if name not in cameras} == basic
     assert set(depth) == set(basic) | set(cameras)
-    assert sorted(path.name for path in (folder / "depth").iterdir()) == ["profiles.yaml"]
+    assert not (folder / "depth/workspace").exists()
     as_basic, as_depth = (catalog_profiles(root, "robodojo/robodojo-arx-x5", name) for name in ("basic", "depth"))
     for name, profile in as_depth.items():
         if name in cameras:
@@ -119,4 +139,59 @@ def test_the_depth_configuration_is_the_basic_devices_with_rgbd_cameras():
         else:
             assert profile == as_basic[name]
     sim = RoboDojoSim(configuration="depth")
-    assert sim.targets and sim.depth and not sim.hexa and sim.actions == ()
+    assert sim.configuration.arm.targets and sim.configuration.gripper.targets
+    assert sim.configuration.camera.depth
+    assert sim.configuration.controller is None and sim.actions == sim.services == ()
+
+
+def test_configurations_reproduce_the_catalog_from_the_rigs_measured_geometry(monkeypatch):
+    """Exercise the real profile templates with saved measurements, without booting Isaac."""
+    from kinex_sim.catalog.robots import catalog_profiles
+    from robodojo_adapter.configurations import CONFIGURATIONS
+
+    root, _, manifest = simulator("robodojo")
+    monkeypatch.syspath_prepend(str(root / "tools/robots"))
+    import rigs
+
+    assert CONFIGURATIONS.keys() == manifest["configurations"].keys()
+    rig = "robodojo/robodojo-arx-x5"
+    basic = catalog_profiles(root, rig, "basic")
+    depth = catalog_profiles(root, rig, "depth")
+    for name, config in CONFIGURATIONS.items():
+        expected = catalog_profiles(root, rig, name)
+        for side in ("left", "right"):
+            base = basic[f"{side}_arm"]["frames"]["base"]
+            profiles = config.profiles(rigs, side, base, .04)
+            assert profiles == {key: expected[key] for key in profiles}
+        for key in ("head_camera", "left_camera", "right_camera"):
+            camera = basic[key]
+            color = camera["color"]
+            projection = color["projection"]
+            intrinsics = (color["width"], color["height"], *(projection[k] for k in ("fx", "fy", "cx", "cy")))
+            limits = depth[key]["depth"]["valid_range_m"]
+            view = camera["description"].removesuffix(".").replace("RGB", "{}")
+            assert config.camera.profile(rigs, key, view, intrinsics, camera["frames"]["base"],
+                                         (limits["min"], limits["max"])) == expected[key]
+
+
+def test_setup_ships_the_configurations_own_workspace_files(tmp_path):
+    from kinex_sim.catalog.robots import setup
+    source = simulator("robodojo")[1] / "robodojo_adapter/configurations"
+    for name in ("hexashell", "v10"):
+        setup("robodojo", tmp_path / name, configuration=name)
+        content = source / name / "workspace"
+        for path in content.rglob("*"):
+            if path.is_file() and "__pycache__" not in path.parts:
+                shipped = tmp_path / name / ".kinex" / path.relative_to(content)
+                assert shipped.read_bytes() == path.read_bytes() and not shipped.is_symlink()
+
+
+def test_saved_layouts_use_pinned_numeric_order(tmp_path):
+    directory = tmp_path / "assets" / assets.REVISION / "data" / assets.LAYOUTS / "0"
+    directory.mkdir(parents=True)
+    for name in ("task_10.json", "task_2.json", "task_random_0.json"):
+        (directory / name).write_text(name)
+    index = assets.instances(tmp_path, [{"id": "robodojo/task", "native_task": "task"}])
+    assert index["robodojo/task"] == [
+        {"layout_id": i, "layout_file": name, "layout_sha256": hashlib.sha256(name.encode()).hexdigest()}
+        for i, name in enumerate(("task_2.json", "task_10.json"))]
