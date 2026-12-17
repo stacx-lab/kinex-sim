@@ -120,8 +120,8 @@ Setup builds each export in order.
 
 1. Resolve the task's robot ID and read fresh base profiles and URDFs from its rig.
 2. Merge the selected configuration's optional `profiles.yaml`, a patch per device. The
-   standard devices use `basic/` internally. Only names listed by the manifest and the
-   reserved `default` alias are CLI choices.
+   standard devices use `basic/`. Every simulator accepts `--config basic` and
+   `--config default`. Other names require a manifest entry.
 3. Pass the resulting profiles, native task and launch seed to the manifest's optional
    `workspace` hook. Merge its changes last. [HandsOn](handson.md#devices) adjusts camera
    geometry and removes commands for held limbs. [BiDex](bidex.md#episodes) moves cameras

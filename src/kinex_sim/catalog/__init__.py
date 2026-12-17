@@ -31,10 +31,9 @@ DEFAULT = "default"
 
 
 def check_configuration(config, name):
-    """A configuration the simulator's manifest declares (configurations), or None: its standard devices, which no
-    name and DEFAULT both select."""
+    """Use basic by default. Only pass a named basic to backends that declare it."""
     declared = config.get("configurations", {})
-    if name == DEFAULT:
+    if name == DEFAULT or (name == "basic" and name not in declared):
         return None
     if name is not None and name not in declared:
         raise ValueError(f"{config['name']} has no configuration {name!r} "

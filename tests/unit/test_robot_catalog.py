@@ -83,6 +83,19 @@ def export(identifier, directory, **options):
     return result, root, profiles
 
 
+@pytest.mark.parametrize("identifier", list_robots(PROJECT))
+def test_basic_is_the_default_for_every_rig(identifier):
+    from kinex_sim.catalog import check_configuration
+
+    config = manifest(identifier.split("/")[0])
+    default = configuration_directory(PROJECT, identifier, None)
+    assert default.name == "basic"
+    for name in ("default", "basic"):
+        assert configuration_directory(PROJECT, identifier, name) == default
+        resolved = check_configuration(config, name)
+        assert resolved == (name if name in config.get("configurations", {}) else None)
+
+
 @pytest.mark.parametrize("identifier,configuration", configured(list_robots(PROJECT)))
 def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, identifier, configuration):
     import json
