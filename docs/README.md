@@ -58,9 +58,8 @@ cameras), its `hexashell`
 (HexaShell's goals for its arms and grippers) or its `v10` (basic with a tool and skill library), RoboCasa's
 `handcrafted` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
 for every actuator and two function libraries) or its `v10` (basic with a tool and skill library).
-Without it the simulator serves its standard devices, which `--config default` selects too. RoboDojo's and
-RoboCasa's standard devices are their `basic` configuration, joint and grip targets on topics, so
-`--config basic` also selects them. Launch refuses any other name the
+Every simulator uses its `basic` devices by default. Omitting the flag, `--config default`
+and `--config basic` select the same devices. Launch refuses any other name the
 simulator does not declare. `setup` takes the same flag, so export a workspace in the
 configuration you launch.
 A simulator that selects scenes in its own terms names them in its manifest's

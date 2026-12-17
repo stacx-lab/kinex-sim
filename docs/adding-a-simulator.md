@@ -317,7 +317,8 @@ compare state, reward and success. Document whatever stays different on the simu
 
 Rigs can share measured files through relative symlinks, as LIBERO's do. Put each device
 set under the adapter's `configurations/NAME/`. Use `basic/` for the default, including
-simulators with a single device set. Explicit `--config basic` requires a manifest entry.
+simulators with a single device set. Without a `configurations.basic` entry, the catalog resolves
+`--config basic` to the unnamed default so the backend needs no configuration argument.
 `write_rig(..., adapter=package_directory, configurations=...)` writes the optional
 `profiles.yaml` for each named configuration. A shared patch must work on every rig.
 Edit the device declarations or builder and regenerate the profiles.
