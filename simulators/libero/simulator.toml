@@ -4,6 +4,8 @@ source_url = "https://github.com/Lifelong-Robot-Learning/LIBERO.git"
 source_revision = "8f1084e3132a39270c3a13ebe37270a43ece2a01"
 patches = "patches/libero"
 python_path = "simulators/libero"
+# Model assets come from the upstream Git tree. A runtime image links the external copy.
+bundled_assets = { "libero/libero/assets" = "assets" }
 asset_preparer = "libero_adapter.assets:prepare"
 default_task = "libero-spatial-01"
 ros_package = "libero_adapter"

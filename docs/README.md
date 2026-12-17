@@ -31,6 +31,23 @@ preparation reuses source and assets. `doctor SIMULATOR [--task TASK]` checks
 readiness without installation or downloads. Preparation refuses to modify
 environments used by active managed runs.
 
+For a container sharing an existing asset store, split preparation into two stages.
+
+1. Build the image with `kinex-sim prepare SIMULATOR --runtime-only`. This installs
+   environments, pinned source and the ROS workspace. The command succeeds with
+   `runtime_installed: true` and `ready: false` until assets are linked.
+2. Mount the host's `.runtime/assets/SIMULATOR` read-only at
+   `/opt/kinex-assets/SIMULATOR` and set `KINEX_SIM_ASSET_ROOT=/opt/kinex-assets`.
+   Run `kinex-sim prepare SIMULATOR --assets-only` in that installed runtime to
+   create the links, record task metadata and check readiness. Retain the prepared
+   runtime and restore the mount at the same absolute path for every launch.
+
+On a writable store the second stage can populate missing assets. Prepare the store
+on the host before mounting it read-only. Keep the runtime, workspaces, and logs
+writable and private to each container. If a simulator uses another simulator's
+asset packs, mount those subdirectories as well. `KINEX_SIM_ASSET_SEED` imports
+unpacked files by moving them and is unsuitable for a shared read-only store.
+
 `launch` accepts `SIMULATOR/TASK`, an unambiguous native task name or task slug,
 or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--config`,
 `--early-stop`, `--domain-id`, `--timeout`, `--record DIR` and

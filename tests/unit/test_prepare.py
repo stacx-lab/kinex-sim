@@ -217,3 +217,63 @@ def test_a_lock_whose_platforms_are_only_renamed_keeps_the_build_identity(tmp_pa
     assert lock_identity(path) != identity
     path.write_text(LOCK.replace("__glibc=2.31", "__glibc=2.35"))  # a platform that changed
     assert lock_identity(path) != identity
+
+
+@pytest.mark.parametrize("stage", ["--runtime-only", "--assets-only"])
+def test_separate_install_and_asset_stages(project, monkeypatch, stage):
+    commands = []
+    monkeypatch.setattr("kinex_sim.provisioning.source.sync_source", lambda *args: commands.append(["sync"]))
+    monkeypatch.setattr(setup, "activated", lambda *args: (sys.executable, {}))
+    monkeypatch.setattr(setup, "build_identity", lambda *args: {"test": True})
+    monkeypatch.setattr(setup, "doctor", lambda *args, **kwargs: {"ready": True})
+
+    def run(command, **kwargs):
+        commands.append(command)
+        if "kinex_sim.provisioning.workspace" in command:
+            (project / ".workspaces/fake").mkdir(parents=True)
+
+    monkeypatch.setattr(setup.subprocess, "run", run)
+    runtime = stage == "--runtime-only"
+    result = setup.prepare("fake", project=project, runtime_only=runtime, assets_only=not runtime)
+    assert result["ready"] is not runtime
+    assert (["sync"] in commands) is runtime
+    assert any("pixi" in c for c in commands) is runtime
+    assert any("kinex_sim.provisioning.workspace" in c for c in commands) is runtime
+    source, = [c for c in commands if "kinex_sim.provisioning.source" in c]
+    assert stage in source
+    installs, tasks = [], []
+    config = preparation_tasks("fake", project)[1]
+    monkeypatch.setattr(prepare, "materialize", lambda *args: (project / ".runtime/fake", config))
+    monkeypatch.setattr(prepare.subprocess, "run", lambda *args, **kwargs: installs.append(args))
+    plugin = SimpleNamespace(prepare=lambda path, task: tasks.append(task))
+    monkeypatch.setattr(prepare.importlib, "import_module", lambda name: plugin)
+    monkeypatch.setattr(prepare, "local_environment", lambda root: {})
+    monkeypatch.setattr(sys, "argv", ["source", "fake", "--project", str(project), stage])
+    prepare.main()
+    assert bool(installs) is runtime
+    assert tasks == ([] if runtime else ["first_native", "second_native"])
+
+
+def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
+    origin = tmp_path / "origin"
+    (origin / "package/models").mkdir(parents=True)
+    (origin / "package/init.py").write_text("code")
+    (origin / "package/models/large.mesh").write_text("model")
+    git(origin, "init", "-q")
+    git(origin, "config", "uploadpack.allowFilter", "true")
+    git(origin, "add", ".")
+    git(origin, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial")
+    revision = git(origin, "rev-parse", "HEAD")
+    config = {"source": "third_party/fake", "source_url": origin.as_uri(), "source_revision": revision,
+              "bundled_assets": {"package/models": "assets"}}
+    source = prepare.sync_source(tmp_path, config, runtime_only=True)
+    assert not (source / "package/models").exists()
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    prepare._export_runtime(source, revision, runtime, config["bundled_assets"])
+    model = git(origin, "rev-parse", "HEAD:package/models/large.mesh")
+    assert f"?{model}" in git(source, "rev-list", "HEAD", "--objects", "--missing=print").splitlines()
+    assert (runtime / "package/init.py").read_text() == "code"
+    assert not (runtime / "package/models").exists()
+    prepare._export(source, revision, runtime, "package/models")
+    assert (runtime / "package/models/large.mesh").read_text() == "model"

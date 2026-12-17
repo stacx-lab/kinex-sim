@@ -87,6 +87,8 @@ def dataset(store, name):
 def key(store):
     """The dataset key: copied from a seed, or installed by OmniGibson's own download."""
     path = store.root / "behavior" / KEY
+    if path.is_file():
+        return path
     with file_lock(store.root / "behavior" / f".{KEY}.lock"):
         if path.is_file():
             return path

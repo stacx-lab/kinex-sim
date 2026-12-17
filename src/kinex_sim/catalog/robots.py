@@ -4,16 +4,14 @@ A simulator owns its rigs, plus a directory per device configuration in its adap
 Read fresh rig profiles, merge the selected configuration, then apply the task and
 seed hook to that result. Only workspace content is copied from the adapter.
 """
-import importlib
 from pathlib import Path
 import json
 import shutil
-import sys
 import tempfile
 
 import yaml
 
-from kinex_sim.catalog import check_configuration, resolve, simulator, yaml_text
+from kinex_sim.catalog import adapter_hook, check_configuration, resolve, simulator, yaml_text
 from kinex_sim.project import project_root
 from kinex_sim.runs.domains import check_domain
 
@@ -87,16 +85,7 @@ def changes(root, config, task, seed, profiles=None):
     catalog profiles); none without a workspace hook."""
     if not config.get("workspace"):
         return {}
-    module, function = config["workspace"].split(":")
-    path = str(root / config["python_path"])
-    added = path not in sys.path
-    if added:
-        sys.path.insert(0, path)
-    try:
-        hook = getattr(importlib.import_module(module), function)
-    finally:
-        if added:
-            sys.path.remove(path)
+    hook = adapter_hook(root, config, "workspace")
     return hook(root / ".runtime" / config["name"], task["native_task"], seed,
                 catalog_profiles(root, task["robot"]) if profiles is None else profiles)
 

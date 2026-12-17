@@ -37,6 +37,12 @@ def parser():
         command = commands.add_parser(name)
         common(command)
         command.add_argument("simulator")
+        if name == "prepare":
+            stage = command.add_mutually_exclusive_group()
+            stage.add_argument("--runtime-only", action="store_true",
+                               help="Install the runtime and ROS workspace without preparing assets")
+            stage.add_argument("--assets-only", action="store_true",
+                               help="Prepare assets and check an already installed runtime")
         default = "all cataloged tasks" if name == "prepare" else "simulator default task"
         command.add_argument("--task", help=f"Task slug or native task name; default: {default}")
     for name in ("launch", "demo"):
@@ -143,10 +149,13 @@ def main(argv=None):
     try:
         if args.command in ("prepare", "doctor"):
             from kinex_sim.provisioning.setup import doctor, prepare
-            result = (prepare if args.command == "prepare" else doctor)(
-                args.simulator, project=args.project, task=args.task)
+            if args.command == "prepare":
+                result = prepare(args.simulator, project=args.project, task=args.task,
+                                 runtime_only=args.runtime_only, assets_only=args.assets_only)
+            else:
+                result = doctor(args.simulator, project=args.project, task=args.task)
             emit(result, args.json)
-            return 0 if result["ready"] else 1
+            return 0 if result["ready"] or result.get("runtime_installed") else 1
         if args.command == "tasks":
             from kinex_sim.catalog import tasks
             entries = tasks(args.project, args.simulator)

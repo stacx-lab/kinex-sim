@@ -164,6 +164,26 @@ def depot(store):
                        subdirectory="Assets", url=LISTING) / "Assets"
 
 
+def instances(directory, tasks):
+    """Index saved layouts without preparing or downloading the dataset."""
+    layouts = directory / "assets" / REVISION / "data" / LAYOUTS / "0"
+    by_task = {}
+    for path in layouts.glob("*.json"):
+        native, _, suffix = path.stem.rpartition("_")
+        if suffix.isdecimal() and path.is_file():
+            by_task.setdefault(native, []).append((int(suffix), path))
+    result = {}
+    for task in tasks:
+        files = sorted(by_task.get(task["native_task"], []))
+        if not files:
+            raise ValueError(f"Missing saved layouts for {task['id']}. Run kinex-sim prepare robodojo")
+        result[task["id"]] = [
+            {"layout_id": index, "layout_file": path.name,
+             "layout_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            for index, (_, path) in enumerate(files)]
+    return result
+
+
 def prepare(runtime, task, store=None):
     runtime, store = Path(runtime), store or AssetStore()
     link_asset(depot(store), runtime / "Assets")

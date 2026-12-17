@@ -184,3 +184,14 @@ def test_setup_ships_the_configurations_own_workspace_files(tmp_path):
             if path.is_file() and "__pycache__" not in path.parts:
                 shipped = tmp_path / name / ".kinex" / path.relative_to(content)
                 assert shipped.read_bytes() == path.read_bytes() and not shipped.is_symlink()
+
+
+def test_saved_layouts_use_pinned_numeric_order(tmp_path):
+    directory = tmp_path / "assets" / assets.REVISION / "data" / assets.LAYOUTS / "0"
+    directory.mkdir(parents=True)
+    for name in ("task_10.json", "task_2.json", "task_random_0.json"):
+        (directory / name).write_text(name)
+    index = assets.instances(tmp_path, [{"id": "robodojo/task", "native_task": "task"}])
+    assert index["robodojo/task"] == [
+        {"layout_id": i, "layout_file": name, "layout_sha256": hashlib.sha256(name.encode()).hexdigest()}
+        for i, name in enumerate(("task_2.json", "task_10.json"))]
