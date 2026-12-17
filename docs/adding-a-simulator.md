@@ -55,7 +55,7 @@ Keep each patch minimal and explain it at its top. A change to the source or a p
 4. **Different Python:** when upstream needs a Python that ROS Jazzy lacks, as Isaac Sim's 3.11 does:
    - add a native environment `<sim>-native` with `no-default-feature = true`;
    - name it in the manifest as `native_environment`, with `native_backend = "module:Class"`;
-   - register a `WorkerBackend` subclass as the backend (`simulators/robodojo/kinex_sim_robodojo/worker.py`).
+   - register a `WorkerBackend` subclass as the backend (`simulators/robodojo/robodojo_adapter/worker.py`).
 
    The world node stays in the ROS environment, and the worker runs the native class on its own main
    thread.
@@ -69,18 +69,27 @@ Keep each patch minimal and explain it at its top. A change to the source or a p
 simulators/<sim>/
   simulator.toml               the manifest (step 4)
   tasks.toml                   the task catalog (step 5)
-  package.xml, setup.py, setup.cfg, resource/kinex_sim_<sim>
-  kinex_sim_<sim>/
+  package.xml, setup.py, setup.cfg, resource/<sim>_adapter
+  rigs/<rig>/                  workspace.yaml, device profiles and URDFs
+  <sim>_adapter/
+    configurations/
+      basic/configuration.py   standard devices
+      <name>/
+        configuration.py       device selection and operations
+        profiles.yaml          optional generated patch
+        workspace/             optional lib/, programs/ and skills/
     backend.py                 the SimulatorBackend (step 9)
     assets.py                  prepare(runtime, task) and check_task(runtime, task) (step 7)
     demos/control.py           the control demo
   tests/unit/  tests/native/  tests/ros/
 ```
 
-`setup.py` is an ament_python package with two entry points:
+Use a package name distinct from upstream's imports. For example, RoboDojo uses `robodojo_adapter`
+for both Python and ROS. Keep `ros_package`, the resource marker, the installation paths and entry
+points in sync. An ament_python package declares two entry points in `setup.py`.
 
-- `"kinex_sim.backends": ["<sim> = kinex_sim_<sim>.backend:Class"]`, or the worker class;
-- `"console_scripts": ["control_demo = kinex_sim_<sim>.demos.control:main"]`, the finite ROS-only exercise
+- `"kinex_sim.backends": ["<sim> = <sim>_adapter.backend:Class"]`, or the worker class;
+- `"console_scripts": ["control_demo = <sim>_adapter.demos.control:main"]`, the finite ROS-only exercise
   that `kinex-sim demo <sim>` runs.
 
 ## 4. Manifest
@@ -159,7 +168,23 @@ upstream's robot and cameras onto that contract.
 
 ## 9. Backend
 
-Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). Its docstring is the contract.
+Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). The world node creates the ROS
+endpoints for each device. Choose the operations the configuration needs.
+
+| Operation | What the backend supplies | Example |
+|---|---|---|
+| Topic | The device inventory, command groups and observation methods determine the standard inputs and outputs. | A joint target and measured joint state |
+| Service | The world supplies standard services such as `stop`. For a custom Json request, list `(device, name)` in `services` and answer `call(operation, request)` without stepping. | RoboDojo HexaShell's `left_arm/plan` |
+| Action | Declare `actions` and implement [goal execution](#actions). Omit both for a simulator with no actions. | RoboDojo's `left_arm/move` |
+
+For a simulator with several device sets, see [RoboDojo's configuration layout](robodojo.md#configuration-layout).
+Each `configurations/<name>/configuration.py` selects devices and an optional episode controller.
+Reuse a standard device when its operations are unchanged. Keep custom handlers and their operation
+declarations together, as in [HexaShell's gripper](../simulators/robodojo/robodojo_adapter/configurations/hexashell/gripper.py).
+The registry and manifest list the same names. The backend and rig builder read the same device
+declarations, so adding an action requires no second list of action names in the backend.
+
+`ActionLayout` describes the native control vector for every backend, including those with no ROS actions.
 
 - **Action layout.** `layout` is an `ActionLayout` of `CommandGroup`s.
   - Joint and gripper groups command positions in feedback units, so a measured state is a valid
@@ -208,32 +233,44 @@ Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). Its docstring is
 ### Actions
 
 A command that runs over several steps and ends by itself, such as RoboDojo's `move`, is a ROS action
-the backend defines and executes. The world knows no action by name: it serves each one the backend
-lists, carries its goals, feedback and results, and ends its wait when one of them ends.
+the backend defines and executes. The world serves each action the backend lists, carries feedback
+and results, and ends its wait when a goal ends. The [action executor](../src/kinex_sim/core/actions.py)
+manages the active goals and reports on the native thread.
+
+Keep the control policy separate from this lifecycle. RoboCasa uses
+[`kinex_sim.manipulation`](../src/kinex_sim/manipulation.py) for its `goals` configuration.
+RoboDojo's [HexaShell controller](../simulators/robodojo/robodojo_adapter/configurations/hexashell/controller.py)
+implements `ActionExecutor` directly and plans moves with its own inverse kinematics.
 
 - **Declare.** `actions` lists an `Action(device, name, type)` per operation; the world serves it as
   `<device>/<name>`, of any installed action type. `custom_interfaces/action/Json` is the free-form one:
   its goal, feedback and result cross as the JSON objects they carry, a result's `message` as the
   action's own, and the operation's profile description states their fields.
-- **Start and end.** `start(operation, goal)` takes a goal as the fields of the type's `Goal`, in place
-  of the operation's active one and of other actions' goals that command the same groups.
-  `end(operation, reason)` ends the active one at once: a cancel, a
-  stop, a newer command or the episode's end. Neither raises for the goal's
-  sake; a goal the backend cannot take ends as it starts, with the reason in its result.
-- **Advance.** Goals advance in `step`, one `period` each as everything does, and a goal's commands
-  replace the action's for the groups it commands.
-- **Report.** `goals[operation]` holds the goal's `status` (`None`, then `"succeeded"` or `"aborted"`),
-  its `result` and latest `feedback` as the fields of the type's messages, and `commands`: by command
-  group, what the goal commands it, or leaves it commanded once ended. The world takes these as the
-  groups' commands, so a group serves targets and goals side by side, each replacing the other, and
-  a stop ends the goals that command its group.
-- **Commanded only by goals.** A group with `targets=False` serves no target topic.
-- **Native worker.** `start`, `end`, `actions` and `goals` cross to a `WorkerBackend` as they are.
+- **Execute.** Use the `ActionBackend` mixin and set `self.executor` to a fresh `ActionExecutor` subclass
+  instance at reset. In `step`, call `self.executor.apply(action, poses)` on writable targets before
+  physics (omit `poses` for a backend without pose groups), then `self.executor.stepped()` after
+  measurements update. Guard both calls if some configurations leave `executor` unset.
+- **Control.** Implement `prepare(operation, goal)` to return the goal's private state. Raise `Refused`
+  for invalid input, which ends the goal without claiming a group. Implement `advance(operation, state)`
+  to return `running(commands, feedback)` or `finished(success, commands, result)`. It runs once at
+  admission without advancing time, then once per step. Commands map group names to their next
+  targets or final holds. Feedback and result are dicts of message fields. If two operations mutate
+  the same controller, call `self.replace_group(group)` after validation in `prepare` so the old
+  goal's hold cannot overwrite the new goal's first command.
+- **Interrupt.** The world handles replacement by a goal or topic, cancellation, stop and episode
+  end. Override `interrupt(operation, state, reason)` to return a custom terminal report. By default
+  a Json action leaves its last commands in place and reports the reason. For other ROS types,
+  supply Result fields in `interrupt` and `Refused(message, result=...)`.
+- **Native worker.** The mixin supplies `start`, `end` and `goals`. Private state stays in the native
+  interpreter. Only declarations and reports cross to the world.
+- **Commanded only by goals.** Set `targets=False` to suppress a group's target topic. Otherwise
+  either a target or a goal can take the group from the other.
 - **Profile.** `rigs.action(profile, name, type, description)` adds the operation to the device's
   profile; the description is the backend's to write, by the rules of [profile text](devices.md).
 - **Tests.** The lifecycle is covered generically (`tests/unit/test_goals.py`, `tests/ros/test_motion.py`,
-  on the toy backend's own action). Test what the action does: its executor without a simulator, as
-  `simulators/robodojo/tests/unit/test_robodojo_move.py` does, and a goal in the graph test.
+  on the toy backend's own action). See `TipActions` and `PairPoseToy` in `tests/toy_backend.py`
+  for a complete example. Test the executor without a simulator, as
+  `simulators/robodojo/tests/unit/test_robodojo_hexa.py` does, and a goal in the graph test.
 
 ## Scoring parity
 
@@ -271,20 +308,30 @@ compare state, reward and success. Document whatever stays different on the simu
 ## 10. Catalog rig
 
 `tools/robots/build_<sim>.py` measures the rig from the live simulator. It writes
-`catalog/robots/<sim>/<rig>/` through `tools/robots/rigs.py`:
+`simulators/<sim>/rigs/<rig>/` through `tools/robots/rigs.py`. Include the following files.
 
 - `workspace.yaml`;
 - each device's `profile.yaml`, built with `rigs.joint`, `rigs.gripper`, `rigs.camera`, `rigs.world` and,
   for a backend's actions, `rigs.action`;
 - kinematic URDFs.
 
-Rigs of one simulator share files through symlinks into a common directory, as LIBERO's do. A
-configuration's profile changes go to `configurations/NAME/profiles.yaml`, through
-`write_rig(..., configurations=...)`. Never hand-edit generated profiles; change the builder and
-rerun it.
+Rigs can share measured files through relative symlinks, as LIBERO's do. Put each device
+set under the adapter's `configurations/NAME/`. Use `basic/` for the default, including
+simulators with a single device set. Explicit `--config basic` requires a manifest entry.
+`write_rig(..., adapter=package_directory, configurations=...)` writes the optional
+`profiles.yaml` for each named configuration. A shared patch must work on every rig.
+Edit the device declarations or builder and regenerate the profiles.
 
-The templates word every operation; a builder writes only each device's description and what its
-gripper or pose controller adds. Keep to the rules of [Devices](devices.md): fields before prose,
+Keep shipped client files in `configurations/NAME/workspace/{lib,programs,skills}/`.
+For state that depends on the selected task or seed, implement the manifest's `workspace`
+hook, as in [HandsOn](../simulators/handson/handson_adapter/configurations/basic/workspace.py)
+and [BiDex](../simulators/bidex/bidex_adapter/configurations/basic/workspace.py). It receives
+`(runtime, native_task, seed, profiles)` after the configuration patch and returns changes
+by device. Avoid importing the native simulator during setup. Test distinct seeds and verify
+that exporting one episode cannot affect the next.
+
+Templates describe standard operations. Device declarations supply the device description and the
+text of any custom operations. Keep to the rules of [Devices](devices.md): fields before prose,
 no word of the simulator, upstream or the execution mode, and nothing an agent cannot use.
 
 ## 11. Tests

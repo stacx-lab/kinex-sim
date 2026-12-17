@@ -29,12 +29,12 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `world` | `now` (`/world/now`, Now), `wait` (`/world/wait`, Wait), `stop` (`/world/stop`) |
 | `joint` (arm, torso) | `joint_state` (`/<arm>/joint_state`, JointState), `joint_target` (`/<arm>/joint_target`, JointTrajectory), `stop` |
 | `joint` commanded by its tip pose (HandsOn's arms, LIBERO's arm with `--config osc`) | `joint_state`, `pose_target` (`/<arm>/pose_target`, MultiDOFJointTrajectory in `<arm>/base`), `pose_state` (`/<arm>/pose_state`, MultiDOFJointState), `stop` |
-| `joint` commanded by its backend's action (RoboDojo's arms and RoboCasa's arm with `--config goals`) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([RoboDojo's goals](robodojo.md#goals), [RoboCasa's](robocasa.md#goals)): a newer goal replaces the active one, and a stop ends it |
+| `joint` commanded by its backend's action (RoboCasa's arm with `--config goals`) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([RoboCasa's goals](robocasa.md#goals)): a newer goal replaces the active one, and a stop ends it |
 | `joint` that reports its tip (RoboDojo's arms) | `joint_state`, `joint_target`, `pose_state`, `stop` |
 | `joint` that plans its own moves (RoboDojo's arms with `--config hexashell`) | `joint_state`, `pose_state`, `move` and `home` (Json actions), `plan` (`/<arm>/plan`, a Json service), `stop` ([HexaShell configuration](robodojo.md#hexashell-configuration)) |
 | `joint` commanded by its backend's actions (RoboCasa's arm and torso with `--config hexashell`) | the arm: `joint_state` with effort, `pose_state`, `move` and `push` (Json actions), `stop`; the torso: `joint_state`, `move`, `stop` ([HexaShell configuration](robocasa.md#hexashell-configuration)) |
 | `gripper` | `joint_state`, `target` (`/<gripper>/target`, Float64 position), `stop` |
-| `gripper` commanded by its backend's actions (RoboDojo's grippers and RoboCasa's gripper with `--config goals`) | `joint_state`, `grasp` and `release` (Json actions), `stop` |
+| `gripper` commanded by its backend's actions (RoboCasa's gripper with `--config goals`) | `joint_state`, `grasp` and `release` (Json actions), `stop` |
 | `gripper` that says whether it holds something (RoboCasa's and RoboDojo's with `--config hexashell`) | `joint_state`, `grasped` (`/<gripper>/grasped`, Bool), `grasp` and `release` (Json actions), `stop` |
 | `locomotion` (base) | `velocity` (`/<base>/velocity`, Twist), `odometry` (`/<base>/odometry`, Odometry), `stop` |
 | `locomotion` driven by its backend's action (RoboCasa's base with `--config hexashell`) | `odometry`, `drive` (`/<base>/drive`, a Json action), `stop`; its drive mode accepts `drive`, and it takes no velocity |
@@ -111,7 +111,25 @@ these frames as `<device>/<frame>`: `<camera>/base` on images, `<base>/odom` and
 
 ## Robot catalog and workspace setup
 
-`kinex-sim robots list` lists every rig. Builders in `tools/robots` measure each
+`kinex-sim robots list` discovers `simulators/<sim>/rigs/<rig>/workspace.yaml` and lists each
+rig as `<sim>/<rig>`. A rig contains the measured frames, calibration and kinematic models.
+The simulator's Python and ROS package is `<sim>_adapter`. Each device set lives under
+`simulators/<sim>/<sim>_adapter/configurations/<name>/`.
+
+Setup builds each export in order.
+
+1. Resolve the task's robot ID and read fresh base profiles and URDFs from its rig.
+2. Merge the selected configuration's optional `profiles.yaml`, a patch per device. The
+   standard devices use `basic/` internally. Only names listed by the manifest and the
+   reserved `default` alias are CLI choices.
+3. Pass the resulting profiles, native task and launch seed to the manifest's optional
+   `workspace` hook. Merge its changes last. [HandsOn](handson.md#devices) adjusts camera
+   geometry and removes commands for held limbs. [BiDex](bidex.md#episodes) moves cameras
+   on out-of-domain episodes. The hook leaves the saved rig and other exports unchanged.
+4. Set the domain and loaded flag, and copy the selected configuration's workspace files.
+   The resulting `.kinex/` contains regular files and works independently of this checkout.
+
+Builders in `tools/robots` measure each
 rig from its simulator (`build_abc.py`, `build_robotwin.py`, `build_robodojo.py`,
 `build_robocasa.py`, `build_behavior.py`, `build_handson.py`, `build_bidex.py`);
 the native [Kinex checks](kinex.md#compatibility-checks) compare the exported profiles
@@ -121,7 +139,7 @@ with the simulator.
 |---|---|---:|
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
 | `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`), normalized grippers, RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
-| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config goals`), normalized grippers (grasp and release goals with `--config goals`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
+| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; joint targets, `gripper/tcp` move goals with `--config goals`, or HexaShell's goals with `--config hexashell`), `gripper` taking its integrated command (grasp and release goals with `--config goals`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
@@ -131,10 +149,10 @@ with the simulator.
 The LIBERO rigs are the same Panda arm and gripper
 with distinct fixed mounts and camera calibration. Each rig directory is a complete
 workspace skeleton (`workspace.yaml` and `devices/<name>/profile.yaml`) whose
-profiles carry its calibration. Files shared by all rigs (URDFs, the gripper,
-wrist-camera and world profiles, and the `osc` configuration that
-`tools/robots/build_libero.py` writes) are symlinks into `libero/panda`; export
-copies their content.
+profiles carry its calibration. The shared URDFs and gripper, wrist-camera and world profiles
+are relative symlinks into `simulators/libero/rigs/panda/`. The five rigs share one
+[OSC profile patch](../simulators/libero/libero_adapter/configurations/osc/profiles.yaml)
+generated by `tools/robots/build_libero.py`.
 
 | Robot ID | Catalog tasks | Example task |
 |---|---:|---|
@@ -161,27 +179,19 @@ the profiles on the selected ROS domain into `.kinex/` (`workspace.yaml`, `devic
 nothing, and it refuses an existing workspace. Export a workspace
 for each task, seed and configuration whose devices differ, and launch with the same ones.
 
-A rig may also ship Kinex workspace content for its standard devices beside its profiles: a
-`lib/` function library (`kinex.lib.<module>`), `programs/` and `skills/`. Setup copies these
-into `.kinex/`, and it refuses a workspace that already has any of them. A configuration ships its own in
-place of them, from its `configurations/NAME/`: RoboDojo's and RoboCasa's `goals` configurations
-ship `lib/perception.py` (see [RoboDojo](robodojo.md) and [RoboCasa](robocasa.md#perception-library)).
+A configuration can ship a function library (`kinex.lib.<module>`), saved programs and skills
+in `workspace/lib/`, `workspace/programs/` and `workspace/skills/`. Setup refuses to overwrite
+existing content. For example, [RoboDojo HexaShell](robodojo.md#configuration-layout) and
+[RoboCasa goals](robocasa.md#perception-library) each ship their own `lib/perception.py`.
 
 A simulator that serves alternative device sets declares each one in its manifest, as
 `[configurations.NAME]` with a `description` and the device kinds it changes (`devices`).
-RoboDojo's `depth` makes its cameras RGB-D, its `goals` gives its arms and grippers goals in place of joint and
-grip targets, and its `hexashell` moves its arms by HexaShell's goals
+RoboDojo's `depth` makes its cameras RGB-D. Its `hexashell` configuration gives the arms and grippers actions
 ([HexaShell configuration](robodojo.md#hexashell-configuration)); RoboCasa's `goals` gives its arm and gripper goals
 through upstream's own controllers, and its `hexashell` gives every actuator HexaShell's goals and ships two
 function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)). Both name their standard
 devices `basic`, a configuration that changes nothing, so `--config basic` selects them as `--config default` and
-no `--config` do. Every rig of that
-simulator holds `configurations/NAME/`:
-
-- an optional `profiles.yaml`, the configuration's profile changes by device, as JSON merge
-  patches that the rig builder writes;
-- optional `lib/`, `programs/` and `skills/`, the content the configuration ships in place of
-  the rig's.
+no `--config` do.
 
 The backend is created with `configuration=NAME`. The catalog tests export every rig in every
 configuration its simulator declares and check the device kinds against the manifest.

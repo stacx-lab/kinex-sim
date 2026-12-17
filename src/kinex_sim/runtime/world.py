@@ -143,7 +143,7 @@ class WorldRuntime:
         spec = next(g for g in self.sim.layout.groups if g.name == group)
         if spec.velocity:
             values = [0.] * len(spec.indices)
-        elif spec.tip and not spec.joint_targets:
+        elif spec.pose_control:
             values = self.sim.tip_pose(group)
         else:
             values = self.sim.state()[0][list(spec.indices)]

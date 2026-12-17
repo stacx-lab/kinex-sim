@@ -7,8 +7,8 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from kinex_sim.catalog import resolve, tasks
-from kinex_sim_libero.backend import LiberoSim
-from kinex_sim_libero.assets import configure, task_files
+from libero_adapter.backend import LiberoSim
+from libero_adapter.assets import configure, task_files
 
 
 @pytest.mark.parametrize('task', [t['native_task'] for t in tasks(name='libero').values()])

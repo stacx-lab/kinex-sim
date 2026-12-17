@@ -5,7 +5,7 @@ import pytest
 
 from kinex_sim.assets import AssetStore
 from kinex_sim.catalog import resolve, tasks
-from kinex_sim_robotwin import assets
+from robotwin_adapter import assets
 
 
 def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig():
@@ -52,7 +52,7 @@ def test_every_task_has_the_seeds_upstream_evaluates():
     for eval seed 0, in order, from its first candidate 100000; a launch's seed k is the k-th."""
     import json
     from kinex_sim.catalog import simulator
-    from kinex_sim_robotwin.backend import SEEDS, native_seed
+    from robotwin_adapter.backend import SEEDS, native_seed
     table = json.loads(SEEDS.read_text())
     assert (table["eval_seed"], table["planner"]) == (0, "curobo v0.7.8")
     assert table["source_revision"] == simulator("robotwin")[2]["source_revision"]

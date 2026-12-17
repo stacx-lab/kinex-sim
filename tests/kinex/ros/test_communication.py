@@ -38,6 +38,8 @@ def arms():
 def run(graph, catalog, program):
     """Run program(io) in a Kinex scope on the graph's domain, then close the graph."""
     async def main():
+        for spec in catalog.values():
+            spec.setdefault('description', '')
         async with communication(catalog, domain_id=graph.lease.domain) as io:
             await program(io)
     try:
@@ -74,8 +76,10 @@ def test_a_device_reads_commands_and_requests_by_its_declared_operations(tmp_pat
 
     async def program(io):
         device, world = io.device('finger'), io.world
-        assert set(device.operations) == {'joint_state', 'target', 'stop'}
         state = device.topic('joint_state')
+        assert state.describe()['direction'] == 'output'
+        assert device.topic('target').describe()['direction'] == 'input'
+        assert device.service('stop').describe()['transport'] == 'service'
         assert state is device.topic('joint_state') and state.latest is None
         assert list((await state.next()).position) == [0.]
         assert list((await state.next()).position) == [0.]  # a retained message is read again while paused
@@ -105,6 +109,8 @@ def test_goals_run_in_parallel_and_awaiting_them_lets_the_world_run(tmp_path):
 
     async def program(io):
         world, left, right = io.world, io.device('left').action('move'), io.device('right').action('move')
+
+        assert left.describe()['transport'] == right.describe()['transport'] == 'action'
 
         async def time():
             return (await world.now()).time_s

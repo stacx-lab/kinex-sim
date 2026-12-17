@@ -22,10 +22,11 @@ hyphens, such as `handson/eval-flex02-fold-towel-twice`.
 ## Native worker, source and assets
 
 The world node runs in the `handson` environment (the shared ROS environment) and proxies
-`kinex_sim_handson.backend.HandsOnSim`, which runs on the main thread of a worker in
+`handson_adapter.backend.HandsOnSim`, which runs on the main thread of a worker in
 `handson-native`: Python 3.11, Isaac Sim 5.1, CUDA 12.8 torch 2.7 and Isaac Lab's direct
 requirements, the pins `robodojo-native` shares, plus HandsOn's own. As for RoboDojo, the
 worker sees one GPU, the first in `CUDA_VISIBLE_DEVICES`, and renders on its Vulkan device.
+See [Isaac Sim 5.1 startup](README.md#isaac-sim-51-startup) for the optional RTX workaround on the L40S host.
 
 HandsOn bundles its robot, task and rendering assets in git, so nothing is downloaded:
 preparation clones upstream (6.5 GB with history), exports it into `.runtime/handson`
@@ -175,6 +176,10 @@ policy transports, not through Kinex-Sim.
 
 ## Devices
 
+Palm poses, hand joint targets and camera operations are defined in the
+[standard configuration](../simulators/handson/handson_adapter/configurations/basic/).
+The [rig data](../simulators/handson/rigs/) supplies measured frames, profiles and URDFs for setup.
+
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
@@ -267,7 +272,7 @@ evaluator's for the task and seed:
 
 `kinex-sim setup handson/TASK --seed K` exports the workspace of that task and seed: the rig
 with each camera's intrinsics and drawn mount, and in the five held tasks the left arm and
-hand without commands (`kinex_sim_handson.workspace`, from upstream's camera contracts
+hand without commands (`handson_adapter.configurations.basic.workspace`, from upstream's camera contracts
 without Isaac; it needs `kinex-sim prepare handson`). The catalog rig itself holds the
 default profile at nominal mounts.
 

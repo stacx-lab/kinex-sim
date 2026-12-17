@@ -6,16 +6,16 @@ patches = "patches/robodojo"
 python_path = "simulators/robodojo"
 # RoboDojo is imported from the generated tree; its forks are editable installs.
 install = []
-asset_preparer = "kinex_sim_robodojo.assets:prepare"
-asset_checker = "kinex_sim_robodojo.assets:check_task"
+asset_preparer = "robodojo_adapter.assets:prepare"
+asset_checker = "robodojo_adapter.assets:check_task"
 default_task = "pack_objects_into_box"
-ros_package = "kinex_sim_robodojo"
+ros_package = "robodojo_adapter"
 task_catalog = "tasks.toml"
 # The world node runs in the ROS environment; Isaac Sim 5.1 (Python 3.11) runs the
 # native backend in a separate worker process (kinex_sim.core.worker).
 environment = "robodojo"
 native_environment = "robodojo-native"
-native_backend = "kinex_sim_robodojo.backend:RoboDojoSim"
+native_backend = "robodojo_adapter.backend:RoboDojoSim"
 
 # RoboDojo's git submodules, pinned and exported into the generated tree.
 [[nested_sources]]
@@ -45,10 +45,8 @@ head_camera = "rgb"
 left_camera = "rgb"
 right_camera = "rgb"
 
-# Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above, which
-# --config default and --config basic select too). devices overrides kinds in [devices]; each rig holds
-# configurations/NAME/ with its profile changes (profiles.yaml) and any lib, programs and skills it ships; the
-# backend takes configuration=NAME.
+# The adapter owns the operations, optional profile changes and shipped workspace content in
+# robodojo_adapter/configurations/NAME/. The devices table below overrides kinds in [devices].
 [configurations.basic]
 description = "The standard devices, by name: the arms take joint targets and the grippers grip targets on topics, upstream's own commands"
 devices = {}  # [devices] above, unchanged
@@ -56,10 +54,6 @@ devices = {}  # [devices] above, unchanged
 [configurations.depth]
 description = "Basic's joint and grip targets with RGB-D cameras: upstream's distance_to_image_plane depth, registered to each image"
 devices = { head_camera = "rgbd", left_camera = "rgbd", right_camera = "rgbd" }  # the arms and grippers are basic's
-
-[configurations.goals]
-description = "Goals for the arms and grippers, in place of basic's targets on topics: an arm's move steps its gripper's TCP to a pose in a gear through upstream's cuRobo IK, and a gripper's grasp and release run its fingers until they stop. RGB cameras. Ships kinex.lib.perception"
-devices = {}  # the same devices, commanded otherwise
 
 [configurations.hexashell]
 description = "Goals after HexaShell's RoboDojo tools: an arm's move, planned by its own inverse kinematics on a straight line or a joint swing and stopped where it stalls or drops what it holds, its home, and the plan of a move asked without moving; a gripper's grasp and release, judged by its reading. RGB cameras. Ships kinex.lib.arms and kinex.lib.perception"

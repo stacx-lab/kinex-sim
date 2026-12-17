@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from kinex_sim_handson.seeds import PROTOCOL, native_seed
+from handson_adapter.seeds import PROTOCOL, native_seed
 
 SOURCE = Path(__file__).resolve().parents[4] / ".runtime/handson/handson"
 

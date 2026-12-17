@@ -4,10 +4,10 @@ source_url = "https://github.com/robocasa/robocasa.git"
 source_revision = "8471065f52d088a0070d310c0d6ed599d099089e"
 patches = "patches/robocasa"
 python_path = "simulators/robocasa"
-asset_preparer = "kinex_sim_robocasa.assets:prepare"
-asset_checker = "kinex_sim_robocasa.assets:check_task"
+asset_preparer = "robocasa_adapter.assets:prepare"
+asset_checker = "robocasa_adapter.assets:check_task"
 default_task = "PickPlaceCounterToCabinet"
-ros_package = "kinex_sim_robocasa"
+ros_package = "robocasa_adapter"
 environment = "robocasa"
 task_catalog = "tasks.toml"
 # Upstream's own scene arguments, which launch passes to reset: create_env's split preset, and layout and style ids
@@ -33,10 +33,8 @@ camera_left = "rgbd"
 camera_right = "rgbd"
 camera_wrist = "rgbd"
 
-# Alternative device sets: setup, launch and demo select one with --config NAME (default: [devices] above, which
-# --config default and --config basic select too). devices overrides kinds in [devices]; each rig holds
-# configurations/NAME/ with its profile changes (profiles.yaml) and any lib, programs and skills it ships; the
-# backend takes configuration=NAME.
+# The adapter owns the operations, optional profile changes and shipped workspace content in
+# robocasa_adapter/configurations/NAME/. The devices table below overrides kinds in [devices].
 [configurations.basic]
 description = "The standard devices, by name: absolute joint targets for the arm and torso, which robosuite's JOINT_POSITION controller executes in place of upstream's OSC_POSE and delta torso, and grip targets on topics"
 devices = {}  # [devices] above, unchanged

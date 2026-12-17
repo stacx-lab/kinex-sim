@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_robocasa"
+package = "robocasa_adapter"
 
 setup(
     name=package,
@@ -13,7 +13,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["robocasa = kinex_sim_robocasa.backend:RoboCasaSim"],
-        "console_scripts": ["control_demo = kinex_sim_robocasa.demos.control:main"],
+        "kinex_sim.backends": ["robocasa = robocasa_adapter.backend:RoboCasaSim"],
+        "console_scripts": ["control_demo = robocasa_adapter.demos.control:main"],
     },
 )

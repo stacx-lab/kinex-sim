@@ -12,7 +12,7 @@ import pytest
 from tests.kinex.geometry import available
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs Kinex Python; set KINEX_PYTHON")
-LIB = Path(__file__).resolve().parents[3] / "catalog/robots/robodojo/robodojo-arx-x5/configurations/hexashell/lib"
+LIB = Path(__file__).resolve().parents[3] / "simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib"
 
 
 def load(name):

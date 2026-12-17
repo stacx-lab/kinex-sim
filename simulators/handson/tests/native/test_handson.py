@@ -172,7 +172,7 @@ def test_episode_ends_at_its_step_limit_and_serves_one_episode(sim):
         sim.step(hold, IDLE)
     with pytest.raises(ValueError, match="one episode"):
         sim.reset(TASK, 0)
-    from kinex_sim_handson.seeds import native_seed
+    from handson_adapter.seeds import native_seed
     assert sim.native("measures") == {"native_seed": native_seed(TASK, 0)}
 
 

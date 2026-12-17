@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 import yaml
 
-from kinex_sim.catalog.robots import SHIPPED, list_robots, merge, setup
+from kinex_sim.catalog.robots import SHIPPED, configuration_directory, list_robots, merge, setup
 from kinex_sim.core.commands import VELOCITY_TIMEOUT_S
 
 
@@ -92,14 +92,12 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     assert kinds(identifier.split("/")[0], configuration) | {"world": "world"} == {
         name: profile["type"] for name, profile in profiles.items()}
     # Besides its profiles, the content its standard devices or its configuration ship, never both.
-    rig = PROJECT / "catalog/robots" / identifier
-    source = rig / "configurations" / configuration if configuration else rig
+    source = configuration_directory(PROJECT, identifier, configuration) / "workspace"
     shipped = {name for name in SHIPPED if (source / name).is_dir()}
     assert sorted(path.name for path in root.iterdir()) == sorted({"devices", "kinex.json", "workspace.yaml", *shipped})
     if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
-        # Their goals and hexashell configurations each ship a perception library of their own; their standard
-        # devices, basic's, ship nothing.
-        assert (root / "lib/perception.py").is_file() == (configuration in ("goals", "hexashell"))
+        has_perception = configuration == "hexashell" or (identifier.startswith("robocasa/") and configuration == "goals")
+        assert (root / "lib/perception.py").is_file() == has_perception
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83
@@ -118,9 +116,9 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             assert profile["modes"]["drive"]["accepts"] == ["velocity"]
         if (identifier, configuration) == ("robodojo/robodojo-arx-x5", "hexashell"):
             operations = HEXADOJO.get(name.partition("_")[2], operations)
-        if identifier.startswith("robodojo/"):  # topics command its devices, but for goals' and hexashell's goals
+        if identifier.startswith("robodojo/"):
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration not in ("goals", "hexashell") or profile["type"] not in ("joint", "gripper"))
+                configuration != "hexashell" or profile["type"] not in ("joint", "gripper"))
         operations = operations and {op: kind for op, kind in operations.items() if kind}
         lens = profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
         if lens:
@@ -238,12 +236,35 @@ def test_setup_takes_the_launch_seed_and_names_its_task(tmp_path, monkeypatch):
         setup("robotwin/no-such-task", tmp_path / "unknown", project=PROJECT)
 
 
+def test_setup_applies_episode_changes_after_configuration_without_leaking_between_seeds(tmp_path):
+    """Exercise both overlays together even on a checkout without native simulator assets."""
+    from kinex_sim.catalog.robots import catalog_profiles
+
+    rig = "robodojo/robodojo-arx-x5"
+    original = catalog_profiles(PROJECT, rig, "depth")["head_camera"]
+
+    def changes(root, config, task, seed, profiles):
+        assert task["native_task"] == "pack_objects_into_box"
+        assert profiles["head_camera"] == original
+        assert profiles["head_camera"]["type"] == "rgbd"
+        return {"head_camera": {"description": f"seed {seed}", "operations": {"depth": None}}}
+
+    with patch("kinex_sim.catalog.robots.changes", changes):
+        for seed in (0, 25):
+            path = tmp_path / str(seed)
+            setup("robodojo", path, configuration="depth", seed=seed, project=PROJECT)
+            camera = yaml.safe_load((path / ".kinex/devices/head_camera/profile.yaml").read_text())
+            assert camera["description"] == f"seed {seed}"
+            assert "depth" not in camera["operations"] and "image" in camera["operations"]
+    assert catalog_profiles(PROJECT, rig, "depth")["head_camera"] == original
+
+
 HANDSON = PROJECT / ".runtime/handson/handson/handson/evaluation/camera_contracts.py"
 
 
 @pytest.mark.skipif(not HANDSON.is_file(), reason="HandsOn is not prepared")
 def test_a_handson_workspace_holds_the_cameras_its_task_and_seed_render(tmp_path):
-    rig = PROJECT / "catalog/robots/handson/handson-rokae-wuji/devices"
+    rig = PROJECT / "simulators/handson/rigs/handson-rokae-wuji/devices"
     nominal = {name: yaml.safe_load((rig / name / "profile.yaml").read_text()) for name in
                ("head_camera", "left_camera", "right_arm", "left_arm")}
 
@@ -282,7 +303,7 @@ def test_every_handson_task_renders_the_lenses_of_the_catalog_rig():
     operations of the rig's profile."""
     from kinex_sim.catalog import resolve, tasks
     from kinex_sim.catalog.robots import changes
-    rig = PROJECT / "catalog/robots/handson/handson-rokae-wuji/devices"
+    rig = PROJECT / "simulators/handson/rigs/handson-rokae-wuji/devices"
     models = {name: yaml.safe_load((rig / name / "profile.yaml").read_text())["color"]["distortion"]
               for name in ("head_camera", "left_camera", "right_camera")}
     for identifier in tasks(PROJECT, "handson"):
@@ -307,7 +328,7 @@ def test_every_gripper_stop_keeps_its_grip_target_as_the_rig_builders_say():
         import rigs
     finally:
         sys.path.remove(str(PROJECT / "tools/robots"))
-    grippers = [path for path in sorted((PROJECT / "catalog/robots").rglob("devices/*/profile.yaml"))
+    grippers = [path for path in sorted((PROJECT / "simulators").glob("*/rigs/*/devices/*/profile.yaml"))
                 if yaml.safe_load(path.read_text())["type"] == "gripper"]
     assert len(grippers) >= 10
     for path in grippers:
@@ -323,7 +344,7 @@ def test_every_world_serves_the_operations_the_rig_builders_declare():
         import rigs
     finally:
         sys.path.remove(str(PROJECT / "tools/robots"))
-    worlds = sorted((PROJECT / "catalog/robots").rglob("devices/world/profile.yaml"))
+    worlds = sorted((PROJECT / "simulators").glob("*/rigs/*/devices/world/profile.yaml"))
     assert len(worlds) >= 10
     for path in worlds:
         operations = yaml.safe_load(path.read_text())["operations"]
@@ -375,15 +396,16 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
 @pytest.mark.parametrize("task", ["robodojo/pack-objects-into-box", "robocasa/pick-place-counter-to-cabinet"])
 def test_default_and_basic_select_the_standard_devices_of_robodojo_and_robocasa(tmp_path, task):
     """No configuration, default and basic export one workspace: basic names the standard devices, joint and grip
-    targets on topics, and changes and ships nothing; goals gives the arms and grippers goals in their place."""
+    targets on topics, and changes and ships nothing; the action configuration replaces those targets."""
     def exported(name, configuration):
         result = setup(task, tmp_path / name, project=PROJECT, configuration=configuration)
         root = tmp_path / name / ".kinex"
         return result["configuration"], {
             path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
 
+    actions = "hexashell" if task.startswith("robodojo/") else "goals"
     (selected, standard), (named, default), (basic, by_name), (_, goals) = (
-        exported(str(configuration), configuration) for configuration in (None, "default", "basic", "goals"))
+        exported(str(configuration), configuration) for configuration in (None, "default", "basic", actions))
     assert (selected, named, basic) == (None, None, "basic") and standard == default == by_name != goals
     assert not [path for path in standard if path.split("/")[0] in SHIPPED] and "lib/perception.py" in goals
     arms = [path for path in standard if path.endswith("arm/profile.yaml")]
@@ -423,20 +445,24 @@ def test_setup_ships_the_content_of_the_standard_devices_or_of_the_configuration
     simulator = project / "simulators/toy"
     simulator.mkdir(parents=True)
     (simulator / "simulator.toml").write_text(
-        'name = "toy"\ndefault_task = "reach"\ntask_catalog = "tasks.toml"\n[devices]\n'
+        'name = "toy"\nros_package = "toy_adapter"\ndefault_task = "reach"\ntask_catalog = "tasks.toml"\n[devices]\n'
         '[configurations.retry]\ndescription = "Ships a retrying grasp"\ndevices = {}\n')
     (simulator / "tasks.toml").write_text('[[tasks]]\nid = "toy/reach"\nrobot = "toy/rig"\nnative_task = "reach"\n')
-    source, rig = PROJECT / "catalog/robots/robodojo/robodojo-arx-x5", project / "catalog/robots/toy/rig"
+    source, rig = PROJECT / "simulators/robodojo/rigs/robodojo-arx-x5", simulator / "rigs/rig"
     (rig / "devices/world").mkdir(parents=True)
     shutil.copy(source / "workspace.yaml", rig)
     shutil.copy(source / "devices/world/profile.yaml", rig / "devices/world")
-    overlay = rig / "configurations/retry"
-    for path, text in {rig / "lib/grasp.py": "base", rig / "lib/reach.py": "reach", rig / "skills/reach/SKILL.md": "",
-                       overlay / "lib/grasp.py": "retrying", overlay / "programs/retry.py": "retry"}.items():
+    configs = simulator / "toy_adapter/configurations"
+    standard = configs / "basic/workspace"
+    overlay = configs / "retry/workspace"
+    files = {standard / "lib/grasp.py": "base", standard / "lib/reach.py": "reach",
+             standard / "skills/reach/SKILL.md": "", overlay / "lib/grasp.py": "retrying",
+             overlay / "programs/retry.py": "retry"}
+    for path, text in files.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text)
-    (rig / "programs").mkdir()
-    (rig / "programs/reach.py").symlink_to("../lib/reach.py")
+    (standard / "programs").mkdir()
+    (standard / "programs/reach.py").symlink_to("../lib/reach.py")
 
     def shipped(directory, **options):
         setup("toy/reach", directory, project=project, **options)

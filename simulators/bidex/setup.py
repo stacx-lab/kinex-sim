@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_bidex"
+package = "bidex_adapter"
 
 setup(
     name=package,
@@ -13,7 +13,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["bidex = kinex_sim_bidex.backend:BiDexSim"],
-        "console_scripts": ["control_demo = kinex_sim_bidex.demos.control:main"],
+        "kinex_sim.backends": ["bidex = bidex_adapter.backend:BiDexSim"],
+        "console_scripts": ["control_demo = bidex_adapter.demos.control:main"],
     },
 )

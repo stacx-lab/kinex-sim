@@ -8,7 +8,7 @@ import pytest
 from scipy.spatial.transform import Rotation
 
 from kinex_sim.catalog import resolve
-from kinex_sim_robocasa.backend import ROBOT, RoboCasaSim, controller_config
+from robocasa_adapter.backend import ROBOT, RoboCasaSim, controller_config
 
 
 TARGET_KITCHENS = [(i, i) for i in range(1, 11)]
@@ -152,7 +152,7 @@ def test_the_v10_configuration_runs_as_basic():
     assert controller_config('v10') == controller_config('basic') == controller_config() != controller_config('goals')
     for configuration in (None, 'basic', 'v10'):
         sim = RoboCasaSim(cameras=(), configuration=configuration)
-        assert sim.basic and not sim.hexa and sim.actions == ()
+        assert sim.control.targets('arm') and sim.control.targets('gripper') and sim.actions == ()
 
 
 def test_basic_joint_controls_follow_the_device_semantics():

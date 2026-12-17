@@ -45,6 +45,9 @@ Each page lists the simulator's devices, assets, configurations and known issues
 - A graphics driver with EGL support
 - For RoboDojo, BEHAVIOR and HandsOn, an NVIDIA GPU that Isaac Sim 5.1 supports
 
+For the optional RTX startup workaround on the L40S host with driver 595.112.07,
+see [Isaac Sim 5.1 startup](docs/README.md#isaac-sim-51-startup).
+
 Asset downloads range up to tens of gigabytes per simulator; see each simulator's page before
 preparing it.
 
@@ -128,8 +131,9 @@ The devices of a run share one interface:
 | Camera | `<camera>/image`, `<camera>/camera_info`, and `<camera>/depth` for RGB-D |
 
 Some simulators command arms by pose instead, and several offer alternative device sets through
-`--config`, such as RoboDojo's and RoboCasa's `goals`, which moves arms and grippers by goals. See
-[Devices and robot catalog](docs/devices.md).
+`--config`, such as `hexashell` on RoboDojo and RoboCasa, which controls arms and grippers via actions. See
+[Devices and robot catalog](docs/devices.md#robot-catalog-and-workspace-setup) for how each simulator
+combines its measured rigs, device configurations and task-specific calibration during setup.
 
 ### Execution modes
 

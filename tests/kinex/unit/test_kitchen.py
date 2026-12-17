@@ -13,7 +13,7 @@ from tests.kinex.geometry import available
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs Kinex Python; set KINEX_PYTHON")
 LIB = (Path(__file__).resolve().parents[3]
-       / "catalog/robots/robocasa/robocasa-panda-omron/configurations/hexashell/lib")
+       / "simulators/robocasa/robocasa_adapter/configurations/hexashell/workspace/lib")
 WIDTH, HEIGHT, FOCAL = 64, 48, 60.
 
 

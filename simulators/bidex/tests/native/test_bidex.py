@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from kinex_sim.catalog import resolve, tasks
-from kinex_sim_bidex.backend import BiDexSim, episode
+from bidex_adapter.backend import BiDexSim, episode
 
 RIGS = {("dual_fr3v2_sharpa", (0.5, -0.45, 0.6)): "bidex/bidex-fr3v2-sharpa-tabletop",
         ("dual_fr3v2_sharpa", (0.8, -0.45, 0.7)): "bidex/bidex-fr3v2-sharpa-dexjoco",
@@ -131,7 +131,7 @@ def test_failed_reset_keeps_the_episode(monkeypatch):
 
 def test_a_switching_instruction_is_given_whole():
     from bidex import load_task
-    from kinex_sim_bidex.backend import instruction
+    from bidex_adapter.backend import instruction
     task = load_task("Instruction_Following", "take_milk_and_lemon_from_shelf_into_tray")
     assert instruction(task) == ("Pick up the milk carton from the shelf and put it into the tray. Leave the milk. "
                                  "Pick up the lemon from the shelf and put it into the tray instead.")

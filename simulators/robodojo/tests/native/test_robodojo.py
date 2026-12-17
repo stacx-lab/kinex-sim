@@ -23,7 +23,7 @@ class Native(WorkerBackend):
     simulator = "robodojo"
     close_timeout_s = 120.
 
-    def joint_step(self, group, pose):  # the backend's own IK for a step of a move goal
+    def joint_step(self, group, pose):  # joint targets for replay
         return self._call("joint_step", group, pose)
 
 
@@ -132,11 +132,11 @@ def flange(urdf, q):
     return pose
 
 
-def test_a_goal_step_becomes_joints_through_curobo_ik_or_has_none():
-    """A step of an arm's move goal through cuRobo's IK: the measured pose keeps the arm still, a straight lift
+def test_curobo_solves_joint_targets_for_upstream_replay():
+    """Joint targets through cuRobo's IK: the measured pose keeps the arm still, a straight lift
     arrives step by step, and a pose beyond reach, or one that needs a change of posture, has no joints."""
     import transforms3d as t3d
-    sim = native(max_steps=200, configuration="goals")
+    sim = native(max_steps=200, configuration="basic")
     try:
         sim.reset("stack_bowls", 0)
         arm = next(group for group in sim.layout.groups if group.name == "left_arm")
@@ -146,7 +146,7 @@ def test_a_goal_step_becomes_joints_through_curobo_ik_or_has_none():
         held = sim.state()[0]
         tip = np.asarray(sim.tip_pose("left_arm"))
         # pose_state is the catalog URDF's flange at the measured joints.
-        expected = flange(ROOT / "catalog/robots/robodojo/robodojo-arx-x5/devices/left_arm/arm.urdf", held[joints])
+        expected = flange(ROOT / "simulators/robodojo/rigs/robodojo-arx-x5/devices/left_arm/arm.urdf", held[joints])
         x, y, z, w = tip[3:]
         assert tip[:3] == pytest.approx(expected[:3, 3], abs=1e-4)
         assert t3d.quaternions.quat2mat([w, x, y, z]) == pytest.approx(expected[:3, :3], abs=1e-4)
@@ -182,37 +182,6 @@ def test_a_goal_step_becomes_joints_through_curobo_ik_or_has_none():
         quarter = t3d.quaternions.qmult([goal[6], *goal[3:6]], [np.sqrt(.5), np.sqrt(.5), 0., 0.])
         with pytest.raises(ValueError, match="the nearest IK solution moves .* in one step, a change of posture"):
             sim.joint_step("left_arm", np.r_[goal[:3], quarter[1:], quarter[0]])
-    finally:
-        sim.close()
-
-
-def test_a_move_goal_steps_the_tcp_to_its_pose_within_its_steps():
-    """A move goal controls the gripper's TCP: a 5 cm lift with a 0.3 rad turn about it arrives within the goal's
-    own tolerance, and a goal given too few steps succeeds at max_steps, short of its pose."""
-    from scipy.spatial.transform import Rotation
-    from kinex_sim_robodojo import move
-    sim = native(max_steps=200, configuration="goals")
-    try:
-        sim.reset("stack_bowls", 0)
-
-        def tcp():
-            return move.tcp(np.asarray(sim.tip_pose("left_arm")))
-
-        def run(goal):
-            sim.start("left_arm/move", goal)
-            while sim.goals["left_arm/move"]["status"] is None:
-                sim.step(sim.state()[0])
-            return sim.goals["left_arm/move"]
-
-        start = tcp()
-        turned = (Rotation.from_euler("z", .3) * Rotation.from_quat(start[3:])).as_quat()
-        goal = np.r_[start[:3] + [0., 0., .05], turned]
-        done = run({"pose": goal.tolist(), "profile": "approach", "position_tolerance_m": .003})
-        assert (done["status"], done["result"]["stop_reason"]) == ("succeeded", "reached")
-        assert done["result"]["steps"] <= 24 and np.all(move.offset(tcp(), goal) <= [.003, .05])
-        short = run({"pose": start.tolist(), "max_steps": 2})
-        assert (short["status"], short["result"]["stop_reason"], short["result"]["steps"]) == ("succeeded", "max_steps", 2)
-        assert short["result"]["message"].startswith("reached max_steps: ") and short["result"]["position_error_m"] > .01
     finally:
         sim.close()
 

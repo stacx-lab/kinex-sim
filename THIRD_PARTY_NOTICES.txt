@@ -10,7 +10,7 @@ third-party works that this repository contains portions of, and the works that
 
 The patch series under patches/<simulator>/ change files of the pinned upstream sources, and so
 contain excerpts of them. The task catalogs (simulators/<simulator>/tasks.toml) list upstream's
-task names and evaluation horizons. The robot catalog (catalog/robots/) holds device profiles and
+task names and evaluation horizons. The rigs in simulators/<simulator>/rigs/ hold device profiles and
 URDFs whose joints, limits and frames were measured from upstream's robot models; it contains no
 meshes.
 
@@ -71,13 +71,13 @@ https://github.com/HexaFuture/HexaShell
 Apache License, Version 2.0 (see LICENSE for the text)
   The goals of the `hexashell` configurations are ported from HexaShell, with its constants, and
   rewritten to advance one control step at a time:
-  - simulators/robodojo/kinex_sim_robodojo/hexa.py and hexa_goals.py, from its RoboDojo motion
+  - simulators/robodojo/robodojo_adapter/configurations/hexashell/, from its RoboDojo motion
     (hexashell/geometry.py, world.py and motion/chain.py, ik.py and driver.py);
-  - simulators/robocasa/kinex_sim_robocasa/goals.py, from its RoboCasa controls
+  - simulators/robocasa/robocasa_adapter/configurations/hexashell/, from its RoboCasa controls
     (hexashell/benches/arm.py and benches/robocasa/control.py);
   - the libraries those configurations ship, under
-    catalog/robots/robodojo/robodojo-arx-x5/configurations/hexashell/lib/ and
-    catalog/robots/robocasa/robocasa-panda-omron/configurations/hexashell/lib/.
+    simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib/ and
+    simulators/robocasa/robocasa_adapter/configurations/hexashell/workspace/lib/.
   HexaShell's own NOTICE credits the works it rests on, among them PyRUA-Lean (Apache License,
   Version 2.0, Copyright 2026 PyRUA-Lean Contributors) for the motion constants and simulator
   measurements of its RoboDojo tools, and RoboDojo, RoboCasa and robosuite, listed above. See

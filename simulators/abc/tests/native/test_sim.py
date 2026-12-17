@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("abc_sim")
-from kinex_sim_abc.backend import AbcSim  # noqa: E402
+from abc_adapter.backend import AbcSim  # noqa: E402
 
 
 def test_step_moves_toward_command(monkeypatch):

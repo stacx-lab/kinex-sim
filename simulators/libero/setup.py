@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_libero"
+package = "libero_adapter"
 
 setup(
     name=package,
@@ -13,7 +13,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["libero = kinex_sim_libero.backend:LiberoSim"],
-        "console_scripts": ["control_demo = kinex_sim_libero.demos.control:main"],
+        "kinex_sim.backends": ["libero = libero_adapter.backend:LiberoSim"],
+        "console_scripts": ["control_demo = libero_adapter.demos.control:main"],
     },
 )

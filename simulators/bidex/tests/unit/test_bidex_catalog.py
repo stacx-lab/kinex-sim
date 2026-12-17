@@ -39,7 +39,7 @@ def test_an_out_of_domain_workspace_moves_the_cameras_its_episode_moves(tmp_path
     root = Path(__file__).resolve().parents[4]
     if not (root / ".runtime/bidex/bidex/eval/ood.py").is_file():
         pytest.skip("BiDex-100 is not prepared")
-    nominal = root / "catalog/robots/bidex/bidex-fr3v2-sharpa-tabletop/devices"
+    nominal = root / "simulators/bidex/rigs/bidex-fr3v2-sharpa-tabletop/devices"
 
     def cameras(task, seed):
         directory = tmp_path / f"{task}-{seed}"

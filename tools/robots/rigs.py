@@ -483,7 +483,7 @@ def patch(base, target):
     return changes
 
 
-def write_rig(directory, manifest, devices, files=None, configurations=None):
+def write_rig(directory, manifest, devices, files=None, *, configurations=None, adapter=None):
     """devices: name -> profile; files: relative path -> text, for URDFs; configurations: name -> {device:
     profile}, the profiles that differ in each configuration the simulator declares, written as patches of
     devices' profiles to configurations/<name>/profiles.yaml."""
@@ -497,13 +497,13 @@ def write_rig(directory, manifest, devices, files=None, configurations=None):
     for path, text in (files or {}).items():
         (directory / path).write_text(text)
     for configuration, profiles in (configurations or {}).items():
-        write_configuration(directory, configuration, devices, profiles)
+        write_configuration(adapter, configuration, devices, profiles)
 
 
-def write_configuration(directory, name, devices, profiles):
-    """Write configurations/<name>/profiles.yaml under a rig directory: the patches of devices' profiles that
+def write_configuration(adapter, name, devices, profiles):
+    """Write configurations/<name>/profiles.yaml under the adapter: the patches of devices' profiles that
     give profiles, by device."""
-    folder = Path(directory) / "configurations" / name
+    folder = Path(adapter) / "configurations" / name
     folder.mkdir(parents=True, exist_ok=True)
     changes = {device: patch(devices[device], profile) for device, profile in profiles.items()}
     (folder / "profiles.yaml").write_text(yaml_text(changes))

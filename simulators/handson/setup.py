@@ -1,6 +1,6 @@
 from setuptools import find_packages, setup
 
-package = "kinex_sim_handson"
+package = "handson_adapter"
 
 setup(
     name=package,
@@ -13,7 +13,7 @@ setup(
     install_requires=["setuptools"],
     zip_safe=True,
     entry_points={
-        "kinex_sim.backends": ["handson = kinex_sim_handson.worker:HandsOnWorker"],
-        "console_scripts": ["control_demo = kinex_sim_handson.demos.control:main"],
+        "kinex_sim.backends": ["handson = handson_adapter.worker:HandsOnWorker"],
+        "console_scripts": ["control_demo = handson_adapter.demos.control:main"],
     },
 )

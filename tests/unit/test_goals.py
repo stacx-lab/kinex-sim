@@ -129,3 +129,17 @@ def test_a_newer_goal_a_stop_and_the_episodes_end_end_the_active_goal():
     assert last == [aborted(ENDED)]
     late, _ = start(runtime, "right", 1., -.5)
     assert late == [aborted(ENDED)]
+
+
+def test_rejected_goal_does_not_take_another_operations_group():
+    runtime, sim = world()
+    move, _ = start(runtime, "left", 1., -.5)
+    wait(runtime, seconds=.1)
+    home, _ = start(runtime, "left")
+    assert move == [aborted("replaced by a newer goal")]
+    refused = []
+    runtime.start("left/move", {}, lambda status, result: refused.append((status, result)), pytest.fail)
+    assert refused == [("aborted", {"stop_reason": "invalid", "message": "a goal needs a tip pose"})]
+    assert not home and not sim.goals["left/move"]["commands"]
+    wait(runtime, home)
+    assert home == [REACHED]

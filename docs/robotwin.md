@@ -74,6 +74,10 @@ the store instead of being downloaded.
 
 ## Devices
 
+The ALOHA joint and grip target mapping, state and RGB-D operations are defined in the
+[standard configuration](../simulators/robotwin/robotwin_adapter/configurations/basic/).
+The [rig data](../simulators/robotwin/rigs/) supplies measured frames, profiles and URDFs for setup.
+
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
