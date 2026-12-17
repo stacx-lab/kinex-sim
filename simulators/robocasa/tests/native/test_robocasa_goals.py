@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from kinex_sim.core import CommandBuffer
+from kinex_sim.runtime.world import WorldRuntime
 from robocasa_adapter.configurations.hexashell import parameters as G, motion
 from robocasa_adapter.backend import RoboCasaSim
 
@@ -56,8 +57,8 @@ def test_every_actuator_takes_goals_and_no_targets(world):
     assert not any(group.targets for group in sim.layout.groups)
     assert {d.name: d.kind for d in sim.devices} == {
         'arm': 'joint', 'gripper': 'gripper', 'torso': 'joint', 'base': 'locomotion', 'camera_wrist': 'rgbd'}
-    # The goals configuration serves its own three goals, and the standard devices, basic by name, none.
-    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=(), configuration='goals').actions] == [
+    # The handcrafted configuration serves its own three goals, and the standard devices, basic by name, none.
+    assert [f'{a.device}/{a.name}' for a in RoboCasaSim(cameras=(), configuration='handcrafted').actions] == [
         'arm/move', 'gripper/grasp', 'gripper/release']
     assert RoboCasaSim(cameras=(), configuration='basic').actions == RoboCasaSim(cameras=()).actions == ()
     # gripper/tcp is the grip site upstream's OSC tracks, and base/odom the frame the base's joints are read in.
@@ -162,14 +163,20 @@ def test_a_newer_goal_and_an_end_stop_the_goal_where_the_hand_is(world):
     assert .005 < np.linalg.norm(stopped[:3] - home[:3]) < .14
     world.step(15)  # it holds near where it was stopped, coasting to rest
     assert np.linalg.norm(sim.tcp_pose()[:3] - stopped[:3]) < .03
-    # A push takes the arm from a move: the arm has one goal at a time.
-    sim.start('arm/move', {'pose': home.tolist()})
-    world.step(2)
-    sim.start('arm/push', {'center': [float(v) for v in home[:3] + (.3, 0., 0.)], 'angle_rad': .2})
-    assert sim.goals['arm/move']['status'] == 'aborted'
-    assert sim.goals['arm/push']['status'] is None
-    assert sim.executor.arm.routine is sim.executor.active['arm/push']
-    sim.end('arm/push', 'stopped')
+    # Alternating actions must complete the previous client exactly once and retire its feedback.
+    runtime = WorldRuntime(sim, 'stepped', lambda: None)
+    completed = []
+    move = {'pose': home.tolist()}
+    push = {'center': (home[:3] + (.3, 0., 0.)).tolist(), 'angle_rad': .2}
+    for operation, goal in [('arm/move', move), ('arm/push', push), ('arm/move', move)]:
+        runtime.start(operation, goal,
+                      lambda status, result, op=operation: completed.append((op, status, result['message'])),
+                      lambda feedback: None)
+        assert list(runtime.goals) == [operation]
+        assert sim.executor.arm.routine is sim.executor.active[operation]
+        world.step(2)
+    assert completed == [(op, 'aborted', 'replaced by a newer goal') for op in ('arm/move', 'arm/push')]
+    runtime.end('arm/move', 'stopped')
     assert world.run('arm/move', {'pose': home.tolist()})['stop_reason'] == 'reached'
 
 
@@ -250,7 +257,7 @@ def test_the_base_drives_to_poses_and_round_points_and_stops_at_what_blocks_it(w
 
 def test_the_arm_reports_its_motor_torques(world):
     sim = world.sim
-    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=(), configuration='goals').effort_groups == ()
+    assert sim.effort_groups == ('arm',) and RoboCasaSim(cameras=(), configuration='handcrafted').effort_groups == ()
     efforts = sim.efforts()
     assert efforts.shape == (len(sim.layout.joint_names),) and np.isnan(efforts[7:]).all()
     arm = sim.executor.arm

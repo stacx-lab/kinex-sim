@@ -56,7 +56,7 @@ A simulator that serves alternative device sets names them in its manifest's
 `configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (basic with RGB-D
 cameras), its `hexashell`
 (HexaShell's goals for its arms and grippers) or its `v10` (basic with a tool and skill library), RoboCasa's
-`goals` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
+`handcrafted` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
 for every actuator and two function libraries) or its `v10` (basic with a tool and skill library).
 Without it the simulator serves its standard devices, which `--config default` selects too. RoboDojo's and
 RoboCasa's standard devices are their `basic` configuration, joint and grip targets on topics, so
@@ -213,7 +213,7 @@ pose of its tip link, as HandsOn's arms and LIBERO's under `--config osc` are, t
 `trajectory_msgs/msg/MultiDOFJointTrajectory` of tip poses in `<arm>/base` on
 `<arm>/pose_target`, timed alike, and reports the measured tip on `<arm>/pose_state`
 (`sensor_msgs/msg/MultiDOFJointState`). [RoboDojo's HexaShell configuration](robodojo.md#hexashell-configuration)
-and [RoboCasa's goals configuration](robocasa.md#goals) provide Json actions for `move`, `grasp` and `release`.
+and [RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration) provide Json actions for `move`, `grasp` and `release`.
 By default both take joint and grip targets. Grippers accept a
 `std_msgs/msg/Float64` position on `<gripper>/target`, in each simulator's native
 command units (LIBERO's finger metres; the normalized 0..1 opening of ABC, RoboTwin
@@ -374,7 +374,7 @@ kinex-sim demo robotwin
 kinex-sim demo robodojo
 kinex-sim demo robodojo --config hexashell
 kinex-sim demo robocasa
-kinex-sim demo robocasa --config goals
+kinex-sim demo robocasa --config handcrafted
 kinex-sim demo behavior --timeout 1800
 kinex-sim demo handson --timeout 1800
 kinex-sim demo bidex

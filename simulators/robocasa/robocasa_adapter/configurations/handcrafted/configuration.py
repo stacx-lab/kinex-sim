@@ -1,4 +1,4 @@
-"""OSC waypoints and integrated gripper commands for the goals configuration."""
+"""OSC waypoints and integrated gripper commands for the handcrafted configuration."""
 import numpy as np
 from scipy.spatial.transform import Rotation
 

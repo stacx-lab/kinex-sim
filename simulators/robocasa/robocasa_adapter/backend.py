@@ -1,9 +1,9 @@
 """Official RoboCasa kitchens with the PandaOmron. By default, the basic configuration: a joint-position arm and
-torso on absolute targets and grip targets, on topics, as in v10, basic with a library in the workspace. The goals
+torso on absolute targets and grip targets, on topics, as in v10, basic with a library in the workspace. The handcrafted
 configuration runs upstream's own composite controller, its OSC_POSE arm and delta torso, and the hexashell
 configuration commands those controllers by HexaShell's goals (robocasa_adapter.configurations.hexashell); no ROS dependencies.
 
-In the goals configuration the arm and gripper take goals (kinex_sim.manipulation): the arm's move
+In the handcrafted configuration the arm and gripper take goals (kinex_sim.manipulation): the arm's move
 steps the gripper's TCP to a pose, each step's waypoint a flange pose that upstream's OSC_POSE tracks, and the
 gripper's grasp and release run the fingers until they stop. Every camera is RGB-D: depth registered to its image."""
 import os
