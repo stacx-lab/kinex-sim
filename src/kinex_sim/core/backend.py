@@ -22,8 +22,6 @@ class CommandGroup:
     without targets, a base its backend's actions drive. A joint group with keep_target stops at
     its applied target, as a gripper (a scalar group) does, not at its measured positions: a hand
     whose measured posture at a contact would loosen what it holds.
-    With publish_joint_state=False the backend still measures the group internally,
-    but its ROS device omits the joint_state topic.
     """
 
     name: str
@@ -36,7 +34,6 @@ class CommandGroup:
     joint_targets: bool = False
     targets: bool = True
     keep_target: bool = False
-    publish_joint_state: bool = True
 
     @property
     def pose_control(self) -> bool:
@@ -162,10 +159,6 @@ class SimulatorBackend(Protocol):
     Optionally, camera_rate_hz sets how many times per simulated second a
     subscribed camera renders (default 30), for a simulator whose renders are
     expensive. A new subscriber still gets a frame at once.
-
-    Optionally, publish_camera_geometry=False serves observation cameras'
-    images without CameraInfo or geometry services, for profiles that state
-    the geometry, and recording CameraInfo carries only dimensions and a header.
 
     Optionally, distortion maps a camera to the OpenCV Brown-Conrady lens
     (k1, k2, p1, p2, k3) its images render through, as its evaluator renders

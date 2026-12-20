@@ -43,8 +43,8 @@ What a simulator does behind a device belongs on its page here, not in the profi
 
 LIBERO's [`visual` configuration](libero.md#visual-configuration) publishes the arm's `pose_state`
 and accepts `move` goals of `gripper/tcp` in absolute arm-base coordinates. Only the gripper
-publishes `joint_state`; it takes `grasp` and `release` goals. All actuators retain `stop`.
-Each RGB camera serves only `image`. The workspace keeps the rig's calibration and the
+declares `joint_state`; it takes `grasp` and `release` goals. All actuators retain `stop`.
+Each RGB camera declares only `image`. The workspace keeps the rig's calibration and the
 gripper's URDF; the arm has no URDF.
 
 A gripper's `target` is the URDF position of its `grip` joint, in the simulator's

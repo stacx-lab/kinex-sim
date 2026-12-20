@@ -1,4 +1,5 @@
-"""Official LIBERO physics with native Panda joint or OSC_POSE control."""
+"""Official LIBERO physics with the native Panda joint controller, or in the osc configuration upstream's own
+OSC_POSE controller; no ROS dependencies."""
 import os
 import random
 
@@ -33,7 +34,6 @@ class LiberoSim(ActionBackend):
         self.configuration = configuration
         self.control = CONFIGURATIONS[configuration]
         self.actions = visual.ACTIONS if self.control is visual else ()
-        self.publish_camera_geometry = self.control is not visual
         self.cameras, self.width, self.height = tuple(cameras), width, height
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -142,7 +142,7 @@ class LiberoSim(ActionBackend):
         tip = self.control.TIP
         self.layout = ActionLayout(tuple(robot.robot_joints) + ('finger_joint1',), (
             CommandGroup('arm', tuple(range(7)), tuple(bounds[:, 0]), tuple(bounds[:, 1]), tip=tip,
-                         targets=not self.actions, publish_joint_state=self.control is not visual),
+                         targets=not self.actions),
             CommandGroup('gripper', (7,), (0.,), (self.finger_open,), scalar=True, targets=not self.actions)))
         # The arm base, and the grip site OSC tracks in the flange's frame; both are fixed.
         self._base = self._frame('body', robot.robot_model.root_body)

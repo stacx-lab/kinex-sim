@@ -96,26 +96,20 @@ def test_visual_actions_end_waits_with_fresh_images(tmp_path):
     import json
     from custom_interfaces.action import Json
     from rclpy.action import ActionClient
-    from sensor_msgs.msg import CameraInfo, MultiDOFJointState
+    from sensor_msgs.msg import MultiDOFJointState
     from tests.ros.support import execute
 
-    graph = Graph(tmp_path, backend='libero', configuration='visual', spectators=True)
+    graph = Graph(tmp_path, backend='libero', configuration='visual')
     node = graph.node
     try:
         cameras = ('camera_agentview', 'camera_wrist')
         clients = {name: ActionClient(node, Json, name)
                    for name in ('arm/move', 'gripper/grasp', 'gripper/release')}
         graph.until(lambda: all(c.server_is_ready() for c in clients.values()))
-        info = []
-        node.create_subscription(CameraInfo, 'world/spectator/wrist/camera_info', info.append, STREAM_QOS)
-        graph.until(lambda: info)
-        assert info[-1].width and not any(info[-1].k) and not any(info[-1].p)
         poses = []
         node.create_subscription(MultiDOFJointState, 'arm/pose_state', poses.append, STREAM_QOS)
         graph.until(lambda: poses)
         assert poses[-1].header.frame_id == 'arm/base' and list(poses[-1].joint_names) == ['tcp']
-        for name in ('arm/joint_state', 'camera_wrist/camera_info', 'camera_agentview/camera_info'):
-            assert not node.count_publishers(name)
         for name in ('arm/pose_target', 'arm/joint_target', 'gripper/target'):
             assert not node.count_subscribers(name)
 

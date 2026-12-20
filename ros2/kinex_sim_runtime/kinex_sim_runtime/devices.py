@@ -57,8 +57,7 @@ class Actuator:
 
     def _endpoints(self, callbacks):
         node, name = self.node, self.spec.name
-        self.state = (node.create_publisher(JointState, f'{name}/joint_state', STREAM_QOS)
-                      if self.group.publish_joint_state else None)
+        self.state = node.create_publisher(JointState, f'{name}/joint_state', STREAM_QOS)
         if self.group.tip:
             self.pose_state = node.create_publisher(MultiDOFJointState, f'{name}/pose_state', STREAM_QOS)
         self.efforts = self.group.name in getattr(node.sim, 'effort_groups', ())
@@ -74,10 +73,9 @@ class Actuator:
         self.command = node.create_subscription(kind, f'{name}/{target}', handler, 10, callback_group=callbacks)
 
     def publish(self, stamp, positions, velocities):
-        if self.state is not None:
-            efforts = self.node.sim.efforts()[self.indices] if self.efforts else None
-            self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices],
-                                                velocities[self.indices if self.velocities else []], efforts))
+        efforts = self.node.sim.efforts()[self.indices] if self.efforts else None
+        self.state.publish(conv.joint_state(stamp, self.names, positions[self.indices],
+                                            velocities[self.indices if self.velocities else []], efforts))
         if self.grasped is not None:
             self.grasped.publish(Bool(data=bool(self.node.sim.grasped[self.group.name])))
         if self.group.tip:
@@ -256,10 +254,9 @@ class Camera:
         self.depth = (node.create_publisher(Image, f'{spec.name}/depth', FRAME_QOS,
                                             event_callbacks=events)
                       if spec.kind == 'rgbd' else None)
-        self.info = (node.create_publisher(CameraInfo, f'{spec.name}/camera_info', STREAM_QOS)
-                     if getattr(node.sim, 'publish_camera_geometry', True) else None)
+        self.info = node.create_publisher(CameraInfo, f'{spec.name}/camera_info', STREAM_QOS)
         lens = getattr(node.sim, 'distortion', {}).get(spec.source)
-        if self.info is not None and lens is not None:
+        if lens is not None:
             geometry = LensGeometry(self.frame, *node.sim.intrinsics(spec.source), lens)
             callbacks = ReentrantCallbackGroup()  # pure arithmetic, off the simulator owner thread
             for operation in ('geometry', 'unproject', 'project'):
@@ -287,10 +284,9 @@ class Camera:
         self.sent_s, self.sent_stamp = time.monotonic(), stamp
 
     def publish(self, stamp):
-        if self.info is not None:
-            sim = self.node.sim
-            lens = getattr(sim, 'distortion', {}).get(self.spec.source)
-            self.info.publish(conv.camera_info(stamp, self.frame, *sim.intrinsics(self.spec.source), lens))
+        sim = self.node.sim
+        lens = getattr(sim, 'distortion', {}).get(self.spec.source)
+        self.info.publish(conv.camera_info(stamp, self.frame, *sim.intrinsics(self.spec.source), lens))
         self.send(stamp)
 
     def matched(self, status):

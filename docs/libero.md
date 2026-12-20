@@ -126,7 +126,7 @@ The workspace contains device profiles and the gripper's URDF, without saved pro
 The arm exposes `pose_state`, `move` and `stop`. Its default observation, `arm/pose_state`,
 publishes a `sensor_msgs/msg/MultiDOFJointState` in `arm/base` each control step: the
 `gripper/tcp` position and the `arm/flange` orientation. The action takes the same point.
-The arm has no URDF and keeps its joint measurements internal, so Kinex has no TF from
+The arm's profile has no URDF and declares no joint interfaces, so Kinex has no TF from
 `arm/base` to `arm/flange`; `pose_state` gives it. The gripper retains `joint_state` for
 its measured finger opening and `stop`.
 
@@ -175,9 +175,8 @@ The [profile patch](../simulators/libero/libero_adapter/configurations/visual/pr
 keeps the rig's devices and calibration: mount transforms, the `gripper/base` and
 `gripper/tcp` frames, the gripper's URDF and camera intrinsics. It removes the arm's
 URDF and joint interfaces, declares `arm/flange` by name for the gripper and wrist
-camera, and names each frame its texts use. The graph serves no target topics,
-observation `camera_info` or camera geometry services; the intrinsics are in the profiles.
-Spectator recordings retain dimensions and timestamps with zero calibration matrices.
+camera, and names each frame its texts use. The cameras declare only `image`; the
+intrinsics are in the profiles. The graph serves no target topics.
 The controller uses proprioception internally. The agent closes the visual loop
 between calls. Physics, initialization and evaluation follow `osc`.
 
