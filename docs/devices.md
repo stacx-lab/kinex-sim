@@ -41,13 +41,11 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `rgb` (camera) | `image` (`/<camera>/image`), `camera_info`, in frame `<camera>/base` |
 | `rgbd` (camera) | `image`, `depth` (`/<camera>/depth`, 16UC1 mm, same stamp as its image), `camera_info` |
 
-The `visual` configurations of [LIBERO](libero.md#visual-configuration) and
-[RoboDojo](robodojo.md#visual-configuration) publish `pose_state` and accept `move` goals.
-LIBERO reads and targets `gripper/tcp` in absolute arm-base coordinates.
-RoboDojo reports the flange pose and takes relative moves. Only the grippers publish
-`joint_state`. They take `grasp` and `release` goals. RoboDojo also reports
-`grasped`. All actuators retain `stop`. Each RGB camera serves only `image`.
-The workspace keeps the rig's calibration and the grippers' URDFs; the arms have no URDF.
+LIBERO's [`visual` configuration](libero.md#visual-configuration) publishes the arm's `pose_state`
+and accepts `move` goals of `gripper/tcp` in absolute arm-base coordinates. Only the gripper
+publishes `joint_state`; it takes `grasp` and `release` goals. All actuators retain `stop`.
+Each RGB camera serves only `image`. The workspace keeps the rig's calibration and the
+gripper's URDF; the arm has no URDF.
 
 A gripper's `target` is the URDF position of its `grip` joint, in the simulator's
 native command units. LIBERO's grip joint is `finger_joint1` in metres. ABC,

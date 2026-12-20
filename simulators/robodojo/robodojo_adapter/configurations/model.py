@@ -26,7 +26,6 @@ class Device:
     targets: bool
     operations: tuple[Operation, ...] = ()
     stop: str | None = None
-    publish_joint_state: bool = True
 
     def profile(self, rigs, side, part, base, values):
         name = f"{side}_{part}"
@@ -62,7 +61,6 @@ class Device:
 @dataclass(frozen=True)
 class Camera:
     depth: bool
-    publish_geometry: bool = True
 
     def profile(self, rigs, name, view, intrinsics, base, clipping):
         kind = "RGB-D" if self.depth else "RGB"

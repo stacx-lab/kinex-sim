@@ -155,9 +155,7 @@ For raw ROS clients in stepped mode, use `world/wait` to advance an action.
 
 - `arm/move` requires `position_m=[x,y,z]` in metres. Supply an optional absolute
   quaternion `orientation_xyzw=[qx,qy,qz,qw]` or keep the orientation measured at
-  acceptance. Sending the same point again targets the same location. Old
-  `delta_m` and `rotvec_rad` goals are rejected. Refresh older visual workspace
-  profiles with `kinex-sim setup` and update callers to use grip-center coordinates.
+  acceptance. Sending the same point again targets the same location.
 - Every 0.05 s, the servo measures the grip center, computes a waypoint toward
   the fixed target and sends an OSC_POSE correction. The waypoint budget is
   4 cm per tick, shared between translation and rotation. Long moves keep their

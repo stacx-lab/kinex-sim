@@ -205,7 +205,6 @@ class Environment:
 
     def __init__(self, configuration, max_steps, early_stop):
         self.configuration = configuration
-        self.publish_camera_geometry = configuration.camera.publish_geometry
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -334,8 +333,7 @@ class Environment:
             names += list(robot.arm_joints_name) + [f"{side}_gripper"]
             groups.append(CommandGroup(f"{side}_arm", tuple(range(offset, offset + len(arm))), tuple(limits[:, 0]),
                                        tuple(limits[:, 1]), tip=TIP, joint_targets=True,
-                                       targets=self.configuration.arm.targets,
-                                       publish_joint_state=self.configuration.arm.publish_joint_state))
+                                       targets=self.configuration.arm.targets))
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,
                                        targets=self.configuration.gripper.targets))
         self.layout = ActionLayout(tuple(names), tuple(groups))

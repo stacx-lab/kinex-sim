@@ -112,42 +112,6 @@ class Motion:
                            f"{errors['orientation_error_rad']:.3f} rad from the pose after {self.steps} steps"}
 
 
-def _relative_vector(goal, name, limit):
-    values = goal.get(name, [0., 0., 0.])
-    if (not isinstance(values, list) or len(values) != 3
-            or any(type(v) not in (int, float) or not -limit <= v <= limit for v in values)
-            or np.linalg.norm(values) > limit):
-        raise Refused(f'{name} must be three numbers with norm at most {limit}')
-    return np.asarray(values, dtype=float)
-
-
-class RelativeMove(Motion):
-    """Short move about the measured grip center. Only errors go back to the caller."""
-
-    def __init__(self, pose, goal, radius):
-        from scipy.spatial.transform import Rotation
-
-        if not isinstance(goal, dict) or set(goal) - {'delta_m', 'rotvec_rad'}:
-            raise Refused('move accepts delta_m and rotvec_rad in the arm base frame')
-        shift = _relative_vector(goal, 'delta_m', .05)
-        rotation = _relative_vector(goal, 'rotvec_rad', .35)
-        if not (shift.any() or rotation.any()):
-            raise Refused('move requires a nonzero translation or rotation')
-        # Anchor both changes once at acceptance. Left multiplication turns about base axes at the grip center.
-        target = np.array(pose, float)
-        target[:3] += shift
-        turn = Rotation.from_rotvec(rotation)
-        target[3:] = (turn * Rotation.from_quat(pose[3:])).as_quat()
-        super().__init__(pose, target, 'standard', radius=radius, tolerance=(.002, .035), max_steps=12)
-
-    def succeeded(self, reason):
-        # End a bounded attempt at the measured pose if it ran out of steps.
-        return reason == 'reached'
-
-    def result(self, reason, text=None):
-        return {'stop_reason': reason, **self.feedback(), 'message': text or reason}
-
-
 def number(goal, name, low, high, default=None):
     """A finite goal parameter within the controller's limits."""
     value = goal.get(name, default)

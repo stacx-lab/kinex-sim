@@ -28,13 +28,13 @@ class Station:
     fifth of the range a step toward the opening asked and stops on what is between the fingers (width, as a
     reading). floor: a height the grasp point cannot go below, as something under the hand."""
 
-    def __init__(self, config=configuration, executor=G.Arms):
+    def __init__(self):
         self.q = {side: np.zeros(6) for side in G.SIDES}
         self.grip = dict.fromkeys(G.SIDES, 1.)
         self.width = dict.fromkeys(G.SIDES, 0.)
         self.floor = {}
-        self.configuration = config
-        self.arms = executor(self, {side: chain(side) for side in G.SIDES})
+        self.configuration = configuration
+        self.arms = G.Arms(self, {side: chain(side) for side in G.SIDES})
 
     def joints(self, side):
         return self.q[side].copy()
@@ -345,73 +345,3 @@ def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkey
     sim.reset(sim.default_task, 1)
     assert sim.executor is not initial and not sim.goals
     assert sim.grasped == {"left_gripper": False, "right_gripper": False}
-
-
-@pytest.fixture
-def visual():
-    from robodojo_adapter.configurations.visual.configuration import VisualArms, configuration as visual_config
-    return Station(visual_config, VisualArms)
-
-
-@pytest.mark.parametrize("side", G.SIDES)
-def test_visual_recomputes_from_measured_joints_and_turns_about_fixed_base_axes(visual, side):
-    arms, name = visual.arms, f"{side}_arm/move"
-    base = arms.chains[side].base
-    initial = np.linalg.inv(base) @ arms.tcp(side)
-    arms.start(name, {"delta_m": [.03, 0., .03]})
-    assert "pose" not in arms.goals[name]["feedback"]
-    # An uncommanded sideways displacement after acceptance must be corrected.
-    visual.q[side][0] += .05
-    arms.stepped()
-    assert arms.goals[name]["feedback"]["steps"] == 1
-    assert arms.command[side][0] < visual.q[side][0]
-    for _ in range(11):
-        if name not in arms.active:
-            break
-        visual.step()
-    result = arms.goals[name]["result"]
-    assert result["stop_reason"] == "reached" and "pose" not in result
-    lifted = np.linalg.inv(base) @ arms.tcp(side)
-    assert lifted[:3, 3] - initial[:3, 3] == pytest.approx([.03, 0., .03], abs=.002)
-    for turn in ([.08, -.06, .04], [.04, .1, -.07]):
-        before = np.linalg.inv(base) @ arms.tcp(side)
-        assert visual.run(name, {"rotvec_rad": turn})["stop_reason"] == "reached"
-        after = np.linalg.inv(base) @ arms.tcp(side)
-        assert after[:3, 3] == pytest.approx(before[:3, 3], abs=.002)
-        assert H.angle_between(after[:3, :3], H.exp_so3(np.array(turn)) @ before[:3, :3]) <= .035
-
-
-def test_visual_refuses_absolute_or_large_moves_and_holds_on_stall_stop_and_drop(visual):
-    arms, name = visual.arms, "left_arm/move"
-    for goal in ({}, {"pose": [0] * 7}, {"delta_m": [.04, .04, 0]}, {"rotvec_rad": [0, 0, .36]},
-                 {"delta_m": [0, True, 0]}, {"rotvec_rad": [0, 0, float("nan")]}):
-        assert visual.run(name, goal)["stop_reason"] == "invalid"
-    visual.floor["left"] = 10.
-    goal = {"delta_m": [0, 0, .03]}
-    assert visual.run(name, goal)["stop_reason"] == "stalled"
-    assert np.array_equal(arms.command["left"], visual.q["left"])
-    arms.start(name, goal)
-    arms.end(name, "stopped")
-    assert arms.goals[name]["result"]["stop_reason"] == "ended"
-    assert "pose" not in arms.goals[name]["result"]
-    assert np.array_equal(arms.command["left"], visual.q["left"])
-    visual.width["left"] = .22
-    assert visual.run("left_gripper/grasp", {})["holding"] and arms.carrying("left")
-    arms.start(name, goal)
-    visual.width["left"] = 0.
-    visual.step()
-    visual.step()
-    assert arms.goals[name]["result"]["stop_reason"] == "dropped"
-    assert not arms.carrying("left")
-    assert visual.run("left_gripper/release", {"opening": .7})["reading"] == pytest.approx(.7)
-
-
-def test_visual_holds_a_partial_turn_at_the_elbow_limit(visual):
-    name = "left_arm/move"
-    assert visual.run(name, {"delta_m": [.04, 0., 0.]})["stop_reason"] == "reached"
-    # Turning about the grip center here would require the elbow to go below its lower limit.
-    result = visual.run(name, {"rotvec_rad": [.08, -.06, .04]})
-    assert result["stop_reason"] == "stalled" and result["steps"] <= 12
-    assert visual.arms.goals[name]["status"] == "aborted"
-    assert visual.q["left"][2] == pytest.approx(visual.arms.chains["left"].low[2])
-    assert np.array_equal(visual.arms.command["left"], visual.q["left"])

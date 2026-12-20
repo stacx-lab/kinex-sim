@@ -140,7 +140,7 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             operations = HEXADOJO.get(name.partition("_")[2], operations)
         if identifier.startswith("robodojo/"):
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration not in ("hexashell", "visual") or profile["type"] not in ("joint", "gripper"))
+                configuration != "hexashell" or profile["type"] not in ("joint", "gripper"))
         if visual and name != "world":
             # The rig's calibration stays; the arm's model and the cameras' camera_info go.
             assert "translation_m" in profile["frames"]["base"]
@@ -151,8 +151,6 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
                 operations = {**MOVE, "joint_state": None}
             if profile["type"] == "gripper":
                 assert {"model", "grip"} <= profile.keys() and "translation_m" in profile["frames"]["tcp"]
-                if identifier.startswith("robodojo/"):
-                    operations = HEXADOJO["gripper"]
             if profile["type"] == "rgb":
                 assert profile["color"]["projection"]["model"] == "pinhole"
                 operations = {"image": OPERATIONS["rgb"]["image"]}
