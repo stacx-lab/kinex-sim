@@ -22,8 +22,6 @@ MAX_STEPS = 24
 # A reason's words in a result's message, where they differ from the reason.
 WORDS = {"max_steps": "reached max_steps"}
 FIELDS = ("pose", "profile", *LIMITS, "max_steps")
-# A TCP that gains too little on its pose over this many steps has stalled.
-WINDOW = 4
 # A TCP whose distance from its pose, in m plus this weight of its rad, grows by more than SLIP on each of two steps
 # running is diverging.
 ANGLE_WEIGHT, SLIP = .1, .01
@@ -58,6 +56,8 @@ class Motion:
     The TCP radius is the
     distance from the flange and bounds how far the TCP sweeps during a turn."""
 
+    stall_window = 4  # Steps without sufficient progress before declaring a stall.
+
     def __init__(self, pose, goal, profile, *, radius, tolerance=None, max_steps=MAX_STEPS):
         self.radius = radius
         self.reach, *default = PROFILES[profile]
@@ -90,8 +90,9 @@ class Motion:
         self.worse, self.score = (self.worse + 1 if score > self.score + SLIP else 0), score
         if self.worse >= 2:
             return "diverging"
-        self.gaps = [*self.gaps[1 - WINDOW:], gap]
-        if len(self.gaps) == WINDOW and np.all(self.gaps[0] - np.min(self.gaps[1:], axis=0) <= .1 * self.tolerance):
+        self.gaps = [*self.gaps[1 - self.stall_window:], gap]
+        if len(self.gaps) == self.stall_window and np.all(
+                self.gaps[0] - np.min(self.gaps[1:], axis=0) <= .1 * self.tolerance):
             return "stalled"
         if self.steps >= self.max_steps:
             return "max_steps"

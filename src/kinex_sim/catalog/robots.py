@@ -18,7 +18,9 @@ from kinex_sim.runs.domains import check_domain
 # Kinex workspace content a rig or configuration may ship besides its profiles: its function library
 # (kinex.lib.<module>), saved programs and skills.
 SHIPPED = ("lib", "programs", "skills")
-IGNORED = shutil.ignore_patterns("__pycache__", "*.pyc")
+CACHE_FILES = ("__pycache__", "*.pyc")
+IGNORED = shutil.ignore_patterns(*CACHE_FILES)
+WITHOUT_MODEL = shutil.ignore_patterns(*CACHE_FILES, "*.urdf")
 
 
 def list_robots(project=None):
@@ -116,14 +118,16 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
     with tempfile.TemporaryDirectory(prefix=".kinex-export-", dir=target.parent) as temporary:
         staging = Path(temporary)
         shutil.copy(rig / "workspace.yaml", staging)
-        shutil.copytree(rig / "devices", staging / "devices", ignore=IGNORED)
         for name in SHIPPED:
             if (source / name).is_dir():
                 shutil.copytree(source / name, staging / name, ignore=IGNORED)
         for name, value in profiles.items():
+            # A configuration can omit a device's model while sharing its rig.
+            device = staging / "devices" / name
+            shutil.copytree(rig / "devices" / name, device, ignore=IGNORED if "model" in value else WITHOUT_MODEL)
             value["loaded"] = True
             value["runtime"] = {**value["runtime"], "domain_id": domain_id}
-            (staging / "devices" / name / "profile.yaml").write_text(yaml_text(value))
+            (device / "profile.yaml").write_text(yaml_text(value))
         target.mkdir(exist_ok=True)
         for name in exported:
             (staging / name).rename(target / name)

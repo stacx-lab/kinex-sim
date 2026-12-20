@@ -53,7 +53,8 @@ or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--c
 `--early-stop`, `--domain-id`, `--timeout`, `--record DIR` and
 `--record-type`. It requires preparation; launch never downloads assets.
 A simulator that serves alternative device sets names them in its manifest's
-`configurations`, and `--config NAME` selects one, such as RoboDojo's `depth` (basic with RGB-D
+`configurations`, and `--config NAME` selects one, such as LIBERO's [`visual`](libero.md#visual-configuration)
+(absolute `gripper/tcp` targets and calibrated RGB views), RoboDojo's `depth` (basic with RGB-D
 cameras), its `hexashell`
 (HexaShell's goals for its arms and grippers) or its `v10` (basic with a tool and skill library), RoboCasa's
 `handcrafted` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals

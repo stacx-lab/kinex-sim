@@ -10,20 +10,22 @@ import numpy as np  # noqa: E402
 from scipy.spatial.transform import Rotation  # noqa: E402
 
 from kinex_sim.core import ActionLayout, CommandGroup
+from kinex_sim.core.actions import ActionBackend
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim import manipulation
 from .assets import check_task, configure, task_files, task_spec
-from .configurations import CONFIGURATIONS
+from .configurations import CONFIGURATIONS, visual
 
 OPTICAL = np.diag([1., -1., -1.])
 INITIALIZATION_STEPS = 5
 CAMERAS = {'agentview': 'camera_agentview', 'robot0_eye_in_hand': 'camera_wrist'}
-FINGER_OPEN = .04
 GRIP_TOLERANCE = .001  # metres of finger_joint1 within which the gripper holds
 
 
-class LiberoSim:
+class LiberoSim(ActionBackend):
     default_task = 'libero-spatial-01'
     period = 1 / 20
+    finger_open = .04
 
     def __init__(self, *, cameras=tuple(CAMERAS), width=256, height=256,
                  max_steps=None, early_stop=False, configuration=None):
@@ -31,6 +33,7 @@ class LiberoSim:
             raise ValueError(f'LIBERO has no configuration {configuration!r}')
         self.configuration = configuration
         self.control = CONFIGURATIONS[configuration]
+        self.actions = visual.ACTIONS if self.control is visual else ()
         self.cameras, self.width, self.height = tuple(cameras), width, height
         self.max_steps = max_steps
         self.early_stop = early_stop
@@ -86,6 +89,7 @@ class LiberoSim:
             raise
         self.close()
         self.__dict__.update(candidate.__dict__)
+        self.executor = visual.VisualActions(self) if self.control is visual else None
 
     def _initialize(self, runtime, spec, seed, randomize):
         import torch
@@ -134,11 +138,12 @@ class LiberoSim:
         self._qpos = list(robot._ref_joint_pos_indexes)
         self._qvel = list(robot._ref_joint_vel_indexes)
         bounds = model.jnt_range[robot._ref_joint_indexes]
-        # In osc the arm takes poses of its flange, robosuite's eef body.
+        # The visual controller exposes the grip center and osc exposes the flange.
         tip = self.control.TIP
         self.layout = ActionLayout(tuple(robot.robot_joints) + ('finger_joint1',), (
-            CommandGroup('arm', tuple(range(7)), tuple(bounds[:, 0]), tuple(bounds[:, 1]), tip=tip),
-            CommandGroup('gripper', (7,), (0.,), (FINGER_OPEN,), scalar=True)))
+            CommandGroup('arm', tuple(range(7)), tuple(bounds[:, 0]), tuple(bounds[:, 1]), tip=tip,
+                         targets=not self.actions),
+            CommandGroup('gripper', (7,), (0.,), (self.finger_open,), scalar=True, targets=not self.actions)))
         # The arm base, and the grip site OSC tracks in the flange's frame; both are fixed.
         self._base = self._frame('body', robot.robot_model.root_body)
         self._grip = np.linalg.inv(self._frame('body', robot.robot_model.eef_name)) @ self._frame(
@@ -171,13 +176,28 @@ class LiberoSim:
         return result
 
     def tip_pose(self, group):
-        """The measured flange, robosuite's eef body, in the arm base: [x, y, z, qx, qy, qz, qw]."""
+        """Measured control point in arm/base. Its axes follow the flange in both modes."""
+        return self.tcp_pose(group) if self.control is visual else self._flange_pose()
+
+    def _flange_pose(self):
         pose = np.linalg.inv(self._base) @ self._frame('body', self.robot.robot_model.eef_name)
         return np.r_[pose[:3, 3], Rotation.from_matrix(pose[:3, :3]).as_quat()]
+
+    def tcp_pose(self, group):
+        return manipulation.tcp(self._flange_pose(), self._grip[:3, 3])
+
+    def move_command(self, group, motion):
+        return motion.reference().tolist()
+
+    def opening(self, group):
+        return float(np.clip(self.state()[0][-1] / self.finger_open, 0., 1.))
 
     def step(self, action, poses=None):
         if self.done:
             raise RuntimeError('episode is done')
+        if self.executor is not None:
+            action, poses = np.array(action, dtype=float), dict(poses or {})
+            self.executor.apply(action, poses)
         _, reward, done, _ = self._advance(action, (poses or {}).get('arm'))
         self.steps += 1
         self.reward = float(reward)
@@ -185,6 +205,8 @@ class LiberoSim:
         # forward above refreshes them.
         self.success = bool(done)
         self.done = bool((self.max_steps and self.steps >= self.max_steps) or (self.early_stop and self.success))
+        if self.executor is not None:
+            self.executor.stepped()
 
     @staticmethod
     def _quat(matrix):

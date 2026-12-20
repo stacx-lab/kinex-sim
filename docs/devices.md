@@ -41,6 +41,12 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `rgb` (camera) | `image` (`/<camera>/image`), `camera_info`, in frame `<camera>/base` |
 | `rgbd` (camera) | `image`, `depth` (`/<camera>/depth`, 16UC1 mm, same stamp as its image), `camera_info` |
 
+LIBERO's [`visual` configuration](libero.md#visual-configuration) publishes the arm's `pose_state`
+and accepts `move` goals of `gripper/tcp` in absolute arm-base coordinates. Only the gripper
+declares `joint_state`; it takes `grasp` and `release` goals. All actuators retain `stop`.
+Each RGB camera declares only `image`. The workspace keeps the rig's calibration and the
+gripper's URDF; the arm has no URDF.
+
 A gripper's `target` is the URDF position of its `grip` joint, in the simulator's
 native command units. LIBERO's grip joint is `finger_joint1` in metres. ABC,
 RoboTwin and RoboDojo keep their policies' normalized opening (0 closed, 1 open):
@@ -127,6 +133,7 @@ Setup builds each export in order.
    geometry and removes commands for held limbs. [BiDex](bidex.md#episodes) moves cameras
    on out-of-domain episodes. The hook leaves the saved rig and other exports unchanged.
 4. Set the domain and loaded flag, and copy the selected configuration's workspace files.
+   Devices whose final profiles omit `model` export no URDF files.
    The resulting `.kinex/` contains regular files and works independently of this checkout.
 
 Builders in `tools/robots` measure each
