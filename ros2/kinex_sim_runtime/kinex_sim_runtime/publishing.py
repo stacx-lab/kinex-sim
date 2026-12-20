@@ -31,8 +31,13 @@ class Spectator:
         node.create_timer(.005, self._flush)
 
     def submit(self, stamp, sim, rgb):
-        info = conv.camera_info(stamp, self.frame, self.view.width, self.view.height,
-                                *sim.spectator_intrinsics(self.view.name))
+        if getattr(sim, 'publish_camera_geometry', True):
+            info = conv.camera_info(stamp, self.frame, self.view.width, self.view.height,
+                                    *sim.spectator_intrinsics(self.view.name))
+        else:
+            # The recorder needs a CameraInfo for each view. Zero K denotes an uncalibrated camera.
+            info = CameraInfo(width=self.view.width, height=self.view.height)
+            info.header.stamp, info.header.frame_id = stamp, self.frame
         image = conv.image(stamp, self.frame, rgb)
         with self._lock:
             self._pending = (info, image)

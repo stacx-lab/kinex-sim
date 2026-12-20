@@ -73,6 +73,9 @@ changed files replaced, bumps the pin without copying.
 
 ## Devices
 
+For the reduced interface with relative `<side>_gripper/tcp` moves and grasp and release actions, see
+[Visual configuration](#visual-configuration).
+
 | Device | Interfaces |
 |---|---|
 | `world` | `world/now`, `world/wait`, `world/stop`, `/clock`, `world/spectator/*` while recording |
@@ -106,7 +109,7 @@ measured pose in `<arm>/base`. HexaShell moves the gripper's TCP, `<gripper>/tcp
 
 ## Configuration layout
 
-The [manifest](../simulators/robodojo/simulator.toml) lists the four choices for `--config`.
+The [manifest](../simulators/robodojo/simulator.toml) lists the five choices for `--config`.
 The Python and ROS package is `robodojo_adapter`. After updating an existing checkout, run
 `kinex-sim prepare robodojo --task pack_objects_into_box` to rebuild the ROS workspace.
 
@@ -115,6 +118,7 @@ The Python and ROS package is `robodojo_adapter`. After updating an existing che
 | [basic](../simulators/robodojo/robodojo_adapter/configurations/basic/configuration.py) (default) | Joint and grip target topics, RGB cameras | None |
 | [depth](../simulators/robodojo/robodojo_adapter/configurations/depth/configuration.py) | Standard arms and grippers, RGB-D cameras | None |
 | [hexashell](../simulators/robodojo/robodojo_adapter/configurations/hexashell/configuration.py) | Arm and gripper actions, a planning service, grasp state, RGB cameras | [Two libraries](../simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib/) |
+| [visual](../simulators/robodojo/robodojo_adapter/configurations/visual/configuration.py) | Relative moves, HexaShell gripper actions and three calibrated RGB views | None |
 | [v10](../simulators/robodojo/robodojo_adapter/configurations/v10/configuration.py) | Standard devices | [Tools and skills](../simulators/robodojo/robodojo_adapter/configurations/v10/workspace/) |
 
 The [backend](../simulators/robodojo/robodojo_adapter/backend.py) binds the selected operations to the
@@ -137,6 +141,55 @@ Basic is the default: no `--config`, `--config default` and `--config basic` all
 devices on topics, with upstream's own action entries: each arm takes `<arm>/joint_target` and each gripper
 `<gripper>/target`, and no device serves a goal. The rig's device profiles are basic's, so its
 `configurations/basic/profiles.yaml` changes none of them, and it ships no library.
+
+### Visual configuration
+
+Use `--config visual` for a loop of short actions and fresh observations. In stepped mode,
+the world stays still while the agent examines the images and decides what to do next.
+
+```bash
+kinex-sim setup robodojo/pack-objects-into-box --config visual --directory ../workspace_robodojo_visual --domain-id 84
+kinex-sim launch robodojo/pack-objects-into-box --config visual --execution-mode stepped --domain-id 84
+```
+
+The workspace contains the profiles and the grippers' URDFs. It ships no arm URDFs, saved
+programs, libraries or skills. The profiles keep the rig's calibration: mount transforms,
+the `<side>_gripper/tcp` frames and camera intrinsics. The three cameras publish only RGB
+`image`. Each arm publishes its measured `<side>_arm/flange` pose on `pose_state` in its own
+base frame (metres and quaternion xyzw); without an arm URDF, Kinex has no TF from the base to
+the flange. Arm joints and the geometry used for inverse kinematics stay inside the controller.
+Each gripper publishes its measured opening on `joint_state` and the HexaShell holding estimate
+on `grasped`. All four actuators retain `stop`.
+
+Both bases use the same fixed directions. Use the head camera for orientation.
+The wrist views turn with the hands.
+
+| Base axis | Positive displacement | Negative displacement |
+|---|---|---|
+| X | Along the table toward its far edge | Toward the head camera |
+| Y | Screen left | Screen right |
+| Z | Vertically up | Vertically down |
+
+Each side accepts three `custom_interfaces/action/Json` actions.
+
+- `<side>_arm/move` takes `delta_m` and `rotvec_rad`, XYZ vectors in the fixed base
+  axes with norms up to 0.05 m and 0.35 rad. Omit either vector for zero. The rotation
+  vector is the right-hand axis times the angle in radians. Positive Z is counterclockwise
+  from above. Translation and rotation start at the measured `<side>_gripper/tcp`, the grip
+  center, so rotating in place can move the flange.
+- `<side>_gripper/grasp` takes `{}` and keeps squeezing once the reading stabilizes.
+  Check `holding` and the next images to verify the grasp.
+- `<side>_gripper/release` takes `{}` to open fully or an `opening` from 0 to 1.
+  Both gripper actions use [HexaShell's feedback and results](#hexashell-configuration).
+
+The move controller fixes the goal once and recomputes a local X5 inverse kinematics
+solution from measured joints every 0.04 s. It limits each joint increment to 0.15 rad.
+Only `reached` (within 2 mm and 0.035 rad) succeeds. The arm holds its measured
+posture on `stalled`, `diverging`, `blocked` (table clearance), `dropped`,
+`max_steps` (12 steps, 0.48 s), or `ended` (stop or replacement). Feedback gives
+`position_error_m`, `orientation_error_rad` and `steps`. The result includes
+`stop_reason`. Wait for the goal through `world/wait`, then read the poses and
+images at the returned time before making the next correction.
 
 ### v10 configuration
 
@@ -301,6 +354,7 @@ pixi run --frozen -e robodojo-native smoke                       # native checks
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robodojo-native smoke  # every task boots Isaac (hours)
 pixi run --frozen -e robodojo test-ros
 kinex-sim demo robodojo --timeout 1800                # joint and grip targets
+kinex-sim demo robodojo --config visual --execution-mode stepped --timeout 1800
 kinex-sim demo robodojo --config hexashell --timeout 1800 # move, grasp and release goals
 ```
 

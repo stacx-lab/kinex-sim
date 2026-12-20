@@ -1,12 +1,13 @@
 """RoboDojo control acceptance: both ARX X5 arms, a gripper cycle and an RGB head-camera frame.
 
 By default, the basic configuration, the devices take upstream's joint and grip targets on topics, the shared
-demo's commands. HexaShell accepts TCP poses and gripper actions."""
+demo's commands. HexaShell accepts TCP poses and gripper actions. Visual takes relative moves."""
 import json
 
 import numpy as np
 from action_msgs.msg import GoalStatus
 from custom_interfaces.action import Json
+from custom_interfaces.srv import Wait
 from rclpy.action import ActionClient
 from sensor_msgs.msg import MultiDOFJointState
 
@@ -19,7 +20,37 @@ SIDES = ("left", "right")
 
 
 class GoalDemo(dual_arm_demo.ControlDemo):
-    """Use HexaShell actions when the graph serves them."""
+    """Exercise the actions or target topics served by the selected configuration."""
+
+    def run(self):
+        self.wait(self.ready, timeout=900)
+        if self.goals:
+            self.wait(lambda: self.world.client.service_is_ready()
+                      and all(f"{side}_flange" in self.last for side in SIDES))
+            if not self.count_publishers("left_arm/joint_state"):
+                return self.visual()
+        return super().run()
+
+    def visual(self):
+        def act(client, goal):
+            reply = self.send(client, goal).get_result_async()
+            wait = self.world.client.call_async(Wait.Request(seconds=float("inf")))
+            self.wait(wait.done)
+            self.wait(reply.done)
+            result = reply.result().result
+            if not wait.result().success or not result.success:
+                raise AssertionError(f"{wait.result().message} {result.message}")
+            image, _ = self.frame()
+            if image.encoding != "rgb8" or not image.data:
+                raise AssertionError("missing RGB image after action")
+            return json.loads(result.response)
+
+        lifts = {side: act(self.moves[side], {"delta_m": [0, 0, .03]}) for side in SIDES}
+        closed = act(self.grips["grasp"], {})
+        opened = act(self.grips["release"], {})
+        if opened["reading"] - closed["reading"] < .5:
+            raise AssertionError("the right gripper did not reopen")
+        print(json.dumps({"result": "PASS", "lifts": lifts, "closed": closed, "opened": opened}), flush=True)
 
     def arms(self):
         super().arms()  # joint states, and the joint targets of basic, the default

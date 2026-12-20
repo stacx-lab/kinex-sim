@@ -22,8 +22,6 @@ MAX_STEPS = 24
 # A reason's words in a result's message, where they differ from the reason.
 WORDS = {"max_steps": "reached max_steps"}
 FIELDS = ("pose", "profile", *LIMITS, "max_steps")
-# A TCP that gains too little on its pose over this many steps has stalled.
-WINDOW = 4
 # A TCP whose distance from its pose, in m plus this weight of its rad, grows by more than SLIP on each of two steps
 # running is diverging.
 ANGLE_WEIGHT, SLIP = .1, .01
@@ -58,6 +56,8 @@ class Motion:
     The TCP radius is the
     distance from the flange and bounds how far the TCP sweeps during a turn."""
 
+    stall_window = 4  # Steps without sufficient progress before declaring a stall.
+
     def __init__(self, pose, goal, profile, *, radius, tolerance=None, max_steps=MAX_STEPS):
         self.radius = radius
         self.reach, *default = PROFILES[profile]
@@ -90,8 +90,9 @@ class Motion:
         self.worse, self.score = (self.worse + 1 if score > self.score + SLIP else 0), score
         if self.worse >= 2:
             return "diverging"
-        self.gaps = [*self.gaps[1 - WINDOW:], gap]
-        if len(self.gaps) == WINDOW and np.all(self.gaps[0] - np.min(self.gaps[1:], axis=0) <= .1 * self.tolerance):
+        self.gaps = [*self.gaps[1 - self.stall_window:], gap]
+        if len(self.gaps) == self.stall_window and np.all(
+                self.gaps[0] - np.min(self.gaps[1:], axis=0) <= .1 * self.tolerance):
             return "stalled"
         if self.steps >= self.max_steps:
             return "max_steps"
@@ -109,6 +110,42 @@ class Motion:
         return {"stop_reason": reason, "pose": [float(value) for value in self.pose], **errors,
                 "message": f"{text or WORDS.get(reason, reason)}: {errors['position_error_m']:.3f} m and "
                            f"{errors['orientation_error_rad']:.3f} rad from the pose after {self.steps} steps"}
+
+
+def _relative_vector(goal, name, limit):
+    values = goal.get(name, [0., 0., 0.])
+    if (not isinstance(values, list) or len(values) != 3
+            or any(type(v) not in (int, float) or not -limit <= v <= limit for v in values)
+            or np.linalg.norm(values) > limit):
+        raise Refused(f'{name} must be three numbers with norm at most {limit}')
+    return np.asarray(values, dtype=float)
+
+
+class RelativeMove(Motion):
+    """Short move about the measured grip center. Only errors go back to the caller."""
+
+    def __init__(self, pose, goal, radius):
+        from scipy.spatial.transform import Rotation
+
+        if not isinstance(goal, dict) or set(goal) - {'delta_m', 'rotvec_rad'}:
+            raise Refused('move accepts delta_m and rotvec_rad in the arm base frame')
+        shift = _relative_vector(goal, 'delta_m', .05)
+        rotation = _relative_vector(goal, 'rotvec_rad', .35)
+        if not (shift.any() or rotation.any()):
+            raise Refused('move requires a nonzero translation or rotation')
+        # Anchor both changes once at acceptance. Left multiplication turns about base axes at the grip center.
+        target = np.array(pose, float)
+        target[:3] += shift
+        turn = Rotation.from_rotvec(rotation)
+        target[3:] = (turn * Rotation.from_quat(pose[3:])).as_quat()
+        super().__init__(pose, target, 'standard', radius=radius, tolerance=(.002, .035), max_steps=12)
+
+    def succeeded(self, reason):
+        # End a bounded attempt at the measured pose if it ran out of steps.
+        return reason == 'reached'
+
+    def result(self, reason, text=None):
+        return {'stop_reason': reason, **self.feedback(), 'message': text or reason}
 
 
 def number(goal, name, low, high, default=None):

@@ -4,7 +4,10 @@ import time
 
 import rclpy
 from builtin_interfaces.msg import Duration
+from custom_interfaces.action import Json
+from custom_interfaces.srv import Wait
 from geometry_msgs.msg import Transform, Vector3
+from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import Image, JointState, MultiDOFJointState
@@ -34,6 +37,8 @@ class ControlDemo(Node):
         self.joint_target = self.create_publisher(JointTrajectory, 'arm/joint_target', 1)
         self.pose_target = self.create_publisher(MultiDOFJointTrajectory, 'arm/pose_target', 1)
         self.gripper_target = self.create_publisher(Float64, 'gripper/target', 1)
+        self.actions = {name: ActionClient(self, Json, name)
+                        for name in ('arm/move', 'gripper/grasp', 'gripper/release')}
         self.world = WorldClockClient(self)
 
     def on_image(self, camera, msg):
@@ -89,9 +94,42 @@ class ControlDemo(Node):
         self.advance(1.)
         return self.last['gripper'].position[0]
 
+    def act(self, name, **fields):
+        sent = self.actions[name].send_goal_async(Json.Goal(request=json.dumps(fields)))
+        self.wait(sent.done)
+        handle = sent.result()
+        if not handle.accepted:
+            raise RuntimeError(f'{name} rejected')
+        result = handle.get_result_async()
+        until_done = self.world.client.call_async(Wait.Request(seconds=float('inf')))
+        self.wait(until_done.done)
+        if not until_done.result().success:
+            raise RuntimeError(until_done.result().message)
+        self.wait(result.done)
+        reply = result.result().result
+        if not reply.success:
+            raise RuntimeError(f'{name} failed: {reply.message}')
+        stamp = until_done.result().time_s
+        self.wait(lambda: all(c in self.last and self.last[c].header.stamp.sec
+                              + self.last[c].header.stamp.nanosec * 1e-9 >= stamp - 1e-9 for c in CAMERAS))
+        return json.loads(reply.response)
+
     def run(self):
         self.wait(lambda: (self.joint_target.get_subscription_count() or self.pose_target.get_subscription_count())
-                  and self.gripper_target.get_subscription_count())
+                  and self.gripper_target.get_subscription_count() or
+                  self.world.client.service_is_ready() and all(a.server_is_ready() for a in self.actions.values()))
+        if self.actions['arm/move'].server_is_ready():
+            self.wait(lambda: 'pose' in self.last)
+            p = self.last['pose'].transforms[0].translation
+            lift = self.act('arm/move', position_m=[p.x, p.y, p.z + .03])
+            self.act('arm/move', position_m=[p.x, p.y, p.z])
+            closed = self.act('gripper/grasp')
+            opened = self.act('gripper/release')
+            if opened['opening'] <= closed['opening'] + .25:
+                raise AssertionError('gripper did not open after closing')
+            print(json.dumps({'result': 'PASS', 'lift': lift, 'closed': closed, 'opened': opened,
+                              'image_count': self.image_count}), flush=True)
+            return
         self.advance(.2)
         if self.pose_target.get_subscription_count():
             self.wait(lambda: 'pose' in self.last and 'gripper' in self.last)

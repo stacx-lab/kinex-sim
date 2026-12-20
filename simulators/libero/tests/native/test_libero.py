@@ -245,3 +245,90 @@ def test_osc_tracks_flange_poses_and_idles_as_upstream():
         sim.close()
     with pytest.raises(ValueError, match="LIBERO has no configuration 'depth'"):
         LiberoSim(configuration='depth')
+
+
+def test_visual_move_tracks_absolute_grip_center_and_repeated_goal():
+    sim = LiberoSim(cameras=(), configuration='visual')
+    try:
+        sim.reset(sim.default_task, 0)
+        action = sim.state()[0]
+        start = sim.tip_pose('arm')
+        assert sim.layout.groups[0].tip == 'tcp'
+        # Compare to the actual MuJoCo grip site, independently of the profile's pose topic.
+        base = world(sim, 'body', sim.robot.robot_model.root_body)
+        point = start[:3] + [.04, .12, -.06]
+        rotation = Rotation.from_rotvec([.14, -.10, .12]) * Rotation.from_quat(start[3:])
+        target = {'position_m': point.tolist()}
+        for goal in (target, target, {**target, 'orientation_xyzw': rotation.as_quat().tolist()}):
+            initial = sim.tip_pose('arm')
+            sim.start('arm/move', goal)
+            first = sim.steps
+            while not sim.goals['arm/move']['status']:
+                assert sim.steps - first < 80
+                current = sim.tip_pose('arm')
+                error = np.linalg.norm(point - current[:3])
+                assert sim.goals['arm/move']['feedback']['position_error_m'] == pytest.approx(error)
+                sim.step(action)
+            report = sim.goals['arm/move']
+            assert report['status'] == 'succeeded', report
+            assert report['result']['steps'] == sim.steps - first
+            end = sim.tip_pose('arm')
+            assert report['result']['pose'] == pytest.approx(end)
+            site = np.linalg.inv(base) @ world(sim, 'site', sim.robot.controller.eef_name)
+            assert end[:3] == pytest.approx(site[:3, 3])
+            assert np.linalg.norm(point - end[:3]) <= .002
+            expected = rotation if 'orientation_xyzw' in goal else Rotation.from_quat(initial[3:])
+            assert (expected * Rotation.from_quat(end[3:]).inv()).magnitude() <= .035
+    finally:
+        sim.close()
+
+
+def test_visual_move_retargets_and_holds_on_stop_or_stall():
+    sim = LiberoSim(cameras=(), configuration='visual')
+    try:
+        sim.reset(sim.default_task, 0)
+        origin = sim.tip_pose('arm')[:3]
+        target = {'position_m': (origin + [0, .2, 0]).tolist()}
+        sim.start('arm/move', target)
+        for _ in range(5):
+            sim.step(sim.state()[0])
+        assert sim.tip_pose('arm')[1] > origin[1] + .01
+        sim.start('arm/move', {'position_m': origin.tolist()})
+        for _ in range(80):
+            if sim.goals['arm/move']['status']:
+                break
+            sim.step(sim.state()[0])
+        assert sim.goals['arm/move']['status'] == 'succeeded'
+        assert np.linalg.norm(sim.tip_pose('arm')[:3] - origin) <= .002
+        sim.start('arm/move', target)
+        sim.step(sim.state()[0])
+        sim.end('arm/move', 'stopped')
+        assert sim.goals['arm/move']['result']['stop_reason'] == 'ended'
+        assert sim.goals['arm/move']['commands']['arm'] == pytest.approx(sim.tip_pose('arm'))
+        sim.start('arm/move', target)
+        for _ in range(14):
+            sim.executor.stepped()
+        report = sim.goals['arm/move']
+        assert report['status'] == 'aborted' and report['result']['stop_reason'] == 'stalled'
+        assert report['commands']['arm'] == pytest.approx(sim.tip_pose('arm'))
+    finally:
+        sim.close()
+
+
+def test_visual_rejects_invalid_goals_without_stepping():
+    sim = LiberoSim(cameras=(), configuration='visual')
+    try:
+        sim.reset(sim.default_task, 1)
+        for goal in ({}, {'pose': [0.] * 7}, {'delta_m': [.02, 0, 0]}, {'position_m': [0, 0]},
+                     {'position_m': [np.inf, 0, 0]}, {'position_m': [0, np.nan, 0]},
+                     {'position_m': [True, 0, 0]}, {'position_m': [0, 0, 0], 'rotvec_rad': [0, 0, 0]},
+                     {'position_m': [0, 0, 0], 'orientation_xyzw': [0, 0, 0, 0]}):
+            sim.start('arm/move', goal)
+            assert sim.goals['arm/move']['result']['stop_reason'] == 'invalid'
+            assert sim.goals['arm/move']['commands'] == {}
+        for operation in ('gripper/grasp', 'gripper/release'):
+            sim.start(operation, {'opening': .5})
+            assert sim.goals[operation]['result']['stop_reason'] == 'invalid'
+        assert sim.steps == 0 and not sim.executor.active
+    finally:
+        sim.close()

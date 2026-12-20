@@ -3,8 +3,9 @@ from .basic.configuration import configuration as BASIC
 from .depth.configuration import configuration as DEPTH
 from .hexashell.configuration import configuration as HEXASHELL
 from .v10.configuration import configuration as V10
+from .visual.configuration import configuration as VISUAL
 
-CONFIGURATIONS = {"basic": BASIC, "depth": DEPTH, "hexashell": HEXASHELL, "v10": V10}
+CONFIGURATIONS = {"basic": BASIC, "depth": DEPTH, "hexashell": HEXASHELL, "v10": V10, "visual": VISUAL}
 
 
 def select(name):

@@ -27,8 +27,8 @@ model tree. The asset stage links the shared copy into the generated runtime.
 
 ## Graph
 
-Every interface runs on the single `world` node; names match the devices of
-the [robot catalog](devices.md).
+Every interface runs on the single `world` node. The table covers `basic` and `osc`.
+For absolute `gripper/tcp` targets with grasp and release actions, see [Visual configuration](#visual-configuration).
 
 | Device | Interfaces |
 | --- | --- |
@@ -111,6 +111,78 @@ site stays put, and the hand turns onto the orientation goal robosuite's control
 took before the initial state loaded, about a degree. A stop holds the measured flange
 pose. The gripper device is the same in both configurations.
 
+## Visual configuration
+
+`--config visual` lets an agent choose an absolute `gripper/tcp` position, the grip
+center, from two calibrated RGB images. A feedback controller drives the arm to it.
+Use stepped mode to keep the scene still while the agent decides.
+
+```bash
+kinex-sim setup libero/libero-spatial-01 --config visual --directory ../workspace_libero_visual --domain-id 83
+kinex-sim launch libero/libero-spatial-01 --config visual --execution-mode stepped --domain-id 83
+```
+
+The workspace contains device profiles and the gripper's URDF, without saved programs.
+The arm exposes `pose_state`, `move` and `stop`. Its default observation, `arm/pose_state`,
+publishes a `sensor_msgs/msg/MultiDOFJointState` in `arm/base` each control step: the
+`gripper/tcp` position and the `arm/flange` orientation. The action takes the same point.
+The arm has no URDF and keeps its joint measurements internal, so Kinex has no TF from
+`arm/base` to `arm/flange`; `pose_state` gives it. The gripper retains `joint_state` for
+its measured finger opening and `stop`.
+
+The axes of `arm/base` stay fixed as the wrist turns. Use the fixed
+`camera_agentview` image for direction.
+
+| Base axis | Positive displacement | Negative displacement |
+| --- | --- | --- |
+| X | Horizontally toward the camera | Horizontally away from the camera |
+| Y | Screen right | Screen left |
+| Z | Vertically up | Vertically down |
+
+In Kinex Python, read the current point and send a goal in the same frame.
+This example moves to a point 3 cm above the initial position and then returns.
+
+```python
+arm = device("arm")
+p = (await arm.topic("pose_state").next()).transforms[0].translation
+await arm.action("move")(position_m=[p.x, p.y, p.z + 0.03])
+await arm.action("move")(position_m=[p.x, p.y, p.z])
+```
+
+The three commands are ROS `custom_interfaces/action/Json` actions. A newer
+goal on the same device replaces its predecessor. A stop holds the measured pose.
+For raw ROS clients in stepped mode, use `world/wait` to advance an action.
+
+- `arm/move` requires `position_m=[x,y,z]` in metres. Supply an optional absolute
+  quaternion `orientation_xyzw=[qx,qy,qz,qw]` or keep the orientation measured at
+  acceptance. Sending the same point again targets the same location. Old
+  `delta_m` and `rotvec_rad` goals are rejected. Refresh older visual workspace
+  profiles with `kinex-sim setup` and update callers to use grip-center coordinates.
+- Every 0.05 s, the servo measures the grip center, computes a waypoint toward
+  the fixed target and sends an OSC_POSE correction. The waypoint budget is
+  4 cm per tick, shared between translation and rotation. Long moves keep their
+  original destination. Choose intermediate points for clearance around obstacles.
+  Feedback gives `position_error_m`, `orientation_error_rad` and `steps`. The
+  result adds the measured `pose` as `[x,y,z,qx,qy,qz,qw]` and `stop_reason`.
+  Success requires being within 2 mm and 0.035 rad (`reached`). The controller
+  aborts and holds on `stalled`, `diverging`, `max_steps` (80 steps, 4 s) or
+  interruption (`ended`).
+- `gripper/grasp` and `gripper/release` take `{}`. They steer from measured finger
+  travel and report `opening` (0 closed, 1 open) and `steps`. They finish within
+  3% of the requested end (`reached`), on a stall, or after 24 steps (`late`).
+  A stalled close counts as completed, a stalled release aborts. A completed
+  close alone cannot confirm a grasp. Lift a little and inspect the new images.
+
+The [profile patch](../simulators/libero/libero_adapter/configurations/visual/profiles.yaml)
+keeps the rig's devices and calibration: mount transforms, the `gripper/base` and
+`gripper/tcp` frames, the gripper's URDF and camera intrinsics. It removes the arm's
+URDF and joint interfaces, declares `arm/flange` by name for the gripper and wrist
+camera, and names each frame its texts use. The graph serves no target topics,
+observation `camera_info` or camera geometry services; the intrinsics are in the profiles.
+Spectator recordings retain dimensions and timestamps with zero calibration matrices.
+The controller uses proprioception internally. The agent closes the visual loop
+between calls. Physics, initialization and evaluation follow `osc`.
+
 ## Episode timing
 
 Each action interval advances 0.05 simulation seconds (25 MuJoCo substeps).
@@ -121,7 +193,7 @@ The episode starts from an official initial state: seed k loads the task's initi
 (modulo its 50), the one upstream's evaluation gives its episode k
 (`libero/lifelong/metric.py`). Five native initialization intervals hold the initial arm
 pose and finger position before the episode's public clock and step counter start at
-zero; under `--config osc` they are upstream's five idle OSC actions.
+zero. Under `osc` and `visual` they are upstream's five idle OSC actions.
 
 Episodes are scored as upstream's evaluation scores them:
 
@@ -143,7 +215,7 @@ Observation cameras are 256×256 RGB in frames `camera_agentview/base` and
 `camera_wrist/base`, with principal point `(width-1)/2, (height-1)/2`. Images are
 rendered at 30 Hz of simulation time only while subscribed, and at once for a new
 subscriber, also while the world is paused; reading never advances time. The
-calibrated camera frames are in the profiles; the graph publishes no TF.
+calibrated camera frames are in the profiles. The graph publishes no TF.
 
 With `--record`, spectator views render the native `agentview` and
 `robot0_eye_in_hand` cameras at 960×720 and 10 Hz into `third_person.mp4` and
@@ -154,10 +226,11 @@ finalize files. Recording never advances a paused world.
 ```bash
 kinex-sim demo libero --record ../ros_libero/demo
 kinex-sim demo libero --execution-mode realtime
+kinex-sim demo libero --config visual --execution-mode stepped
 ```
 
 The finite ROS-only demo moves the arm out and back (with `--config osc`, it lifts the
-flange 3 cm by pose and back), closes and opens the gripper,
+flange 3 cm by pose and back, with `visual` it sends absolute `gripper/tcp` goals), closes and opens the gripper,
 and checks both observation cameras. It reports measurements as JSON and shuts
 down the graph. It is a control test, not a task-solving policy.
 

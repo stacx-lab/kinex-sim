@@ -111,12 +111,21 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
         has_perception = configuration == "hexashell" or (identifier.startswith("robocasa/") and configuration == "handcrafted")
         assert (root / "lib/perception.py").is_file() == has_perception
+    visual = configuration == "visual"
+    if visual:
+        assert not (root / "programs").exists()
+        # Grippers keep their models; arms have none.
+        assert {path.parent.name for path in root.rglob("*.urdf")} == {
+            name for name, profile in profiles.items() if profile["type"] == "gripper"}
+        assert not {"lib", "skills"} & {path.name for path in root.iterdir()}
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83
         operations = OPERATIONS.get(profile["type"])
         if "pose_state" in profile["operations"]:
-            assert profile["type"] == "joint" and len(profile["model"]["tip_links"]) == 1
+            assert profile["type"] == "joint"
+            if not visual:
+                assert len(profile["model"]["tip_links"]) == 1
             operations = next(kind for key, kind in (("move", MOVE), ("pose_target", POSE), ("pose_state", TIP))
                               if key in profile["operations"])
         if "grasp" in profile["operations"]:
@@ -131,9 +140,24 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             operations = HEXADOJO.get(name.partition("_")[2], operations)
         if identifier.startswith("robodojo/"):
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
-                configuration != "hexashell" or profile["type"] not in ("joint", "gripper"))
+                configuration not in ("hexashell", "visual") or profile["type"] not in ("joint", "gripper"))
+        if visual and name != "world":
+            # The rig's calibration stays; the arm's model and the cameras' camera_info go.
+            assert "translation_m" in profile["frames"]["base"]
+            if profile["type"] == "joint":
+                assert not {"model", "home", "limits"} & profile.keys()
+                assert profile["frames"]["flange"] == {"parent": f"{name}:base"}
+                assert profile["runtime"]["observation"] == "pose_state"
+                operations = {**MOVE, "joint_state": None}
+            if profile["type"] == "gripper":
+                assert {"model", "grip"} <= profile.keys() and "translation_m" in profile["frames"]["tcp"]
+                if identifier.startswith("robodojo/"):
+                    operations = HEXADOJO["gripper"]
+            if profile["type"] == "rgb":
+                assert profile["color"]["projection"]["model"] == "pinhole"
+                operations = {"image": OPERATIONS["rgb"]["image"]}
         operations = operations and {op: kind for op, kind in operations.items() if kind}
-        lens = profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
+        lens = not visual and profile["type"] in ("rgb", "rgbd") and profile["color"]["distortion"]["model"] != "none"
         if lens:
             assert profile["color"]["distortion"]["model"] == "opencv_brown_conrady" and profile["color"]["fov"]
             operations = {**operations, **GEOMETRY}
@@ -149,11 +173,12 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
         assert all("parent" in frame for frame in profile["frames"].values())
         # Every operation is an endpoint of kinex-sim's world node, so no device declares a node of its own.
         assert profile["runtime"]["nodes"] == []
-        assert ("model" in profile) == (profile["type"] in ("joint", "gripper"))
+        assert ("model" in profile) == (profile["type"] == "gripper" or (not visual and profile["type"] == "joint"))
         # An RGB camera states its layout; an RGB-D camera, which has none, states its depth stream.
         assert ("layout" in profile, "depth" in profile) == (profile["type"] == "rgb", profile["type"] == "rgbd")
         if "model" in profile:
-            assert profile["model"]["format"] == "urdf" and "joint_state" in profile["operations"]
+            assert profile["model"]["format"] == "urdf"
+            assert "joint_state" in profile["operations"]
             assert (root / "devices" / name / profile["model"]["path"]).is_file()
     assert not any(root.rglob("*.pyc")) and not any(path.is_symlink() for path in root.rglob("*"))
     assert result["robot"] == identifier and result["task"] == task_of(identifier)
@@ -386,7 +411,7 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
             assert not [text for text in texts if told.search(text)], (identifier, configuration, name)
             kind = profile["type"]
             if kind == "joint":
-                tip = (profile["model"]["tip_links"] or [None])[0]
+                tip = (profile["model"]["tip_links"] or [None])[0] if "model" in profile else "flange"
                 written = rigs.joint(name, "", [], [], None, tip=tip, tip_pose=True)
             elif kind == "locomotion":
                 written = rigs.locomotion(name, "", {}, None, timeout_s=VELOCITY_TIMEOUT_S)
@@ -398,6 +423,14 @@ def test_profiles_read_as_any_robots_in_the_rig_builders_words():
                               "camera_info"):
                 if operation in operations:
                     text, template = operations[operation]["description"], written["operations"][operation]["description"]
+                    if operation == "pose_state" and "joint_state" not in operations:
+                        # Without joint_state the arm states its frames: pose_state's, the move target, and the
+                        # base axes once, in the arm's description.
+                        assert text.startswith("Measured ") and f" in {name}/base" in text
+                        assert "joint_state" not in text
+                        assert "gripper/tcp" in operations["move"]["description"]
+                        assert all(axis in profile["description"] for axis in ("+x", "+y", "+z"))
+                        continue
                     if operation == "joint_state" and not text.startswith(template):  # one without velocities
                         written = rigs.joint(name, "", [], [], None, tip=tip, tip_pose=True, velocities=False)
                         template = written["operations"][operation]["description"]

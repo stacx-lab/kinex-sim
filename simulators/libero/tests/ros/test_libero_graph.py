@@ -90,3 +90,77 @@ def test_libero_osc_graph_takes_flange_pose_targets(tmp_path):
         assert abs(last['pose'].transforms[0].translation.z - held) < .002
     finally:
         graph.close()
+
+
+def test_visual_actions_end_waits_with_fresh_images(tmp_path):
+    import json
+    from custom_interfaces.action import Json
+    from rclpy.action import ActionClient
+    from sensor_msgs.msg import CameraInfo, MultiDOFJointState
+    from tests.ros.support import execute
+
+    graph = Graph(tmp_path, backend='libero', configuration='visual', spectators=True)
+    node = graph.node
+    try:
+        cameras = ('camera_agentview', 'camera_wrist')
+        clients = {name: ActionClient(node, Json, name)
+                   for name in ('arm/move', 'gripper/grasp', 'gripper/release')}
+        graph.until(lambda: all(c.server_is_ready() for c in clients.values()))
+        info = []
+        node.create_subscription(CameraInfo, 'world/spectator/wrist/camera_info', info.append, STREAM_QOS)
+        graph.until(lambda: info)
+        assert info[-1].width and not any(info[-1].k) and not any(info[-1].p)
+        poses = []
+        node.create_subscription(MultiDOFJointState, 'arm/pose_state', poses.append, STREAM_QOS)
+        graph.until(lambda: poses)
+        assert poses[-1].header.frame_id == 'arm/base' and list(poses[-1].joint_names) == ['tcp']
+        for name in ('arm/joint_state', 'camera_wrist/camera_info', 'camera_agentview/camera_info'):
+            assert not node.count_publishers(name)
+        for name in ('arm/pose_target', 'arm/joint_target', 'gripper/target'):
+            assert not node.count_subscribers(name)
+
+        def act(name, **fields):
+            first = graph.now().time_s
+            feedback = []
+            handle = execute(graph, clients[name], Json.Goal(request=json.dumps(fields)), feedback.append)
+            assert graph.now().time_s == first
+            wait = graph.wait(None, goals=[handle], limit=2.)
+            assert wait.success and wait.finished == [True]
+            future = handle.get_result_async()
+            graph.until(future.done)
+            reply = future.result().result
+            assert reply.success, reply.message
+            result = json.loads(reply.response)
+            assert result['stop_reason'] == 'reached'
+            if name == 'arm/move':
+                assert len(result['pose']) == 7
+            assert wait.waited_s == pytest.approx(result['steps'] * .05)
+            graph.until(lambda: feedback)
+            assert 'pose' not in json.loads(feedback[-1].feedback.feedback)
+            graph.until(lambda: seconds(poses[-1].header.stamp) == pytest.approx(wait.time_s))
+            for camera in cameras:
+                image, _ = graph.frame(camera)
+                assert seconds(image.header.stamp) == pytest.approx(wait.time_s)
+            assert graph.now().time_s == wait.time_s
+            return result
+
+        start = poses[-1].transforms[0].translation
+        target = [start.x, start.y + .12, start.z - .03]
+        for _ in range(2):
+            result = act('arm/move', position_m=target)
+            measured = poses[-1].transforms[0].translation
+            assert [measured.x, measured.y, measured.z] == pytest.approx(target, abs=.002)
+            assert result['pose'][:3] == pytest.approx(target, abs=.002)
+        assert act('arm/move', position_m=[start.x, start.y, start.z])['position_error_m'] <= .002
+        assert act('gripper/grasp')['opening'] <= .03
+        assert act('gripper/release')['opening'] >= .97
+        stop = node.create_client(Trigger, 'arm/stop')
+        graph.until(stop.service_is_ready)
+        handle = execute(graph, clients['arm/move'], Json.Goal(request=json.dumps({'position_m': target})))
+        assert graph.wait(.05).success
+        assert graph.call(stop, Trigger.Request()).success
+        future = handle.get_result_async()
+        graph.until(future.done)
+        assert json.loads(future.result().result.response)['stop_reason'] == 'ended'
+    finally:
+        graph.close()

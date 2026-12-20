@@ -24,7 +24,7 @@ def test_catalog_pairs_the_base_tasks_with_the_dual_x5_rig():
     assert resolve("make_toast_random")[2]["id"] == "robodojo/make-toast-random"
 
 
-@pytest.mark.parametrize("configuration", ["basic", "depth", "hexashell", "v10"])
+@pytest.mark.parametrize("configuration", ["basic", "depth", "hexashell", "v10", "visual"])
 def test_device_inputs_match_the_configured_backend(configuration):
     from kinex_sim.catalog.robots import catalog_profiles
     from robodojo_adapter.backend import RoboDojoSim
@@ -99,7 +99,7 @@ def test_the_v10_configuration_is_the_basic_devices_with_a_library_and_skills():
     folder = root / "simulators/robodojo/robodojo_adapter/configurations"
     assert (folder / "v10/profiles.yaml").read_bytes() == (folder / "basic/profiles.yaml").read_bytes() == b"{}\n"
     assert not (folder / "basic/workspace").exists()
-    assert set(manifest["configurations"]) == {"basic", "depth", "hexashell", "v10"}
+    assert set(manifest["configurations"]) == {"basic", "depth", "hexashell", "v10", "visual"}
     assert {path.name for path in folder.iterdir() if path.is_dir() and path.name != "__pycache__"} == set(manifest["configurations"])
     assert sorted(path.stem for path in (folder / "v10/workspace/lib").glob("*.py")) == [
         "axialmotion", "contactmarks", "contactpath", "entrypoints", "fitcheck", "fixedaxis", "gripmarks",
@@ -195,3 +195,19 @@ def test_saved_layouts_use_pinned_numeric_order(tmp_path):
     assert index["robodojo/task"] == [
         {"layout_id": i, "layout_file": name, "layout_sha256": hashlib.sha256(name.encode()).hexdigest()}
         for i, name in enumerate(("task_2.json", "task_10.json"))]
+
+
+def test_visual_axis_descriptions_match_both_bases_in_the_head_view():
+    from kinex_sim.catalog.robots import catalog_profiles
+    from robodojo_adapter.configurations.hexashell.kinematics import quat_matrix
+
+    basic = catalog_profiles(simulator("robodojo")[0], "robodojo/robodojo-arx-x5", "basic")
+
+    def rotation(device):
+        return quat_matrix(basic[device]["frames"]["base"]["rotation_xyzw"])
+
+    for arm in ("left_arm", "right_arm"):
+        # Optical coordinates are right, down, forward. Base X points away and Y points left.
+        axes = rotation("head_camera").T @ rotation(arm)
+        assert axes[2, 0] > .4 and axes[1, 0] < -.8 and axes[0, 1] < -.99
+        assert rotation(arm)[2, 2] == pytest.approx(1.)
