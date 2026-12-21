@@ -1,0 +1,308 @@
+{
+ "source_revision": "8f077616e5c3c1cb29b88db2323212d51243438a",
+ "eval_seed": 0,
+ "planner": "curobo v0.7.8",
+ "task_config": "demo_background_plus",
+ "tasks": {
+  "adjust_bottle": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "beat_block_hammer": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "blocks_ranking_rgb": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "blocks_ranking_size": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "click_alarmclock": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "click_bell": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "dump_bin_bigbin": {
+   "seeds": [
+    100002
+   ],
+   "next": 100003
+  },
+  "grab_roller": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "handover_block": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "handover_mic": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "hanging_mug": {
+   "seeds": [
+    100002
+   ],
+   "next": 100003
+  },
+  "lift_pot": {
+   "seeds": [
+    100002
+   ],
+   "next": 100003
+  },
+  "move_can_pot": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "move_pillbottle_pad": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "move_playingcard_away": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "move_stapler_pad": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "open_laptop": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "open_microwave": {
+   "seeds": [
+    100003
+   ],
+   "next": 100004
+  },
+  "pick_diverse_bottles": {
+   "seeds": [
+    100006
+   ],
+   "next": 100007
+  },
+  "pick_dual_bottles": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_a2b_left": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_a2b_right": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "place_bread_basket": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_bread_skillet": {
+   "seeds": [
+    100009
+   ],
+   "next": 100010
+  },
+  "place_burger_fries": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_can_basket": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_cans_plasticbox": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_container_plate": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_dual_shoes": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "place_empty_cup": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_fan": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_mouse_pad": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_object_basket": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "place_object_scale": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  },
+  "place_object_stand": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_phone_stand": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "place_shoe": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "press_stapler": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "put_bottles_dustbin": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "put_object_cabinet": {
+   "seeds": [
+    100008
+   ],
+   "next": 100009
+  },
+  "rotate_qrcode": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "scan_object": {
+   "seeds": [
+    100006
+   ],
+   "next": 100007
+  },
+  "shake_bottle": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "shake_bottle_horizontally": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "stack_blocks_three": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "stack_blocks_two": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "stack_bowls_three": {
+   "seeds": [
+    100000
+   ],
+   "next": 100001
+  },
+  "stack_bowls_two": {
+   "seeds": [
+    100003
+   ],
+   "next": 100004
+  },
+  "stamp_seal": {
+   "seeds": [
+    100003
+   ],
+   "next": 100004
+  },
+  "turn_switch": {
+   "seeds": [
+    100001
+   ],
+   "next": 100002
+  }
+ }
+}

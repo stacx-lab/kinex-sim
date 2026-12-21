@@ -57,9 +57,10 @@ A simulator that serves alternative device sets names them in its manifest's
 cameras), its `hexashell`
 (HexaShell's goals for its arms and grippers) or its `v10` (basic with a tool and skill library), RoboCasa's
 `handcrafted` (goals for its arm and gripper through upstream's own controllers), its `hexashell` (HexaShell's goals
-for every actuator and two function libraries) or its `v10` (basic with a tool and skill library).
-Without it the simulator serves its standard devices, which `--config default` selects too. RoboDojo's and
-RoboCasa's standard devices are their `basic` configuration, joint and grip targets on topics, so
+for every actuator and two function libraries) or its `v10` (basic with a tool and skill library), or
+RoboTwin's `goal` (goals for its arms and grippers beside joint and grip targets).
+Without it the simulator serves its standard devices, which `--config default` selects too. RoboDojo's,
+RoboCasa's and RoboTwin's standard devices are their `basic` configuration, joint and grip targets on topics, so
 `--config basic` also selects them. Launch refuses any other name the
 simulator does not declare. `setup` takes the same flag, so export a workspace in the
 configuration you launch.
@@ -214,7 +215,9 @@ pose of its tip link, as HandsOn's arms and LIBERO's under `--config osc` are, t
 `<arm>/pose_target`, timed alike, and reports the measured tip on `<arm>/pose_state`
 (`sensor_msgs/msg/MultiDOFJointState`). [RoboDojo's HexaShell configuration](robodojo.md#hexashell-configuration)
 and [RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration) provide Json actions for `move`, `grasp` and `release`.
-By default both take joint and grip targets. Grippers accept a
+By default both take joint and grip targets. Under `--config goal`, RoboTwin's arms and grippers take such
+actions beside their targets: `<arm>/move` takes the TCP to a pose through the arm's joints (see
+[RoboTwin's goal configuration](robotwin.md#goal-configuration)). Grippers accept a
 `std_msgs/msg/Float64` position on `<gripper>/target`, in each simulator's native
 command units (LIBERO's finger metres; the normalized 0..1 opening of ABC, RoboTwin
 and RoboDojo; RoboCasa's integrated -1..1 command; BEHAVIOR's smooth -1..1 R1Pro command).
@@ -371,6 +374,7 @@ pixi run --frozen -e abc python -m pytest -q tests/integration
 kinex-sim demo abc
 kinex-sim demo libero --execution-mode realtime
 kinex-sim demo robotwin
+kinex-sim demo robotwin --config goal
 kinex-sim demo robodojo
 kinex-sim demo robodojo --config hexashell
 kinex-sim demo robocasa

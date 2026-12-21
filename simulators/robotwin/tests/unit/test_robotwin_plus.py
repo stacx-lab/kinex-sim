@@ -52,3 +52,51 @@ def test_plus_draws_its_evaluation_instruction_pool(tmp_path, monkeypatch, mode,
     drawn = RoboTwinPlusSim()._instruction(tmp_path, args, {"info": {}}, 100000)
     np.random.seed(7)
     assert drawn == str(np.random.choice(pool))
+
+
+def test_robotwin_refuses_upstream_task_name_fallback(tmp_path, monkeypatch):
+    from robotwin_adapter import backend
+    # Upstream's build_instruction: an episode info without placeholders yields the task name.
+    evaluation = SimpleNamespace(
+        resolve_eval_instruction=lambda overrides, args: "unseen",
+        build_instruction=lambda args, info, kind, count, seed: (
+            f"Open {info['info']['{A}']}." if info["info"] else args["task_name"]))
+    monkeypatch.setitem(sys.modules, "eval_policy_xpolicylab", evaluation)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    sim = backend.RoboTwinSim()
+    sim.expert_error = "AssertionError: target_pose cannot be None for move action."
+    args = {"task_name": "open_laptop"}
+    assert sim._instruction(tmp_path, args, {"info": {"{A}": "the laptop"}}, 100000) == "Open the laptop."
+    with pytest.raises(RuntimeError, match="open_laptop native seed 100000.*target_pose cannot be None"):
+        sim._instruction(tmp_path, args, {"info": {}}, 100000)
+
+
+def test_expert_dry_run_builds_the_evaluated_scene(tmp_path, monkeypatch):
+    """Upstream sets eval_mode before its expert check: the mode's texture pool shifts the seed's later draws,
+    so a dry run without it plans, and words its instruction for, another scene."""
+    from contextlib import contextmanager
+
+    from robotwin_adapter import backend
+    setups = []
+
+    class Task:
+        def setup_demo(self, **arguments):
+            setups.append(arguments)
+            if len(setups) == 2:
+                raise InterruptedError  # the evaluation setup: nothing later is under test
+
+        def play_once(self):
+            return {"info": {}}
+
+    @contextmanager
+    def in_runtime(simulator):
+        yield tmp_path
+
+    modules = {"envs.utils.action": None, "envs.handover_block": SimpleNamespace(handover_block=Task)}
+    monkeypatch.setattr(backend.importlib, "import_module", modules.__getitem__)
+    monkeypatch.setattr(backend, "in_runtime", in_runtime)
+    monkeypatch.setattr(backend, "task_args", lambda *a, **k: {"task_name": "handover_block"})
+    monkeypatch.setattr(backend, "native_seed", lambda *a: 100000)
+    with pytest.raises(InterruptedError):
+        backend.RoboTwinSim()._initialize({"native_task": "handover_block"}, 0)
+    assert [s["eval_mode"] for s in setups] == [True, True] and setups[0] == setups[1]

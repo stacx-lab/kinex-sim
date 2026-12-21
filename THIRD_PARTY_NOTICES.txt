@@ -30,6 +30,12 @@ https://github.com/RoboTwin-Platform/RoboTwin at ea8b21121ebb3cd201ff5b3fe361944
 MIT License, Copyright (c) 2025 Tianxing Chen (陈天行)
   patches/robotwin changes envs/_base_task.py, envs/robot/planner.py and envs/robot/robot.py.
 
+RoboTwin 2.0-Plus
+https://github.com/Robot-Robustness/RoboTwin2.0-Plus at 8f077616e5c3c1cb29b88db2323212d51243438a
+MIT License, Copyright (c) 2025 The RoboTwin 2.0-Plus authors (Huawei Technologies) and
+Copyright (c) 2025 Tianxing Chen (陈天行) and the RoboTwin authors; a derivative work of RoboTwin 2.0
+  patches/robotwin-plus changes envs/_base_task.py, envs/robot/planner.py and envs/robot/robot.py.
+
 RoboDojo
 https://github.com/RoboDojo-Benchmark/RoboDojo at 1c1755931445fa74c4ccf3a6dcd240fc9bf2f85e
 MIT License, Copyright (c) 2026 RoboDojo Contributors
@@ -87,8 +93,8 @@ Apache License, Version 2.0 (see LICENSE for the text)
 License texts
 -------------
 
-MIT License (LIBERO, RoboTwin 2.0, RoboDojo, RoboCasa, robosuite, BEHAVIOR-1K and HandsOn, each
-under its copyright notice above)
+MIT License (LIBERO, RoboTwin 2.0, RoboTwin 2.0-Plus, RoboDojo, RoboCasa, robosuite, BEHAVIOR-1K and
+HandsOn, each under its copyright notice above)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -152,6 +158,7 @@ licenses named here are those of the pinned sources; read upstream's own files b
   ABC                 https://github.com/amazon-far/abc                    Apache-2.0
   LIBERO              https://github.com/Lifelong-Robot-Learning/LIBERO    MIT
   RoboTwin 2.0        https://github.com/RoboTwin-Platform/RoboTwin        MIT
+  RoboTwin 2.0-Plus   https://github.com/Robot-Robustness/RoboTwin2.0-Plus MIT
   RoboDojo            https://github.com/RoboDojo-Benchmark/RoboDojo       MIT
     Isaac Lab fork    https://github.com/yuechen0614/IsaacLab              BSD-3-Clause
     cuRobo fork       https://github.com/yuechen0614/curobo                Apache-2.0

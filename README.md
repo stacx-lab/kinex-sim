@@ -132,7 +132,8 @@ The devices of a run share one interface:
 | Camera | `<camera>/image`, `<camera>/camera_info`, and `<camera>/depth` for RGB-D |
 
 Some simulators command arms by pose instead, and several offer alternative device sets through
-`--config`, such as `hexashell` on RoboDojo and RoboCasa, which controls arms and grippers via actions. See
+`--config`, such as `hexashell` on RoboDojo and RoboCasa, which controls arms and grippers via actions, and `goal`
+on RoboTwin, actions beside the joint and grip targets. See
 [Devices and robot catalog](docs/devices.md#robot-catalog-and-workspace-setup) for how each simulator
 combines its measured rigs, device configurations and task-specific calibration during setup.
 

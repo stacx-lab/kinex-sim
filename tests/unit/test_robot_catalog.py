@@ -98,6 +98,8 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
     if identifier in ("robodojo/robodojo-arx-x5", "robocasa/robocasa-panda-omron"):
         has_perception = configuration == "hexashell" or (identifier.startswith("robocasa/") and configuration == "handcrafted")
         assert (root / "lib/perception.py").is_file() == has_perception
+    if identifier == "robotwin/robotwin-aloha-agilex":  # its goal configuration alone ships a library
+        assert sorted(path.name for path in root.glob("lib/*.py")) == (["mover.py"] if configuration == "goal" else [])
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83
@@ -116,6 +118,9 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
             assert profile["modes"]["drive"]["accepts"] == ["velocity"]
         if (identifier, configuration) == ("robodojo/robodojo-arx-x5", "hexashell"):
             operations = HEXADOJO.get(name.partition("_")[2], operations)
+        if (identifier, configuration) == ("robotwin/robotwin-aloha-agilex", "goal") and profile["type"] in (
+                "joint", "gripper"):  # its goals beside the standard targets
+            operations = {**operations, **OPERATIONS[profile["type"]]}
         if identifier.startswith("robodojo/"):
             assert (not {"move", "grasp"} & set(profile["operations"])) == (
                 configuration != "hexashell" or profile["type"] not in ("joint", "gripper"))

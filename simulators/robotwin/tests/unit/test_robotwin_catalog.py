@@ -14,7 +14,9 @@ def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig_clean_and_hard()
     assert len(hard) == 50 and len({t["native_task"] for t in clean}) == 50
     for task, randomized in zip(clean, hard):
         assert task["id"] == "robotwin/" + task["native_task"].replace("_", "-") + "-aloha-agilex"
-        assert randomized == dict(task, id=task["id"] + "-hard", task_config="demo_randomized")
+        # Hard's step limit is Clean's step_lim at the demonstrations' 0.06 s row period, in 0.04 s steps.
+        assert randomized == dict(task, id=task["id"] + "-hard", task_config="demo_randomized",
+                                  max_steps=task["max_steps"] * 3 // 2)
         assert (task["robot"], task["embodiment"], task["task_config"]) == (
             "robotwin/robotwin-aloha-agilex", "aloha-agilex", "demo_clean")
         assert resolve(task["id"])[2] == task and resolve(randomized["id"])[2] == randomized
@@ -132,3 +134,114 @@ def test_scene_context_names_the_objects_and_arm_a_goal_refers_to(tmp_path):
         "A": {"name": "toycar", "description": "small red toy car"},
         "B": {"name": "rack", "description": "metal rack"}}
     assert scene_context("handover_block", SimpleNamespace(), tmp_path) == {}
+
+
+def test_the_goal_configuration_gives_the_arms_and_grippers_goals_beside_their_targets():
+    """basic changes no profile: the standard devices, by name. goal keeps every target topic and gives each arm its
+    move and its flange's pose_state and each gripper its grasp and release, and ships kinex.lib.mover alone. RoboTwin
+    Plus, on the same rig and backend, declares the same configurations."""
+    import ast
+    import yaml
+    from kinex_sim.catalog.robots import catalog_profiles, configuration_directory
+    from robotwin_adapter.backend import RoboTwinSim
+    from robotwin_adapter.configurations import CONFIGURATIONS
+    from robotwin_adapter.configurations.goal.configuration import JSON
+    root, _, manifest = simulator("robotwin")
+    assert manifest["configurations"] == simulator("robotwin-plus")[2]["configurations"]
+    assert set(manifest["configurations"]) == set(CONFIGURATIONS) == {"basic", "goal"}
+    assert all(entry["devices"] == {} for entry in manifest["configurations"].values())
+    robot = "robotwin/robotwin-aloha-agilex"
+    basic_folder, folder = (configuration_directory(root, robot, name) for name in ("basic", "goal"))
+    assert not (basic_folder / "profiles.yaml").exists()  # the standard devices, unchanged
+    assert sorted(path.name for path in folder.iterdir() if path.name != "__pycache__") == [
+        "__init__.py", "configuration.py", "mover.py", "profiles.yaml", "workspace"]
+    library = folder / "workspace/lib/mover.py"
+    assert sorted(path.name for path in (folder / "workspace").rglob("*.py")) == ["mover.py"] and not library.is_symlink()
+    assert "move" in {node.name for node in ast.parse(library.read_text()).body if isinstance(node, ast.AsyncFunctionDef)}
+    standard, basic, goal = (catalog_profiles(root, robot, name) for name in (None, "basic", "goal"))
+    assert basic == standard
+    changed = yaml.safe_load((folder / "profiles.yaml").read_text())
+    assert sorted(changed) == ["left_arm", "left_gripper", "right_arm", "right_gripper"]
+    for name in set(standard) - set(changed):  # the world and the cameras
+        assert goal[name] == standard[name]
+    shared = " A new goal or target replaces this device's command."
+    for side in ("left", "right"):
+        arm, gripper = f"{side}_arm", f"{side}_gripper"
+        assert list(standard[arm]["operations"]) == ["joint_state", "joint_target", "stop"]
+        assert list(goal[arm]["operations"]) == ["joint_state", "joint_target", "stop", "pose_state", "move"]
+        move, pose = goal[arm]["operations"]["move"], goal[arm]["operations"]["pose_state"]
+        assert (move["transport"], move["direction"], move["endpoint"], move["type"]) == (
+            "action", "input", f"/{arm}/move", JSON)
+        assert f"of {gripper}/tcp in {arm}/base" in move["description"]
+        assert (pose["endpoint"], pose["type"], pose["description"]) == (
+            f"/{arm}/pose_state", "sensor_msgs/msg/MultiDOFJointState",
+            f"Measured flange pose in {arm}/base, stamped with joint_state.")
+        assert goal[arm]["description"] == standard[arm]["description"] + (
+            f" It is moved by goals of {gripper}/tcp, which it reaches through its joints.{shared}")
+        assert list(standard[gripper]["operations"]) == ["joint_state", "target", "stop"]
+        assert list(goal[gripper]["operations"]) == ["joint_state", "target", "stop", "grasp", "release"]
+        for name in ("grasp", "release"):
+            action = goal[gripper]["operations"][name]
+            assert (action["transport"], action["endpoint"], action["type"]) == ("action", f"/{gripper}/{name}", JSON)
+        assert goal[gripper]["description"] == standard[gripper]["description"] + shared
+        # Nothing else changes: the same joints, frames, model, targets and stop.
+        for device in (arm, gripper):
+            assert {key: value for key, value in goal[device].items() if key not in ("operations", "description")} == {
+                key: value for key, value in standard[device].items() if key not in ("operations", "description")}
+            for name, operation in standard[device]["operations"].items():
+                assert goal[device]["operations"][name] == operation
+    # The backend serves the goals the profiles name.
+    assert sorted((action.device, action.name, action.type) for action in RoboTwinSim(configuration="goal").actions) == [
+        (f"{side}_{device}", name, JSON) for side in ("left", "right")
+        for device, name in (("arm", "move"), ("gripper", "grasp"), ("gripper", "release"))]
+
+
+def test_the_goal_profiles_state_the_goals_own_numbers_in_the_rig_builders_words():
+    """A goal's description states its bounds and stop reasons from the module that executes it, and the catalog
+    holds what the rig builder writes: neither can drift from the other."""
+    import sys
+    import yaml
+    from kinex_sim.catalog.robots import catalog_profiles, configuration_directory
+    from robotwin_adapter.backend import RoboTwinSim
+    from robotwin_adapter.configurations.goal import mover
+    root = simulator("robotwin")[0]
+    robot = "robotwin/robotwin-aloha-agilex"
+    standard, goal = (catalog_profiles(root, robot, name) for name in (None, "goal"))
+    text = goal["left_arm"]["operations"]["move"]["description"]
+    for words in (f"within {mover.REACH_M:g} m of the pose's position",
+                  f"within {mover.VELOCITY:g} rad/s and {mover.ACCELERATION:g} rad/s^2",
+                  f"one point per {RoboTwinSim.period:g} s step",
+                  f"within {mover.ARRIVED_RAD:g} rad of the solution ({mover.PASSING_RAD:g} rad with arrive false",
+                  f"gain less than {mover.GAIN_RAD:g} rad, at most {mover.SETTLE_TRIES * mover.SETTLE_STEPS} steps",
+                  "stop_reason: done | blocked (settling ended with a joint still more than "
+                  f"{mover.PASSING_RAD:g} rad from the solution) | unreachable | ended | invalid",
+                  "A blocked goal aborts, and succeeds when it declared contact",
+                  "kinex.lib.mover"):
+        assert words in text, words
+    grasp, release = (goal["left_gripper"]["operations"][name]["description"] for name in ("grasp", "release"))
+    assert f"still moving after {mover.GRIP_STEPS} steps (late)" in grasp
+    assert f"still moving after {mover.GRIP_STEPS} steps (late)" in release
+    # The TCP the goals move is the rig's measured one: upstream's gripper centre ahead of the flange, turned as it.
+    for side in ("left", "right"):
+        tcp = standard[f"{side}_gripper"]["frames"]["tcp"]
+        assert tcp["parent"] == f"{side}_gripper:base" and tcp["translation_m"] == pytest.approx(mover.TCP, abs=1e-6)
+        assert tcp["rotation_xyzw"] == pytest.approx([0., 0., 0., 1.], abs=1e-6)
+        assert standard[f"{side}_gripper"]["frames"]["base"]["parent"] == f"{side}_arm:flange"
+    sys.path.insert(0, str(root / "tools/robots"))
+    try:
+        import build_robotwin
+        import rigs
+    finally:
+        sys.path.remove(str(root / "tools/robots"))
+    for side in ("left", "right"):
+        base, tcp = standard[f"{side}_arm"]["frames"]["base"], standard[f"{side}_gripper"]["frames"]["tcp"]
+        for built, catalog in ((build_robotwin.arm(side, base, RoboTwinSim.period), standard[f"{side}_arm"]),
+                               (build_robotwin.arm(side, base, RoboTwinSim.period, True), goal[f"{side}_arm"]),
+                               (build_robotwin.gripper(side, tcp), standard[f"{side}_gripper"]),
+                               (build_robotwin.gripper(side, tcp, True), goal[f"{side}_gripper"])):
+            assert yaml.safe_load(rigs.yaml_text(built)) == catalog
+    for name, profiles in build_robotwin.configurations(standard, RoboTwinSim.period).items():
+        written = yaml.safe_load(rigs.yaml_text({device: rigs.patch(standard[device], profile)
+                                                 for device, profile in profiles.items()}))
+        folder = configuration_directory(root, robot, name)
+        assert written == yaml.safe_load((folder / "profiles.yaml").read_text()), name

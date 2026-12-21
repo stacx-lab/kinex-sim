@@ -3,6 +3,8 @@
 # then Hard (`-hard` IDs) with upstream's demo_randomized configuration. Native names select Clean.
 # `seed` is the default episode seed when launch omits --seed.
 # max_steps: a stepped episode's step limit, upstream's evaluation step_lim (env_cfg/task_config/_eval_step_limit.yml).
+# Hard's max_steps is that step_lim at the demonstrations' 0.06 s row period in 0.04 s frames, 1.5 times it: the
+# world time upstream's evaluation allows a policy that plays one demonstrated row per action.
 
 [[tasks]]
 id = "robotwin/adjust-bottle-aloha-agilex"
@@ -405,11 +407,11 @@ embodiment = "aloha-agilex"
 task_config = "demo_clean"
 
 # Hard: the same tasks with upstream's domain-randomized demo_randomized configuration (cluttered table,
-# random backgrounds, lighting and table height, unseen instructions), under the same step limits.
+# random backgrounds, lighting and table height, unseen instructions), at 1.5 times Clean's step limits (see above).
 
 [[tasks]]
 id = "robotwin/adjust-bottle-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "adjust_bottle"
 embodiment = "aloha-agilex"
@@ -417,7 +419,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/beat-block-hammer-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "beat_block_hammer"
 embodiment = "aloha-agilex"
@@ -425,7 +427,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/blocks-ranking-rgb-aloha-agilex-hard"
-max_steps = 1200
+max_steps = 1800
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "blocks_ranking_rgb"
 embodiment = "aloha-agilex"
@@ -433,7 +435,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/blocks-ranking-size-aloha-agilex-hard"
-max_steps = 1200
+max_steps = 1800
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "blocks_ranking_size"
 embodiment = "aloha-agilex"
@@ -441,7 +443,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/click-alarmclock-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "click_alarmclock"
 embodiment = "aloha-agilex"
@@ -449,7 +451,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/click-bell-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "click_bell"
 embodiment = "aloha-agilex"
@@ -457,7 +459,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/dump-bin-bigbin-aloha-agilex-hard"
-max_steps = 600
+max_steps = 900
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "dump_bin_bigbin"
 embodiment = "aloha-agilex"
@@ -465,7 +467,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/grab-roller-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "grab_roller"
 embodiment = "aloha-agilex"
@@ -473,7 +475,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/handover-block-aloha-agilex-hard"
-max_steps = 800
+max_steps = 1200
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "handover_block"
 embodiment = "aloha-agilex"
@@ -481,7 +483,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/handover-mic-aloha-agilex-hard"
-max_steps = 600
+max_steps = 900
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "handover_mic"
 embodiment = "aloha-agilex"
@@ -489,7 +491,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/hanging-mug-aloha-agilex-hard"
-max_steps = 900
+max_steps = 1350
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "hanging_mug"
 embodiment = "aloha-agilex"
@@ -497,7 +499,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/lift-pot-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "lift_pot"
 embodiment = "aloha-agilex"
@@ -505,7 +507,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/move-can-pot-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "move_can_pot"
 embodiment = "aloha-agilex"
@@ -513,7 +515,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/move-pillbottle-pad-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "move_pillbottle_pad"
 embodiment = "aloha-agilex"
@@ -521,7 +523,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/move-playingcard-away-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "move_playingcard_away"
 embodiment = "aloha-agilex"
@@ -529,7 +531,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/move-stapler-pad-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "move_stapler_pad"
 embodiment = "aloha-agilex"
@@ -537,7 +539,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/open-laptop-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "open_laptop"
 embodiment = "aloha-agilex"
@@ -545,7 +547,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/open-microwave-aloha-agilex-hard"
-max_steps = 1500
+max_steps = 2250
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "open_microwave"
 embodiment = "aloha-agilex"
@@ -553,7 +555,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/pick-diverse-bottles-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "pick_diverse_bottles"
 embodiment = "aloha-agilex"
@@ -561,7 +563,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/pick-dual-bottles-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "pick_dual_bottles"
 embodiment = "aloha-agilex"
@@ -569,7 +571,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-a2b-left-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_a2b_left"
 embodiment = "aloha-agilex"
@@ -577,7 +579,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-a2b-right-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_a2b_right"
 embodiment = "aloha-agilex"
@@ -585,7 +587,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-bread-basket-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_bread_basket"
 embodiment = "aloha-agilex"
@@ -593,7 +595,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-bread-skillet-aloha-agilex-hard"
-max_steps = 500
+max_steps = 750
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_bread_skillet"
 embodiment = "aloha-agilex"
@@ -601,7 +603,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-burger-fries-aloha-agilex-hard"
-max_steps = 500
+max_steps = 750
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_burger_fries"
 embodiment = "aloha-agilex"
@@ -609,7 +611,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-can-basket-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_can_basket"
 embodiment = "aloha-agilex"
@@ -617,7 +619,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-cans-plasticbox-aloha-agilex-hard"
-max_steps = 800
+max_steps = 1200
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_cans_plasticbox"
 embodiment = "aloha-agilex"
@@ -625,7 +627,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-container-plate-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_container_plate"
 embodiment = "aloha-agilex"
@@ -633,7 +635,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-dual-shoes-aloha-agilex-hard"
-max_steps = 600
+max_steps = 900
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_dual_shoes"
 embodiment = "aloha-agilex"
@@ -641,7 +643,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-empty-cup-aloha-agilex-hard"
-max_steps = 500
+max_steps = 750
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_empty_cup"
 embodiment = "aloha-agilex"
@@ -649,7 +651,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-fan-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_fan"
 embodiment = "aloha-agilex"
@@ -657,7 +659,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-mouse-pad-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_mouse_pad"
 embodiment = "aloha-agilex"
@@ -665,7 +667,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-object-basket-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_object_basket"
 embodiment = "aloha-agilex"
@@ -673,7 +675,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-object-scale-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_object_scale"
 embodiment = "aloha-agilex"
@@ -681,7 +683,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-object-stand-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_object_stand"
 embodiment = "aloha-agilex"
@@ -689,7 +691,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-phone-stand-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_phone_stand"
 embodiment = "aloha-agilex"
@@ -697,7 +699,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/place-shoe-aloha-agilex-hard"
-max_steps = 500
+max_steps = 750
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "place_shoe"
 embodiment = "aloha-agilex"
@@ -705,7 +707,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/press-stapler-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "press_stapler"
 embodiment = "aloha-agilex"
@@ -713,7 +715,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/put-bottles-dustbin-aloha-agilex-hard"
-max_steps = 1700
+max_steps = 2550
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "put_bottles_dustbin"
 embodiment = "aloha-agilex"
@@ -721,7 +723,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/put-object-cabinet-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "put_object_cabinet"
 embodiment = "aloha-agilex"
@@ -729,7 +731,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/rotate-qrcode-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "rotate_qrcode"
 embodiment = "aloha-agilex"
@@ -737,7 +739,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/scan-object-aloha-agilex-hard"
-max_steps = 500
+max_steps = 750
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "scan_object"
 embodiment = "aloha-agilex"
@@ -745,7 +747,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/shake-bottle-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "shake_bottle"
 embodiment = "aloha-agilex"
@@ -753,7 +755,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/shake-bottle-horizontally-aloha-agilex-hard"
-max_steps = 700
+max_steps = 1050
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "shake_bottle_horizontally"
 embodiment = "aloha-agilex"
@@ -761,7 +763,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/stack-blocks-three-aloha-agilex-hard"
-max_steps = 1200
+max_steps = 1800
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "stack_blocks_three"
 embodiment = "aloha-agilex"
@@ -769,7 +771,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/stack-blocks-two-aloha-agilex-hard"
-max_steps = 800
+max_steps = 1200
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "stack_blocks_two"
 embodiment = "aloha-agilex"
@@ -777,7 +779,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/stack-bowls-three-aloha-agilex-hard"
-max_steps = 1200
+max_steps = 1800
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "stack_bowls_three"
 embodiment = "aloha-agilex"
@@ -785,7 +787,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/stack-bowls-two-aloha-agilex-hard"
-max_steps = 900
+max_steps = 1350
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "stack_bowls_two"
 embodiment = "aloha-agilex"
@@ -793,7 +795,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/stamp-seal-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "stamp_seal"
 embodiment = "aloha-agilex"
@@ -801,7 +803,7 @@ task_config = "demo_randomized"
 
 [[tasks]]
 id = "robotwin/turn-switch-aloha-agilex-hard"
-max_steps = 400
+max_steps = 600
 robot = "robotwin/robotwin-aloha-agilex"
 native_task = "turn_switch"
 embodiment = "aloha-agilex"

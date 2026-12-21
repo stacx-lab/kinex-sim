@@ -111,3 +111,160 @@ def test_catalog_task_loads_and_steps(task):
         assert sim.reward == float(sim.success)
     finally:
         sim.close()
+
+
+# The goal configuration -----------------------------------------------------------------------------------------
+
+
+class World:
+    """The world's part in a goal: each step commands a group what its goal commands it, or left it commanded when
+    it ended; from then on the group keeps that command until another goal of its device replaces it."""
+
+    def __init__(self, sim):
+        self.sim, self.command, self.taken = sim, sim.state()[0], dict(sim.goals)
+
+    def step(self, count=1):
+        for _ in range(count):
+            for operation, goal in self.sim.goals.items():
+                if goal["status"] is None or self.taken.get(operation) is not goal:
+                    self.taken[operation] = goal
+                    for group, values in goal["commands"].items():
+                        indices = next(g.indices for g in self.sim.layout.groups if g.name == group)
+                        self.command[list(indices)] = values
+            self.sim.step(self.command)
+
+    def run(self, operation, goal, limit=60):
+        """Start a goal and step until it has ended: its report."""
+        self.sim.start(operation, goal)
+        for _ in range(limit):
+            if self.sim.goals[operation]["status"] is not None:
+                break
+            self.step()
+        return self.sim.goals[operation]
+
+
+@pytest.fixture(scope="module")
+def goal():
+    sim = RoboTwinSim(configuration="goal")
+    sim.reset("handover_block", 3)
+    yield sim
+    sim.close()
+
+
+def test_the_basic_configuration_serves_targets_and_no_goals(sim):
+    assert sim.actions == () and sim.goals == {}
+    assert all(group.targets and group.tip is None for group in sim.layout.groups)
+
+
+def test_the_goal_configuration_serves_goals_beside_targets_on_the_rigs_tcp(goal):
+    """The goal configuration's arms and grippers take goals beside their targets. The TCP the goals move, through
+    the rig's <arm>/base, is upstream's gripper centre, and the fingers stop short of the closed command."""
+    import transforms3d as t3d
+    from kinex_sim.catalog import simulator
+    from kinex_sim.catalog.robots import catalog_profiles
+    from robotwin_adapter.configurations.goal import mover
+    sim = goal
+    assert sorted((action.device, action.name) for action in sim.actions) == [
+        (f"{side}_{device}", name) for side in ("left", "right")
+        for device, name in (("arm", "move"), ("gripper", "grasp"), ("gripper", "release"))]
+    arm, gripper = (next(group for group in sim.layout.groups if group.name == name)
+                    for name in ("left_arm", "left_gripper"))
+    assert (arm.tip, arm.joint_targets, arm.targets, gripper.targets) == ("flange", True, True, True)
+    # The fingers stop short of the closed command, upstream's gripper_scale of their joint limits.
+    assert sim._spans["left_gripper"] == pytest.approx([.182, 1.], abs=1e-3)
+    profiles = catalog_profiles(simulator("robotwin")[0], "robotwin/robotwin-aloha-agilex", "goal")
+    for side in ("left", "right"):
+        base = profiles[f"{side}_arm"]["frames"]["base"]
+        x, y, z, w = base["rotation_xyzw"]
+        tcp = sim.tcp_pose(f"{side}_arm")
+        native = getattr(sim.env.robot, f"get_{side}_tcp_pose")()  # x, y, z, qw, qx, qy, qz in the world
+        position = np.asarray(base["translation_m"]) + t3d.quaternions.quat2mat([w, x, y, z]) @ tcp[:3]
+        rotation = t3d.quaternions.qmult([w, x, y, z], [tcp[6], *tcp[3:6]])
+        assert position == pytest.approx(native[:3], abs=1e-4)
+        assert abs(float(np.dot(rotation, native[3:]))) == pytest.approx(1., abs=1e-6)
+        assert tcp == pytest.approx(mover.tcp(np.asarray(sim.tip_pose(f"{side}_arm"))))
+
+
+def test_the_moves_ik_solves_a_pose_from_far_starts_and_its_move_ends_done_there(goal):
+    """A move's IK, Kinex's search on upstream's planner model: the arm's own TCP pose lifted 5 cm solves each way
+    (exact, free roll, position) from the measured joints, from home and from the usual posture, the TCP within a
+    millimetre of it; a move goal to it runs the joints there and ends done."""
+    from robotwin_adapter.configurations.goal import mover
+    from robotwin_adapter.configurations.basic.configuration import pose_matrix
+    sim, side, group = goal, "left", "left_arm"
+    pose = np.asarray(sim.tcp_pose(group), dtype=float)
+    pose[2] += .05
+    target = sim.executor.target(side, mover.flange(pose))
+    want = target[:3, :3] @ mover.TCP + target[:3, 3]
+    model, link = sim._kinematics[side]
+    entity, indexes = sim._arms[side]
+    measured = sim.executor.joints(group)
+
+    def tcp(joints):
+        full = np.asarray(entity.get_qpos(), dtype=float).copy()
+        full[indexes] = joints
+        model.compute_forward_kinematics(full)
+        frame = pose_matrix(model.get_link_pose(link))
+        return frame[:3, :3] @ mover.TCP + frame[:3, 3]
+
+    for start in (measured, np.zeros(6), np.asarray(mover.USUAL[side]["mean"])):
+        for kind in mover.KINDS:
+            joints = sim.executor.solve(side, target, kind, start, measured)
+            assert joints is not None and np.linalg.norm(tcp(joints) - want) < 1e-3, (kind, start)
+    sim.start(f"{group}/move", {"pose": pose.tolist()})
+    for _ in range(80):
+        if sim.goals[f"{group}/move"]["status"] is not None:
+            break
+        sim.step(sim.state()[0])
+    result = sim.goals[f"{group}/move"]["result"]
+    assert result["stop_reason"] == "done" and result["ik"] == "exact" and result["position_error_m"] < .01
+
+
+def test_a_grasp_on_nothing_closes_to_the_finger_stop_and_a_release_opens(goal):
+    """A grasp on nothing closes the fingers to their stop (reached), and a release opens them, fully or to an
+    opening; the gripper keeps what its goal commanded."""
+    sim, world = goal, World(goal)
+    closed = world.run("left_gripper/grasp", {})
+    assert (closed["status"], closed["result"]["stop_reason"]) == ("succeeded", "reached")
+    assert closed["result"]["opening"] == pytest.approx(.182, abs=.02) and closed["commands"] == {"left_gripper": [0.]}
+    opened = world.run("left_gripper/release", {})
+    assert (opened["status"], opened["result"]["stop_reason"]) == ("succeeded", "reached")
+    assert opened["result"]["opening"] > .95
+    part = world.run("left_gripper/release", {"opening": .5})
+    assert part["result"]["stop_reason"] == "reached" and part["result"]["opening"] == pytest.approx(.5, abs=.02)
+    world.step(5)
+    assert sim.state()[0][6] == pytest.approx(.5, abs=.03) and part["commands"] == {"left_gripper": [.5]}
+    world.run("left_gripper/release", {})
+
+
+def test_the_goal_configuration_follows_a_joint_trajectory_with_its_velocity(goal):
+    """A rest-to-rest move of the right arm at the demonstrations' pace (1.5 s, a row every 0.06 s): frame targets
+    alone lag it by several hundredths of a radian; with the trajectory's velocity over the substeps it stays within
+    5 mrad, and it ends where it was sent."""
+    sim = goal
+    assert sim.follows_trajectories
+    start = sim.state()[0].copy()
+    end = start.copy()
+    end[7:13] += .3 * np.array([.6, 0., 0., .6, .6, .6])
+
+    def target(t):
+        s = min(t / 1.5, 1.)
+        return start + (end - start) * s ** 3 * (10 - 15 * s + 6 * s ** 2)
+
+    lag = {}
+    for rates in (False, True):
+        sim.step(start)
+        for _ in range(15):  # back at rest on the start
+            sim.step(start)
+        errors = []
+        for k in range(1, 38):
+            now, before = target(k * sim.period), target((k - 1) * sim.period)
+            rate = (now[7:13] - before[7:13]) / sim.period
+            sim.step(now, rates={"right_arm": rate} if rates and rate.any() else {})
+            errors.append(float(np.abs(sim.state()[0][7:13] - now[7:13]).max()))
+        lag[rates] = max(errors)
+        for _ in range(15):
+            sim.step(end)
+        assert np.abs(sim.state()[0][7:13] - end[7:13]).max() < .005
+        end, start = start, end  # back the other way
+    assert lag[False] > .02 and lag[True] < .005, lag

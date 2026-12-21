@@ -2,4 +2,8 @@
 # 0001 is RoboEnv's runtime patch without its unused YAM embodiment hunks: explicit
 # SAPIEN render device, optional cuRobo with mplib planning, verified grasp candidates
 # behind an embodiment flag, and planner effort/seed from ROBOENV_PLANNER_*.
+# 0002 lets the expert dry run continue past a failed plan, as upstream's expert does elsewhere: a
+# grasp without a pose fails the plan, and later grasps return placeholder actions, so the run
+# reaches the episode info upstream's evaluation draws its instruction from.
 0001-runtime.patch
+0002-expert-plan-failures.patch
