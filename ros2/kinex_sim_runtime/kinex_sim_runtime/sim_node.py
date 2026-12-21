@@ -70,9 +70,10 @@ class SimNode(Node):
         recording = ({"rate_hz": p["spectator_rate_hz"], "width": p["spectator_width"],
                       "height": p["spectator_height"], "views": [v.name for v in self.sim.spectators], "sync": sync}
                      if recording else None)
-        # The run log states the episode's task description, which `kinex-sim describe` reads back: its
-        # instructions and the episode the world initialized.
-        self.get_logger().info(logged(task_description(p["task"], self.sim, episode_record(
+        # The run log states the episode's task description, which `kinex-sim describe` reads back: its native
+        # task (as its episode record names it, also where the launch named a catalog task), its instructions and
+        # the episode the world initialized.
+        self.get_logger().info(logged(task_description(self.sim.task, self.sim, episode_record(
             self.sim, mode=p["mode"], early_stop=p["early_stop"], configuration=p["configuration"],
             scene=p["scene"], recording=recording))))
         # World waits are sequential; stop cancels the pending one.

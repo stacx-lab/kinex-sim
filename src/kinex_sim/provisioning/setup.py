@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from kinex_sim.assets import file_lock
-from kinex_sim.catalog import preparation_tasks, resolve
+from kinex_sim.catalog import preparation_tasks, resolve, selected_task
 from kinex_sim.storage import local_environment
 from .environment import activated, native_activated, overlay_command
 
@@ -100,7 +100,7 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
         python, env = activated(root, config)
         command = [python, "-m", "kinex_sim.provisioning.check", config["name"]]
         for entry in selected:
-            command += ["--task", entry["native_task"]]
+            command += ["--task", selected_task(config, entry)]
         command = overlay_command(root, config, command)
         result = subprocess.run(command, env=env, cwd=root, capture_output=True, text=True, timeout=30)
         if result.returncode:
@@ -109,7 +109,7 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
             native_python, native_env = native_activated(root, config)
             command = [native_python, "-m", "kinex_sim.provisioning.check", config["name"], "--native"]
             for entry in selected:
-                command += ["--task", entry["native_task"]]
+                command += ["--task", selected_task(config, entry)]
             result = subprocess.run(command, env=native_env, cwd=root, capture_output=True, text=True,
                                     timeout=120)
             if result.returncode:
@@ -119,7 +119,7 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
             issues.append("Build interpreter differs from the simulator environment")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         issues.append(str(error))
-    task_option = "" if all_tasks else f" --task {selected[0]['native_task']}"
+    task_option = "" if all_tasks else f" --task {selected_task(config, selected[0])}"
     return {"simulator": config["name"], "task": selected[0]["id"] if len(selected) == 1 else None,
             "tasks": [entry["id"] for entry in selected], "ready": not issues,
             "issues": issues, "next_steps": [] if not issues else
@@ -148,7 +148,7 @@ def prepare(selection, *, project=None, task=None, runtime_only=False, assets_on
                                      else (python, env))
         command = [source_python, "-m", "kinex_sim.provisioning.source", config["name"], "--project", root]
         if not all_tasks:
-            command += ["--task", selected[0]["native_task"]]
+            command += ["--task", selected_task(config, selected[0])]
         if runtime_only:
             command.append("--runtime-only")
         if assets_only:

@@ -2,7 +2,7 @@
 import argparse
 import importlib
 
-from kinex_sim.catalog import resolve
+from kinex_sim.catalog import resolve, selected_task
 
 
 def main():
@@ -27,7 +27,7 @@ def main():
     module, function = config["asset_checker"].split(":")
     checker = getattr(importlib.import_module(module), function)
     for _, _, task in selected:
-        checker(root / ".runtime" / config["name"], task["native_task"])
+        checker(root / ".runtime" / config["name"], selected_task(config, task))
 
 
 if __name__ == "__main__":

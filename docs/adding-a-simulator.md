@@ -97,6 +97,7 @@ points in sync. An ament_python package declares two entry points in `setup.py`.
 | Key | Meaning |
 |---|---|
 | `default_task`, `task_catalog`, `python_path` | the task `<sim>` alone selects, the catalog file, and the package directory |
+| `task_selector = "catalog"` | where catalog tasks share a native task (RoboTwin's Clean and Hard): `reset`, the asset preparer and checker receive the catalog ID without `<sim>/` instead of `native_task` |
 | `environment`, `ros_package` | the Pixi environment of the world node and the ROS package that holds the backend |
 | `install` | the generated tree's directories installed editable without dependencies (default `["."]`; `[]` imports it in place) |
 | `asset_preparer`, `asset_checker` | `module:function` hooks (step 7) |
@@ -193,6 +194,9 @@ declarations, so adding an action requires no second list of action names in the
   - A pose group names the tip link of a joint device. Its targets arrive in `step(action, poses)`,
     and `tip_pose(group)` measures them.
   - A joint group with a tip and `joint_targets` reports its tip's pose, `tip_pose(group)`.
+  - A backend that sets `follows_trajectories` also receives `rates` in `step`: for each joint group whose
+    trajectory moved its target over the step, the target's mean velocity, for drives that take a
+    trajectory's velocity with its positions (RoboTwin's goal configuration).
   - A group with `targets=False` serves no target topic: only the backend's [actions](#actions)
     command it.
   - A joint group with `keep_target` stops at its applied target, as a gripper does, not at its

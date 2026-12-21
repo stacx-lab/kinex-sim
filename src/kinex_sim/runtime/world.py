@@ -198,13 +198,15 @@ class WorldRuntime:
         self.waits.settle(self.time_s, self.steps, self.ended)  # a goal ended between steps may end its wait
         if self.ended or not self.pacer.ready(self.waits.pending) or (self.held is not None and self.held()):
             return False
-        action = self.commands.action(self.time_s + self.sim.period)
+        action = self.commands.action(self.time_s + self.sim.period, self.time_s)
         poses = self.commands.poses()  # pose groups' tip targets for the same step
+        # A backend that follows joint trajectories as a trajectory controller does takes their velocities too.
+        rates = {"rates": self.commands.rates()} if getattr(self.sim, "follows_trajectories", False) else {}
         try:
             if poses:
-                self.sim.step(action, poses)
+                self.sim.step(action, poses, **rates)
             else:
-                self.sim.step(action)
+                self.sim.step(action, **rates)
         except Exception as failure:
             # A step that fails, as BEHAVIOR's physics can when the robot is driven into furniture, ends the episode;
             # the world goes on answering.

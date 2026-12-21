@@ -126,6 +126,12 @@ class SimulatorBackend(Protocol):
     tip_pose(group) returns the measured tip pose there, which a stop holds and
     a group's first trajectory starts from.
 
+    A backend that sets follows_trajectories is also stepped with rates, as
+    step(action, rates=rates): rates maps each joint group whose trajectory
+    moved its target over the step to the target's mean velocity over it, for
+    drives that take a trajectory's velocity with its positions. A group that
+    holds a target, or took one at once, is absent.
+
     A backend with a joint group that has a tip has tip_pose(group).
 
     The device inventory, layout and observation methods determine the
@@ -178,7 +184,9 @@ class SimulatorBackend(Protocol):
 
     After a reset, description holds the instructions upstream's evaluator gives
     its policy for the episode: {"instruction": text}, plus any further text it
-    gives under its own name, such as RoboDojo's detailed_instruction. The world
+    gives under its own name, such as RoboDojo's detailed_instruction. Optionally,
+    its context holds public scene facts the instructions refer to, such as the
+    object descriptions RoboTwin states, not instruction text. The world
     node logs it and `kinex-sim describe` reads it back (kinex_sim.runtime.description).
     """
 

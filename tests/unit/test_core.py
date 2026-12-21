@@ -49,6 +49,26 @@ def test_trajectory_interpolates_then_holds():
         b.set_trajectory("left", 0.0, [1.0, 1.0], [[0.0] * 6, [0.0] * 6])
 
 
+def test_a_step_gives_the_velocity_of_the_joint_trajectories_it_samples():
+    b = buffer()
+    b.set_trajectory("left", 10.0, [1.0, 2.0], [[0.4] * 6, [0.8] * 6])
+    b.action(10.5, 10.0)
+    assert set(b.rates()) == {"left"} and b.rates()["left"] == pytest.approx([0.4] * 6)
+    b.action(11.25, 10.75)  # a step across the trajectory's corner averages its two segments
+    assert b.rates()["left"] == pytest.approx([0.4] * 6)
+    b.action(12.5, 11.5)  # the step in which the trajectory ends
+    assert b.rates()["left"] == pytest.approx([0.2] * 6)
+    b.action(13.0, 12.5)  # held at its last point
+    assert b.rates() == {}
+    b.set_trajectory("right", 20.0, [0.0], [[0.5] * 6])  # a target at once moves at no defined rate
+    b.set_trajectory("left_gripper", 20.0, [1.0], [[1.0]])  # a gripper's opening is no joint trajectory
+    b.action(20.04, 20.0)
+    assert b.rates() == {} and b.action(21.0, 20.96)[6] == pytest.approx(1.0)
+    b.set_trajectory("left", 30.0, [1.0], [[0.4] * 6])
+    b.action(30.5)  # without the step's start, no rates
+    assert b.rates() == {}
+
+
 def test_velocity_groups_start_at_rest_and_expire():
     from kinex_sim.core.devices import device_inventory
     layout = ActionLayout(("arm", "x", "y", "yaw"), (

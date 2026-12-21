@@ -1,8 +1,9 @@
 """Screen RoboTwin's seeds as upstream's evaluation does and write the table a launch's seed reads
-(simulators/robotwin/seeds.json).
+(simulators/robotwin/seeds.json for Clean's demo_clean; seeds-demo_randomized.json for Hard's demo_randomized).
 
     pixi run --frozen -e robotwin-screen install-curobo   # once
     pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --gpus 0,1,2,4
+    pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --task-config demo_randomized --gpus 0,1,2,4
 
 Upstream's evaluation (scripts/eval_policy_xpolicylab.py: main, eval_remote_policy) tries the seeds
 100000 · (1 + eval seed) and up, eval seed 0 here, in order, and evaluates a seed only once its expert
@@ -42,6 +43,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 SEEDS = ROOT / "simulators/robotwin/seeds.json"
 TREE = ROOT / ".runtime/robotwin-screen/tree"
+CONFIGS = ("demo_clean", "demo_randomized")  # upstream's evaluation configurations: Clean and Hard
 MARK = "robotwin-seed: "
 EVAL_SEED = 0
 # upstream's scripts/_install.sh edits, as (installed file, pattern, replacement)
@@ -52,6 +54,11 @@ EDITS = (("mplib/planner.py", r"(if np.linalg.norm\(delta_twist\) < 1e-4 )(or co
 
 def manifest():
     return tomllib.loads((ROOT / "simulators/robotwin/simulator.toml").read_text())
+
+
+def table_path(task_config):
+    """The table a launch reads (robotwin_adapter.backend.seed_table)."""
+    return SEEDS if task_config == "demo_clean" else SEEDS.with_name(f"seeds-{task_config}.json")
 
 
 def export(revision):
@@ -74,6 +81,16 @@ def export(revision):
     marker.write_text(revision)
 
 
+def link_backgrounds():
+    """demo_randomized draws backgrounds from assets/background_texture, prepared with a Hard task."""
+    textures = ROOT / ".runtime/robotwin/assets/background_texture"  # robotwin_adapter.assets.BACKGROUND
+    if not textures.is_dir():
+        raise SystemExit("prepare a Hard task first (kinex-sim prepare robotwin --task TASK-hard): "
+                         "demo_randomized needs the background textures")
+    if not (TREE / "assets/background_texture").exists():
+        (TREE / "assets/background_texture").symlink_to(textures.resolve())
+
+
 def upstream_edits():
     """Apply upstream's edits to this environment's mplib and SAPIEN, once."""
     import importlib.util
@@ -86,7 +103,7 @@ def upstream_edits():
             path.write_text(edited)
 
 
-def one(task, seed, accepted, count):
+def one(task, seed, accepted, count, task_config):
     """Screen one task's candidates from seed on, reporting each verdict on stdout."""
     import importlib.util
     os.chdir(TREE)  # upstream runs from its tree; tasks read assets by relative path
@@ -94,7 +111,7 @@ def one(task, seed, accepted, count):
     upstream = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(upstream)
     from envs.utils.create_actor import UnStableError
-    args, _ = upstream.load_task_args({"task_name": task, "policy_name": "seed-screen", "task_config": "demo_clean"})
+    args, _ = upstream.load_task_args({"task_name": task, "policy_name": "seed-screen", "task_config": task_config})
     args["eval_mode"], args["render_freq"] = True, 0  # as eval_remote_policy runs the expert check
     task_env = upstream.class_decorator(task)
     while accepted < count:
@@ -139,20 +156,30 @@ def main():
     parser.add_argument("--gpus", default="0", help="comma-separated GPU indices (CUDA_VISIBLE_DEVICES of each task)")
     parser.add_argument("--per-gpu", type=int, default=1, help="tasks screened at once per GPU")
     parser.add_argument("--max-candidates", type=int, default=200, help="seeds a task may try")
-    parser.add_argument("--output", type=Path, default=SEEDS, help=f"the table (default: {SEEDS.relative_to(ROOT)})")
-    parser.add_argument("--one", nargs=4, metavar=("TASK", "SEED", "ACCEPTED", "COUNT"), help=argparse.SUPPRESS)
+    parser.add_argument("--task-config", choices=CONFIGS, default="demo_clean",
+                        help="upstream's task configuration: demo_clean (Clean, the default) or demo_randomized (Hard)")
+    parser.add_argument("--output", type=Path,
+                        help=f"the table (default: {SEEDS.relative_to(ROOT)}, or seeds-CONFIG.json beside it)")
+    parser.add_argument("--one", nargs=5, metavar=("TASK", "SEED", "ACCEPTED", "COUNT", "CONFIG"),
+                        help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.one:  # a worker of this tool
-        task, *numbers = args.one
-        return one(task, *map(int, numbers))
+        task, *numbers, task_config = args.one
+        return one(task, *map(int, numbers), task_config)
+    args.output = args.output or table_path(args.task_config)
     import curobo  # noqa: F401  run install-curobo first: upstream's evaluation plans with cuRobo
     revision = manifest()["source_revision"]
     export(revision)
+    if args.task_config != "demo_clean":
+        link_backgrounds()
     upstream_edits()
     catalog = tomllib.loads((ROOT / "simulators/robotwin/tasks.toml").read_text())["tasks"]
-    names = args.tasks or list(dict.fromkeys(task["native_task"] for task in catalog))
+    names = args.tasks or list(dict.fromkeys(task["native_task"] for task in catalog
+                                             if task["task_config"] == args.task_config))
     first = 100000 * (1 + EVAL_SEED)
-    facts = {"source_revision": revision, "eval_seed": EVAL_SEED, "planner": "curobo v0.7.8"}
+    # Clean's table carries no configuration field.
+    facts = {"source_revision": revision, "eval_seed": EVAL_SEED, "planner": "curobo v0.7.8",
+             **({"task_config": args.task_config} if args.task_config != "demo_clean" else {})}
     table = json.loads(args.output.read_text()) if args.output.is_file() else {**facts, "tasks": {}}
     for key, value in facts.items():
         if table.get(key) != value:
@@ -166,7 +193,7 @@ def main():
     def screen(task, gpu):
         entry = table["tasks"][task]
         command = [sys.executable, __file__, "--one", task, str(entry["next"]), str(len(entry["seeds"])),
-                   str(args.count)]
+                   str(args.count), args.task_config]
         errors = args.output.with_name(f"{args.output.name}.{task}.stderr")
         with errors.open("a") as stream:
             process = subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE, stderr=stream, text=True,

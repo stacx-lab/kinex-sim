@@ -1,8 +1,8 @@
 """Pinned RoboTwin 2.0 embodiment and object packs, mounted into the generated tree.
 
-Only the clean-background (demo_clean) scope is prepared; randomized background
-textures are excluded, as in RoboEnv. With KINEX_SIM_ASSET_SEED, an already
-extracted, verified RoboEnv cache is adopted instead of downloading.
+Clean (demo_clean) tasks need the embodiment and object packs, as in RoboEnv; Hard
+(demo_randomized) tasks also need the background textures. With KINEX_SIM_ASSET_SEED,
+an already extracted, verified RoboEnv cache is adopted instead of downloading.
 """
 import hashlib
 import json
@@ -12,6 +12,7 @@ import zipfile
 import zlib
 
 from kinex_sim.assets import AssetStore, link_asset, seed_root
+from kinex_sim.catalog import resolve
 from kinex_sim.storage import write_json
 
 REVISION = "785feb15aa4a4f532395ad2b1d2be5f28cb561ad"
@@ -20,6 +21,9 @@ ARCHIVES = {
     "embodiments": (219859313, "6b87d7d55e106d8ff25917e0538eb1e177fc549280e8a742a8cec3cb9f953fc6"),
     "objects": (3737778549, "6aa56b3cf1e1064f7c809308144da36b00815f8b137fef2d7e4de856f8becf27"),
 }
+# Randomized backgrounds (domain_randomization.random_background), which Hard's demo_randomized draws from.
+BACKGROUND = {"background_texture": (
+    10970687027, "54ede0fb5b783e0faa2bc98720d3affd6ca3bb9280b225b48c1aafaf31473070")}
 
 
 def _sha256(path):
@@ -67,7 +71,7 @@ def verify_seed(archive, name, size, digest):
 
 def package(store, name):
     """The verified pack's data directory, adopting a seed or downloading as needed."""
-    size, digest = ARCHIVES[name]
+    size, digest = {**ARCHIVES, **BACKGROUND}[name]
     data = store.cached("robotwin", name, digest)
     if data is not None:
         return data
@@ -83,31 +87,42 @@ def package(store, name):
     return store.ensure("robotwin", name, url, checksum=digest, size=size, contains=(name,))
 
 
+def packs(task):
+    """A catalog task's native task and the packs it needs: Hard's demo_randomized also draws backgrounds."""
+    spec = resolve("robotwin", task=task)[2]
+    return spec["native_task"], {**ARCHIVES, **(BACKGROUND if spec["task_config"] != "demo_clean" else {})}
+
+
 def prepare(runtime, task, store=None):
-    runtime, store = Path(runtime), store or AssetStore()
+    """Mount the packs of a catalog task (its ID without the simulator's prefix, or a native name: Clean)."""
+    runtime, store, selection = Path(runtime), store or AssetStore(), task
+    task, archives = packs(selection)
     mounted = []
-    for name in ARCHIVES:
+    for name in archives:
         destination = runtime / "assets" / name
         link_asset(package(store, name) / name, destination)
         mounted.append(str(destination.relative_to(runtime)))
     marker = runtime / ".asset_tasks.json"
     tasks = json.loads(marker.read_text()) if marker.exists() else {}
-    tasks[task] = mounted
+    # A native task's Clean and Hard preparations share an entry; it keeps every pack either mounted.
+    tasks[task] = sorted({*tasks.get(task, ()), *mounted})
     write_json(marker, tasks)
-    check_task(runtime, task)
-    print(f"[assets] {task} ready; cache: {store.root}", flush=True)
+    check_task(runtime, selection)
+    print(f"[assets] {selection} ready; cache: {store.root}", flush=True)
 
 
 def check_task(runtime, task):
     """Fail before constructing a scene; never download during a reset."""
-    runtime = Path(runtime)
+    runtime, selection = Path(runtime), task
+    task, archives = packs(selection)
     try:
         paths = json.loads((runtime / ".asset_tasks.json").read_text())[task]
-        if paths and all((runtime / path).is_dir() for path in paths):
+        needed = {f"assets/{name}" for name in archives}
+        if needed <= set(paths) and all((runtime / path).is_dir() for path in paths):
             embodiment = runtime / "assets/embodiments/aloha-agilex/config.yml"
             if embodiment.is_file() and (runtime / f"envs/{task}.py").is_file():
                 return
     except (OSError, ValueError, KeyError):
         pass
-    raise RuntimeError(f"RoboTwin assets for {task!r} are not prepared. Run: "
-                       f"kinex-sim prepare robotwin --task {shlex.quote(task)}")
+    raise RuntimeError(f"RoboTwin assets for {selection!r} are not prepared. Run: "
+                       f"kinex-sim prepare robotwin --task {shlex.quote(selection)}")
