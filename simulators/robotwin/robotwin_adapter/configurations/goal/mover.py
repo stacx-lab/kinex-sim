@@ -1,5 +1,5 @@
 """The goal configuration's goals: the tool-point mover of the Programmable System 1 study (kinex-sys1's
-programvla.kinex.executor) as the arms' own move, and grippers that run until their fingers stop.
+kinex_sys1.kinex.executor) as the arms' own move, and grippers that run until their fingers stop.
 
 A move goal is a pose of the gripper's TCP. The arm solves it once for its joints, by inverse kinematics on its model
 from the joints it has, its usual posture and its home, preferring a posture within the joint ranges it usually works
