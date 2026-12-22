@@ -12,7 +12,6 @@ import traceback
 
 from kinex_sim.core import CommandBuffer
 from kinex_sim.core.worker import WorkerLost
-from .pacing import Pacer
 from .waits import ENDED, WaitScheduler, control_steps
 
 # Why a wait with time left ends at once: a refusal its reply must name. The rest of the wait is never stepped, so a
@@ -28,6 +27,7 @@ class WorldRuntime:
 
     submit() is the only cross-thread entry point: queued functions run on the
     owner thread between steps, so callback threads never touch native state.
+    mode: a stepped world steps only while a wait is pending; a realtime one steps on, as fast as its simulator runs.
     early_stop: the backend was created to end the episode where its simulator's evaluator does, such as at a
     success or a task failure; otherwise only its step limit ends it.
     held: while it returns true, the world takes no step, as a synchronous recording holds it until the recorder
@@ -36,8 +36,8 @@ class WorldRuntime:
     A world stopped before its episode ended has a backend with a native final check (finalizes) make it on the
     state the episode is left in (finalize()), as upstream does at the step limit, before the record.
     """
-    def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None, **pacer_options):
-        self.sim, self.publish, self.early_stop = sim, publish, early_stop
+    def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None):
+        self.sim, self.mode, self.publish, self.early_stop = sim, mode, publish, early_stop
         self.held, self.final = held, final
         self.final_checked = False
         self.stopping = self.interrupted = False  # stop()
@@ -53,7 +53,6 @@ class WorldRuntime:
         self.first_success_step = None
         self.commands = CommandBuffer(sim.layout, sim.state()[0])
         self.waits = WaitScheduler()
-        self.pacer = Pacer(mode, sim.period, **pacer_options)
         self.refused = {}  # (endpoint, reason) -> commands refused since the last wait reply
         self.finished = False  # whether a goal has ended since the last wait reply
         self.goals = {}  # operation -> (complete, feedback) of the goal a backend's action is executing
@@ -163,7 +162,7 @@ class WorldRuntime:
         taken and the step limit that ends the episode (inf without one). Realtime has no budget, since world time
         passes whether or not the agent spends it: NaN for both. Owner thread."""
         self._assert_owner()
-        if self.pacer.mode != "stepped":
+        if self.mode != "stepped":
             return math.nan, math.nan
         limit = self.sim.max_steps
         return self.steps * self.sim.period, limit * self.sim.period if limit else math.inf
@@ -207,7 +206,8 @@ class WorldRuntime:
     def tick(self):
         self._assert_owner()
         self.waits.settle(self.time_s, self.steps, self.ended)  # a goal ended between steps may end its wait
-        if self.ended or not self.pacer.ready(self.waits.pending) or (self.held is not None and self.held()):
+        if (self.ended or self.mode == "stepped" and not self.waits.pending
+                or self.held is not None and self.held()):
             return False
         action = self.commands.action(self.time_s + self.sim.period)
         poses = self.commands.poses()  # pose groups' tip targets for the same step
@@ -227,7 +227,6 @@ class WorldRuntime:
             traceback.print_exc()
             self._end("error", f"{type(failure).__name__}: {failure}"[:500])
         else:
-            self.pacer.advanced()
             self.time_s, self.steps = self.sim.time_s, self.sim.steps
             if self.sim.success and self.first_success_step is None:
                 self.first_success_step = self.steps
@@ -287,11 +286,10 @@ class WorldRuntime:
         print("episode terminal: " + json.dumps(result), flush=True)
 
     def idle_s(self):
-        if self.ended:
-            return 0.05
-        if self.held is not None and self.waits.pending and self.held():
+        """How long a world that took no step waits for a request."""
+        if not self.ended and self.held is not None and self.waits.pending and self.held():
             return 0.002  # the recorder's acknowledgement arrives on the executor
-        return self.pacer.wait_s(self.waits.pending)
+        return 0.05
 
     def close(self, error=None):
         """Stop: interrupt the pending wait, fail queued requests and record the open episode as stopped (with the

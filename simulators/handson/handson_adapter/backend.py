@@ -174,7 +174,7 @@ class HandsOnSim(Devices, Backend):
         self.period = float(env._control_dt)
         env._time_limit = self.max_steps * self.period if self.max_steps else math.inf
         self.initialization = {"native_seed": int(public)}
-        env.hz = 0  # the world paces wall time; upstream would sleep to 30 Hz
+        env.hz = 0  # no sleeping to 30 Hz, upstream's viewing speed
         self._index()
         # Arm pose targets are palm poses in the arm base (link0), which Isaac places in the world here.
         self._base = {side: self._body(side, f"link0_{side}") for side in SIDES}

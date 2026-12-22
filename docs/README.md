@@ -158,8 +158,8 @@ the graph instead of leaving an unresponsive simulation running.
 ## Timing and public interfaces
 
 `--execution-mode realtime` is the default: the world keeps advancing whether or not a client
-waits, at most at wall speed. Time lost to a slow step is not made up, so world time can fall
-behind wall time. `stepped` advances only while an admitted wait needs more
+waits, each step right after the last. The simulator alone sets its speed: world time is not matched
+to wall time, and may pass faster or slower. `stepped` advances only while an admitted wait needs more
 simulation time. Commands, zero waits, discovery, and camera reads do not step.
 Both modes retain the backend's native control period and physics decimation.
 
@@ -270,8 +270,7 @@ A stepped recording is synchronous: the recorder acknowledges, on
 takes no step while its latest sample is unacknowledged, so no frame is dropped; the
 encoder queue waits instead of dropping too. Stepping only waits wall time, never world
 time. A recorder that acknowledges nothing for 60 s stops the world with an error, which
-fails the run. A realtime recording cannot hold the world, whose pacing is the wall
-clock: its frames can be dropped, as a live inspection stream's are.
+fails the run. A realtime recording never holds the world: its frames can be dropped, as a live inspection stream's are.
 
 ```bash
 kinex-sim launch abc/pouring --execution-mode stepped --detach --record ./recordings/pouring

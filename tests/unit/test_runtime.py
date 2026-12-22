@@ -250,17 +250,13 @@ def test_a_refusal_ends_the_pending_wait_there():
     assert stopped.result().message == "runtime stopped"  # no refusal: the stop ends it
 
 
-def test_realtime_runs_without_waits_and_wait_does_not_add_extra_ticks():
-    now = [0.]
-    runtime, _ = world("realtime", clock=lambda: now[0])
-    assert runtime.tick() and not runtime.tick()
+def test_realtime_steps_on_without_waits_and_a_wait_adds_no_step():
+    runtime, _ = world("realtime")
+    assert runtime.tick() and runtime.tick()  # at once: nothing paces the simulator
     future = wait(runtime, .2)
     runtime.drain()
-    now[0] = .2
-    assert runtime.tick() and runtime.tick() and not runtime.tick()
-    assert future.result().waited_s == pytest.approx(.2)
-    now[0] = .4
-    assert runtime.tick()
+    assert runtime.tick() and not future.done() and runtime.tick()
+    assert future.result().waited_s == pytest.approx(.2) and runtime.steps == 4
 
 
 def test_cross_thread_requests_and_owner_enforcement():
