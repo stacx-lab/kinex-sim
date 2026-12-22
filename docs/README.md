@@ -151,11 +151,11 @@ the graph instead of leaving an unresponsive simulation running.
 
 ## Timing and public interfaces
 
-`--execution-mode realtime` is the default: world continually steps with monotonic
-wall-clock pacing. `stepped` advances only while an admitted wait needs more
+`--execution-mode realtime` is the default: the world keeps advancing whether or not a client
+waits, at most at wall speed. Time lost to a slow step is not made up, so world time can fall
+behind wall time. `stepped` advances only while an admitted wait needs more
 simulation time. Commands, zero waits, discovery, and camera reads do not step.
 Both modes retain the backend's native control period and physics decimation.
-Rendering can make realtime slower than wall time; it never changes simulated dt.
 
 The world serves the operations Kinex's world device declares, the same in both modes: `world/now`,
 `world/wait` and `world/stop`. The wait (`custom_interfaces/srv/Wait`) takes `seconds` of world time and

@@ -137,7 +137,7 @@ combines its measured rigs, device configurations and task-specific calibration 
 
 ### Execution modes
 
-- `--execution-mode realtime` (default): the world steps continuously, paced by the wall clock.
+- `--execution-mode realtime` (default): the world keeps advancing while the agent thinks, at most at wall speed.
 - `--execution-mode stepped`: the world advances only during a `world/wait`. Commands and camera
   reads cost no simulation time. A stepped episode ends at its task's step limit, upstream's
   evaluation horizon where it has one, and with `--early-stop` also where upstream's evaluator

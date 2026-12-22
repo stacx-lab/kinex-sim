@@ -42,5 +42,5 @@ class WorldClockClient:
         while True:
             reply = self._call(self.client, self._type.Request(seconds=float(duration_s)), deadline)
             duration_s = until - reply.time_s
-            if not reply.success or duration_s < 1e-9:
+            if not reply.success or duration_s < 1e-6:  # the world takes no step for a millionth of one
                 return reply

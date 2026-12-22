@@ -125,15 +125,18 @@ def test_a_joint_group_with_a_tip_takes_joint_targets_not_pose_targets():
         ActionLayout(("j",), (CommandGroup("bad", (0,), (0.,), (1.,), joint_targets=True),))  # needs a tip
 
 
-def test_realtime_catches_up_without_skipping():
-    now = [0.0]
-    p = Pacer("realtime", 0.1, clock=lambda: now[0])
-    steps = 0
-    now[0] = 0.35  # loop was late by 3.5 periods
-    while p.ready():
-        p.advanced()
-        steps += 1
-    assert steps == 4 and p.wait_s() == pytest.approx(0.05)
+def test_realtime_keeps_its_schedule_and_never_makes_up_lost_time():
+    now = [0.]
+    p = Pacer("realtime", .1, clock=lambda: now[0])
+    p.advanced()
+    now[0] = .13  # woken late, though within the period
+    p.advanced()
+    assert p.wait_s(idle=1.) == pytest.approx(.07) and not p.ready()
+    now[0] = 5.  # a slow step
+    p.advanced()
+    assert p.ready()
+    p.advanced()
+    assert not p.ready() and p.wait_s(idle=1.) == pytest.approx(.1)
 
 
 def test_stepped_only_runs_while_waits_are_pending():

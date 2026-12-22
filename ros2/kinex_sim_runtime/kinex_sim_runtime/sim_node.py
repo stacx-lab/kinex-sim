@@ -50,7 +50,6 @@ class SimNode(Node):
         self.sim.load(p["task"] or self.sim.default_task, p["seed"], **p["scene"])
         # A run's recorder (the supervisor's, which KINEX_SIM_RECORDING_READY names) gets the state the episode ends
         # in and, in a stepped run, every frame: the world steps once the recorder holds every frame sampled so far.
-        # Realtime pacing follows the wall clock.
         recording = bool(p["spectator_rate_hz"] and os.environ.get("KINEX_SIM_RECORDING_READY"))
         sync = recording and p["mode"] == "stepped"
         self.world = WorldRuntime(self.sim, p["mode"], lambda: self.observations.publish(),
@@ -153,8 +152,6 @@ class SimNode(Node):
             if self.executor_error is not None:
                 raise RuntimeError("ROS executor failed") from self.executor_error
             time.sleep(.02)
-        # Startup recording discovery must not become realtime catch-up time.
-        self.world.pacer.reset(self.sim.period)
         while rclpy.ok():
             if self.executor_error is not None:
                 raise RuntimeError("ROS executor failed") from self.executor_error

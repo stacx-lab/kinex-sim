@@ -3,6 +3,7 @@ import time
 
 import pytest
 from custom_interfaces.srv import Wait
+import numpy as np
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
@@ -75,7 +76,7 @@ def test_stepped_pause_validation_and_rounding(stepped):
     graph.until(lambda: ticks(graph) == 3)
     graph.spin(.3)
     assert ticks(graph) == 3 and seconds(graph.last["clock"].clock) == pytest.approx(.3)
-    assert WorldClockClient(graph.node).wait(.1, timeout_s=5.).success
+    assert WorldClockClient(graph.node).wait(float(np.float32(.1)), timeout_s=5.).success  # a hair over a step
     assert graph.node.count_publishers("/clock") == 1
 
 
