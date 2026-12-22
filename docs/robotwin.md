@@ -116,8 +116,8 @@ a minute. The dry run need not solve the scene, but the instruction is drawn fro
 episode details: when none can be drawn, where upstream would give the bare task name, the
 launch fails with the expert's error. Success is
 upstream's `check_success`, evaluated on every substep from the first action on, as
-upstream's `take_action` does, and latched; the episode
-stepped step limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none. `--early-stop` ends the
+upstream's `take_action` does, and latched. A stepped
+episode's step limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none. `--early-stop` ends the
 episode at the first success, as the evaluator does; RoboTwin has no failure termination.
 
 The [task description](devices.md#task-description)'s `instruction` is the one upstream's

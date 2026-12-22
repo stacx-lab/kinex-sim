@@ -96,10 +96,10 @@ See [Isaac Sim 5.1 startup](README.md#isaac-sim-51-startup) for the optional RTX
 also compiles kernels); allow `--timeout 1800`. `OMNI_KIT_ACCEPT_EULA` defaults to
 `YES`.
 
-Preparation exports BEHAVIOR-1K into `.runtime/behavior` and applies RoboEnv's
-two patches: OmniGibson's dataset-recording and LeRobot wrappers become optional
-imports and extras, and `OMNIGIBSON_RENDER_GPU` selects the Vulkan renderer apart
-from the CUDA physics device.
+Preparation exports BEHAVIOR-1K into `.runtime/behavior` and applies six patches, which
+`patches/behavior/series` describes. The first two are RoboEnv's: OmniGibson's
+dataset-recording and LeRobot wrappers become optional imports and extras, and
+`OMNIGIBSON_RENDER_GPU` selects the Vulkan renderer apart from the CUDA physics device.
 
 OmniGibson's macro particle systems updated the physics handles, which rebuilds every
 physics view, after each particle they added or removed, twice per physical particle

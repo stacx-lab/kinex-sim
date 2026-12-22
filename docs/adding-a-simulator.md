@@ -46,12 +46,12 @@ Keep each patch minimal and explain it at its top. A change to the source or a p
 
 1. **Feature:** add a Pixi feature `<sim>` with the dependencies upstream pins (its requirements or
    lock file), and an environment of the same name. Put the environment in the `jazzy` solve group
-   when it runs the world node itself.
+   when it only runs the world node, beside a native environment (4).
 2. **Tasks:** give the feature the three tasks every simulator has:
    - `build = "python -m kinex_sim.provisioning.workspace --simulator <sim>"`;
    - `test-ros`, which sources `.workspaces/<sim>/install` and runs `simulators/<sim>/tests/ros`;
    - `smoke`, which runs `simulators/<sim>/tests/native`.
-3. **Unit tests:** add `simulators/<sim>/tests/unit` to the default `test` task.
+3. **Unit tests:** put them in `simulators/<sim>/tests/unit`, which pytest collects by default.
 4. **Different Python:** when upstream needs a Python that ROS Jazzy lacks, as Isaac Sim's 3.11 does:
    - add a native environment `<sim>-native` with `no-default-feature = true`;
    - name it in the manifest as `native_environment`, with `native_backend = "module:Class"`;
@@ -158,7 +158,8 @@ schema. Kinex-Sim serves them unchanged (see [Devices](devices.md) and [Kinex](k
 upstream's robot and cameras onto that contract.
 
 - **One inventory.** The backend's `devices`, the manifest's `[devices]` table and every catalog rig
-  of the simulator must list the same devices; the export test compares them.
+  of the simulator must list the same devices. The export test compares the manifest with the rigs; compare
+  the backend's `devices` with the manifest in a native test.
 - **New types.** A device type the contract lacks needs that contract, and its endpoints in the world
   node (`ros2/kinex_sim_runtime`), before a simulator uses it.
 - **Several options.** Where upstream offers more than one way to expose a device, ask the user which

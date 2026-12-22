@@ -1,6 +1,5 @@
 # RoboTwin 2.0 evaluation tasks (env_cfg/eval/all_tasks.yml) on the ALOHA AgileX
 # embodiment with the clean-background demo_clean configuration, as cataloged by RoboEnv.
-# `seed` is the default episode seed when launch omits --seed.
 # max_steps: a stepped episode's step limit, upstream's evaluation step_lim (env_cfg/task_config/_eval_step_limit.yml).
 
 [[tasks]]
