@@ -123,6 +123,7 @@ def download(directory, entry, pacer):
             if not verified(pending, entry):
                 pending.unlink()
                 raise ValueError(f"downloaded asset failed verification: {entry['rfilename']}")
+            pending.chmod(0o644)  # a temporary file's is 0600, and stores are shared
             pending.replace(path)
             return
         except HTTPError as error:

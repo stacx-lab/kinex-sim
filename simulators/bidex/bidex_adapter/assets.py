@@ -102,7 +102,7 @@ def prepare(runtime, task, store=None):
             target.unlink()
         revision = json.loads((runtime / ".prepared.json").read_text())["revision"]
         data = store.ensure("bidex", "eval_dataset", LFS.format(revision=revision, path=path),
-                            checksum=digest, size=size, contains=["eval_dataset.h5"])
+                            checksum=digest, size=size, contains=["eval_dataset.h5"], whole=True)
         link_asset(data / "eval_dataset.h5", target)
     mounted = [destination for _, destination, _ in mounts]
     mounted += [str(alias.relative_to(runtime)) for alias, _ in aliases(runtime)] + [path]

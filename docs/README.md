@@ -45,8 +45,9 @@ For a container sharing an existing asset store, split preparation into two stag
 On a writable store the second stage can populate missing assets. Prepare the store
 on the host before mounting it read-only. Keep the runtime, workspaces, and logs
 writable and private to each container. If a simulator uses another simulator's
-asset packs, mount those subdirectories as well. `KINEX_SIM_ASSET_SEED` imports
-unpacked files by moving them and is unsuitable for a shared read-only store.
+asset packs, mount those subdirectories as well. Packages are published readable by
+every user. `KINEX_SIM_ASSET_SEED` imports unpacked files by moving them and is
+unsuitable for a shared read-only store.
 
 `launch` accepts `SIMULATOR/TASK`, an unambiguous native task name or task slug,
 or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--config`,
@@ -314,7 +315,8 @@ with tracked changes. It exports the pinned tree and applies ordered patches in
 generated source before repreparing; assets stay cached. Export/patch failures
 never publish a partial tree.
 
-Downloads use file locks, atomic extraction and upstream checksums where supplied.
+Downloads use file locks, atomic extraction and upstream checksums where supplied. A download cut
+off is an error, and the next preparation resumes it.
 `KINEX_SIM_ASSET_SEED=DIR` adopts an existing, already extracted asset depot laid
 out by simulator (`DIR/<simulator>/...`): each file is verified against its pin
 and then renamed into the store, so it must share the store's filesystem. A seeded
