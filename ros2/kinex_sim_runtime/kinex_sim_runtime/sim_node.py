@@ -25,9 +25,10 @@ from unique_identifier_msgs.msg import UUID
 from kinex_sim.core import load_backend
 from kinex_sim.runtime.description import episode_record, logged, task_description
 from kinex_sim.runtime.world import WorldRuntime
+from kinex_sim.storage import write_json
 from .devices import Goals, Requests, device
 from .parameters import DEFAULTS
-from .publishing import ObservationPublisher
+from .publishing import FinalFrameTimeout, ObservationPublisher
 
 
 class SimNode(Node):
@@ -57,7 +58,7 @@ class SimNode(Node):
         self.world = WorldRuntime(self.sim, p["mode"], lambda: self.observations.publish(),
                                   early_stop=p["early_stop"],
                                   held=(lambda: self.observations.held()) if sync else None,
-                                  final=(lambda: self.observations.final()) if recording else None)
+                                  final=self._final if recording else None)
         self.ended = []  # goal ids since the previous wait reply
         self.devices = [device(spec, self) for spec in self.sim.devices]
         self.actions = [Goals(action, self) for action in self.sim.actions]
@@ -82,6 +83,14 @@ class SimNode(Node):
         scene = "".join(f" {name}={value}" for name, value in sorted({**options, **p["scene"]}.items()))
         self.get_logger().info(f"task={self.sim.task} seed={self.sim.seed}{scene} mode={p['mode']} "
                                f"period={self.sim.period:.4f}s")
+
+    def _final(self):
+        try:
+            self.observations.final()
+        except FinalFrameTimeout as error:
+            # The supervisor also needs this failure during stop. Let the backend finish its native evaluation.
+            write_json(Path(os.environ["KINEX_SIM_RUN_DIR"]) / "recording-failure.json", {"error": str(error)})
+            self.get_logger().error(str(error))
 
     def _read_parameters(self):
         for name, value in DEFAULTS.items():

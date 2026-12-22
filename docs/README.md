@@ -270,8 +270,11 @@ A stepped recording is synchronous: the recorder acknowledges, on
 `world/spectator/acknowledged`, the latest stamp it holds for every view, and the world
 takes no step while its latest sample is unacknowledged, so no frame is dropped; the
 encoder queue waits instead of dropping too. Stepping only waits wall time, never world
-time. A recorder that acknowledges nothing for 60 s stops the world with an error, which
-fails the run. A realtime recording never holds the world: its frames can be dropped, as a live inspection stream's are.
+time. During stepping, 60 s without an acknowledgement stops the world and fails the run.
+At episode end or shutdown, the world waits up to 10 s of wall time for confirmation of the
+final frame, even if it was already sampled on schedule. A timeout fails the recording and run
+while preserving the simulator's evaluation. Realtime recording never waits for acknowledgements
+and can drop frames.
 
 ```bash
 kinex-sim launch abc/pouring --execution-mode stepped --detach --record ./recordings/pouring
