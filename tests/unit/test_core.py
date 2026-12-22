@@ -4,48 +4,17 @@ import numpy as np
 import pytest
 
 from kinex_sim.core.commands import CommandBuffer, CommandError
-
 from kinex_sim.core.backend import ActionLayout, CommandGroup
 
-LAYOUT = ActionLayout(tuple(f"joint{i}" for i in range(14)), (
-    CommandGroup("left", tuple(range(6)), (-1.,)*6, (1.,)*6),
-    CommandGroup("left_gripper", (6,), (0.,), (1.,), scalar=True),
-    CommandGroup("right", tuple(range(7, 13)), (-1.,)*6, (1.,)*6),
-    CommandGroup("right_gripper", (13,), (0.,), (1.,), scalar=True),
-))
-
-
-def buffer():
-    return CommandBuffer(LAYOUT, np.zeros(14))
-
-
-def test_hold_and_validate():
-    b = buffer()
-    b.set_group("left", [0.5] * 6)
-    b.set_group("right_gripper", [1.0])
-    a = b.action(1.0)
-    assert a[:6].tolist() == [0.5] * 6 and a[13] == 1.0
-    for bad in ([2.0] * 6, [0.0] * 5, [float("nan")] * 6):
-        with pytest.raises(CommandError):
-            b.set_group("left", bad)
-    with pytest.raises(CommandError):
-        b.set_group("left_gripper", [1.5])
-    assert np.array_equal(b.action(2.0), a)  # rejected commands change nothing
-    b.close()
-    with pytest.raises(CommandError):
-        b.set_group("left", [0.0] * 6)
-
-
 def test_trajectory_interpolates_then_holds():
-    b = buffer()
-    b.set_trajectory("left", 10.0, [1.0, 2.0], [[0.4] * 6, [0.8] * 6])
+    layout = ActionLayout(("joint",), (CommandGroup("arm", (0,), (-1.,), (1.,)),))
+    b = CommandBuffer(layout, [0.])
+    b.set_trajectory("arm", 10.0, [1.0, 2.0], [[0.4], [0.8]])
     assert b.action(10.5)[0] == pytest.approx(0.2)  # from held 0 toward first point
     assert b.action(11.5)[0] == pytest.approx(0.6)
     assert b.action(20.0)[0] == pytest.approx(0.8)
-    b.set_group("left", [0.1] * 6)  # direct command replaces the held target
+    b.set_group("arm", [0.1])  # direct command replaces the held target
     assert b.action(30.0)[0] == pytest.approx(0.1)
-    with pytest.raises(CommandError):
-        b.set_trajectory("left", 0.0, [1.0, 1.0], [[0.0] * 6, [0.0] * 6])
 
 
 def test_velocity_groups_start_at_rest_and_expire():

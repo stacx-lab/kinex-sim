@@ -1,14 +1,9 @@
 """Selected-package builds and Python-environment isolation."""
-import importlib.util
-from pathlib import Path
 import sys
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "workspace", Path(__file__).resolve().parents[2] / "src/kinex_sim/provisioning/workspace.py")
-workspace = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(workspace)
+from kinex_sim.provisioning import workspace
 
 
 def test_build_selects_one_simulator_and_kinex_sims_own_interfaces(tmp_path, monkeypatch):

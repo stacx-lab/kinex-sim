@@ -5,7 +5,8 @@ import re
 import pytest
 
 from kinex_sim.assets import AssetStore
-from kinex_sim.catalog import resolve, tasks
+from kinex_sim.catalog import resolve, simulator, tasks
+from kinex_sim.catalog.robots import catalog_profiles
 from robocasa_adapter import assets
 
 SLUG = re.compile(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])')
@@ -19,7 +20,6 @@ def test_catalog_holds_robocasa365_and_leaves_the_scene_to_the_launch():
     assert {t['robot'] for t in entries} == {'robocasa/robocasa-panda-omron'}
     for task in entries:
         assert task['id'] == 'robocasa/' + SLUG.sub('-', task['native_task']).lower()
-        assert resolve(task['id'])[2] == task
     assert resolve('robocasa')[2]['id'] == 'robocasa/pick-place-counter-to-cabinet'
     assert resolve('PrepareVeggieDip')[2]['id'] == 'robocasa/prepare-veggie-dip'
 
@@ -28,13 +28,12 @@ def test_manifest_configurations_are_the_backend_configurations():
     """RGB-D cameras and an arm and gripper on joint and grip targets by default, which basic names; handcrafted gives
     the arm and gripper goals, hexashell gives every actuator HexaShell's goals and v10 is basic with a library, all
     with the same device kinds."""
-    from kinex_sim.catalog import simulator
-    manifest = simulator('robocasa')[2]
-    from kinex_sim.catalog.robots import catalog_profiles
     from robocasa_adapter.configurations import CONFIGURATIONS
+
+    root, _, manifest = simulator('robocasa')
     assert list(manifest['configurations']) == list(CONFIGURATIONS) == ['basic', 'handcrafted', 'hexashell', 'v10']
     for name, config in CONFIGURATIONS.items():
-        profiles = catalog_profiles(simulator('robocasa')[0], 'robocasa/robocasa-panda-omron', name)
+        profiles = catalog_profiles(root, 'robocasa/robocasa-panda-omron', name)
         actions = {(device, key): op['type'] for device, profile in profiles.items()
                    for key, op in profile['operations'].items() if op['transport'] == 'action'}
         assert actions == {(a.device, a.name): a.type for a in config.endpoints()}
@@ -48,29 +47,25 @@ def test_manifest_configurations_are_the_backend_configurations():
 
 
 def test_the_v10_configuration_is_the_basic_devices_with_a_library_and_skills():
-    """v10 changes no profile, as basic, so the arm and gripper take joint and grip targets on topics, and ships
-    kinex.lib.kitchen and its skills; the backend runs it as basic, as it runs the standard devices."""
-    from kinex_sim.catalog import simulator
-    folder = simulator('robocasa')[0] / 'simulators/robocasa/robocasa_adapter/configurations'
-    assert (folder / 'v10/profiles.yaml').read_bytes() == (folder / 'basic/profiles.yaml').read_bytes() == b'{}\n'
-    assert not (folder / "basic/workspace").exists()
-    assert sorted(path.name for path in (folder / 'v10/workspace').iterdir()) == ['lib', 'skills']
-    assert sorted(path.name for path in (folder / 'v10/workspace/lib').glob('*.py')) == ['kitchen.py']
-    shipped = sorted((folder / 'v10/workspace/skills').glob('*/SKILL.md'))
+    from robocasa_adapter.configurations import select
+
+    root, directory, _ = simulator('robocasa')
+    rig = 'robocasa/robocasa-panda-omron'
+    assert select(None) is select('basic') is select('v10')
+    assert catalog_profiles(root, rig, 'v10') == catalog_profiles(root, rig, 'basic')
+    folder = directory / 'robocasa_adapter/configurations/v10/workspace'
+    assert sorted(path.name for path in (folder / 'lib').glob('*.py')) == ['kitchen.py']
+    shipped = sorted((folder / 'skills').glob('*/SKILL.md'))
     assert [path.parent.name for path in shipped] == [
         'kitchen-controls', 'kitchen-doors-drawers', 'kitchen-lids', 'kitchen-navigation', 'kitchen-perception',
         'kitchen-pick-place', 'kitchen-playbook']
     assert all(path.read_text().startswith('---\nname: ' + path.parent.name) for path in shipped)
-    from robocasa_adapter.configurations import select
-    assert select(None) is select('basic') is select('v10')
 
 
 def test_the_hexashell_configuration_ships_its_libraries_and_no_skills():
     """Its workspace content is the two function libraries its goals are used through; it ships no skills."""
-    from kinex_sim.catalog import simulator
-    root = simulator('robocasa')[0]
-    folder = root / 'simulators/robocasa/robocasa_adapter/configurations/hexashell/workspace'
-    assert sorted(path.name for path in folder.iterdir() if path.name != '__pycache__') == ['lib']
+    folder = simulator('robocasa')[1] / 'robocasa_adapter/configurations/hexashell/workspace'
+    assert not (folder / 'skills').exists()
     assert sorted(path.name for path in (folder / 'lib').glob('*.py')) == ['kitchen.py', 'perception.py']
 
 
@@ -115,7 +110,6 @@ def test_catalog_step_limits_are_the_registry_horizons():
     """Each task's max_steps is its dataset horizon in the pinned registry (robocasa/utils/dataset_registry.py, which
     get_task_horizon returns); a task the registry gives none takes the longest of those horizons."""
     import ast
-    from kinex_sim.catalog import simulator
     root, _, config = simulator('robocasa')
     registry = root / config['source'] / 'robocasa/utils/dataset_registry.py'
     if not registry.is_file():

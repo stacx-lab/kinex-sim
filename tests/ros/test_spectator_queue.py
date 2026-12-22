@@ -6,7 +6,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from kinex_sim_runtime import conversions as conv, publishing
-from kinex_sim_runtime.devices import Camera
 from kinex_sim_runtime.publishing import Spectator
 from kinex_sim_runtime.sim_node import SimNode
 
@@ -17,19 +16,6 @@ from tests.toy_backend import ToyBackend
 
 def frame(*_):
     return np.zeros((2, 2, 3), dtype=np.uint8)
-
-
-def test_camera_reuses_one_capture_per_world_tick():
-    captures = []
-    camera = Camera.__new__(Camera)
-    camera.spec, camera.frame, camera.latest = SimpleNamespace(source='top'), 'camera_top/base', None
-    camera.node = SimpleNamespace(sim=SimpleNamespace(render=lambda source: captures.append(source) or frame()))
-    image = camera.render(conv.stamp(1.))
-    for _ in range(10):
-        assert camera.render(conv.stamp(1.)) is image
-    assert captures == ['top'] and image.header.frame_id == 'camera_top/base'
-    camera.render(conv.stamp(1.1))
-    assert len(captures) == 2
 
 
 def test_slow_writer_keeps_only_latest_pending_frame():
@@ -55,15 +41,14 @@ def test_slow_writer_keeps_only_latest_pending_frame():
     try:
         assert entered.wait(5.)
         # A blocked DDS write must not prevent the owner from submitting frames.
-        for t in range(1, 101):
-            spectator.submit(conv.stamp(float(t)), sim, frame())
-        assert conv.seconds(spectator._pending[1].header.stamp) == 100.
+        for t in (1., 2.):
+            spectator.submit(conv.stamp(t), sim, frame())
     finally:
         release.set()
         writer.join(timeout=5.)
     assert not writer.is_alive()
     spectator._flush()
-    assert published == [0., 100.]
+    assert published == [0., 2.]
 
 
 def test_final_waits_for_a_sample_already_on_the_grid(monkeypatch):

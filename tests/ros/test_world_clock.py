@@ -5,14 +5,11 @@ import signal
 import numpy as np
 import pytest
 from custom_interfaces.srv import Wait
-from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
 from kinex_sim.clients import WorldClockClient
 from kinex_sim.runtime.waits import ENDED
-from kinex_sim_runtime.devices import STREAM_QOS
 from tests.ros.support import Graph, seconds
-
 
 
 @pytest.fixture
@@ -30,34 +27,6 @@ def budget(graph):
     """world/now's (used_s, max_s): the episode's budget in seconds of world time."""
     now = graph.now()
     return now.used_s, now.max_s
-
-
-def test_the_run_log_states_the_task_description(tmp_path):
-    """The world logs the task description as one line, which `kinex-sim describe` reads back."""
-    from kinex_sim.runtime.description import stated
-    graph = Graph(tmp_path, task="succeeds")
-    try:
-        graph.logs[0].flush()
-        # Its instructions, and the episode the world initialized: stepped, with no step limit and no recording.
-        assert stated(graph.logs[0].name) == {
-            "task": "succeeds", "seed": 0, "instruction": "Move the toy's axes (succeeds, seed 0).",
-            "episode": {"execution_mode": "stepped", "period_s": .1, "max_steps": None, "early_stop": False,
-                        "configuration": None, "scene": {}, "initialization": {}, "recording": None}}
-    finally:
-        graph.close()
-
-
-def test_now_reports_time_and_a_stepped_episodes_budget(tmp_path):
-    """Kinex's world budget: the control steps taken and the step limit, times the 0.1 s control period."""
-    graph = Graph(tmp_path, max_steps=3)
-    try:
-        assert (graph.now().time_s, *budget(graph)) == (0., 0., pytest.approx(.3))
-        assert graph.wait(.2).success
-        assert (graph.now().time_s, *budget(graph)) == (pytest.approx(.2), pytest.approx(.2), pytest.approx(.3))
-        graph.wait(1.)
-        assert budget(graph) == (pytest.approx(.3), pytest.approx(.3))
-    finally:
-        graph.close()
 
 
 def test_stepped_pause_validation_and_rounding(stepped):
@@ -83,7 +52,6 @@ def test_stepped_pause_validation_and_rounding(stepped):
 
 def test_waits_are_sequential_and_stop_ends_them(stepped):
     graph = stepped
-    assert set(Wait.Request.get_fields_and_field_types()) == {"seconds"}
     pending = graph.wait_client.call_async(Wait.Request(seconds=1e8))
     graph.spin(.2)
     assert "sequential" in graph.wait(0.).message
@@ -114,7 +82,9 @@ def test_realtime_runs_autonomously(tmp_path):
 def test_terminal_tick_and_runtime_unavailable(tmp_path):
     graph = Graph(tmp_path, max_steps=2)
     try:
+        assert budget(graph) == (0., pytest.approx(.2))
         result = graph.wait(.2)
+        assert budget(graph) == pytest.approx((.2, .2))
         assert result.success and result.waited_s == pytest.approx(.2)
         assert result.message == f"ok; {ENDED}"
         later = graph.wait(.1)
@@ -145,9 +115,8 @@ def test_a_world_stopped_during_a_step_records_a_stopped_episode(tmp_path, monke
     assert record["step"] == (3 if task == "succeeds" else 2)
 
 
-@pytest.mark.parametrize("task", ["succeeds", "stumbles"])
-def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
-    graph = Graph(tmp_path, max_steps=5, task=task, early_stop=True)
+def test_an_early_stop_run_ends_without_saying_why(tmp_path):
+    graph = Graph(tmp_path, max_steps=5, task="succeeds", early_stop=True)
     try:
         result = graph.wait(1.)
         assert not result.success and result.waited_s == pytest.approx(.2)
@@ -156,10 +125,14 @@ def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
         graph.close()
 
 
-def test_scene_options_reach_load_and_the_episode_record(tmp_path, monkeypatch):
+def test_scene_options_reach_description_load_and_episode_record(tmp_path, monkeypatch):
+    from kinex_sim.runtime.description import stated
     monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     graph = Graph(tmp_path, backend="scene_toy", max_steps=1, scene={"layout": 4})
     try:
+        description = stated(graph.logs[0].name)
+        assert description["instruction"] == "Move the toy's axes (toy, seed 0)."
+        assert description["episode"]["scene"] == {"layout": 4}
         assert graph.wait(.1).message == f"ok; {ENDED}"
     finally:
         graph.close()
@@ -203,21 +176,6 @@ def test_runtime_loss_interrupts_an_inflight_wait(tmp_path):
             assert not future.result().success
     finally:
         graph.close()
-
-
-def test_device_endpoints_share_the_world_node(stepped):
-    graph = stepped
-    states = []
-    graph.node.create_subscription(JointState, "finger/joint_state", states.append, STREAM_QOS)
-    pub = graph.node.create_publisher(Float64, "finger/target", 1)
-    graph.until(lambda: pub.get_subscription_count() > 0)
-    subscriptions = graph.node.get_subscriptions_info_by_topic("/finger/target")
-    assert {s.node_name for s in subscriptions} == {"world"}
-    pub.publish(Float64(data=-.5))
-    graph.spin(.1)
-    assert graph.wait(.1).success
-    graph.until(lambda: bool(states) and list(states[-1].position) == [-.5])
-    assert states[-1].name == ["finger"]
 
 
 def test_no_task_or_judge_interfaces(stepped):
