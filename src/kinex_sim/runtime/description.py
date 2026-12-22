@@ -24,7 +24,7 @@ def episode_record(sim, *, mode, early_stop, configuration=None, scene=None, rec
     return {"execution_mode": mode, "period_s": float(sim.period),
             "max_steps": int(sim.max_steps) if sim.max_steps else None,
             "early_stop": bool(early_stop), "configuration": configuration or None, "scene": dict(scene or {}),
-            "initialization": dict(getattr(sim, "initialization", None) or {}), "recording": recording}
+            "initialization": dict(sim.initialization), "recording": recording}
 
 
 def instructions(description):

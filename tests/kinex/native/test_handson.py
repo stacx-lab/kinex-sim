@@ -8,14 +8,10 @@ import sys
 import numpy as np
 import pytest
 
-from kinex_sim.core.worker import WorkerBackend
+from handson_adapter.worker import HandsOnWorker
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt, xyzq
 
 pytestmark = requires_kinex
-
-
-class Native(WorkerBackend):
-    simulator = "handson"
 
 
 # The default task: both arms move freely.
@@ -26,7 +22,7 @@ CURL = [4, 6, 7, 8, 10, 11]  # index and middle finger flexion, in the hand's fi
 
 @pytest.fixture(scope="module")
 def sim():
-    sim = Native(python=sys.executable, env=dict(os.environ), max_steps=150)
+    sim = HandsOnWorker(python=sys.executable, env=dict(os.environ), max_steps=150)
     sim.configure_spectators()
     sim.load(TASK, 0)
     yield sim

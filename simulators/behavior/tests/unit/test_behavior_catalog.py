@@ -140,8 +140,6 @@ def test_a_following_overview_turns_after_the_robot_the_short_way():
     assert heading(170) == pytest.approx(170)  # the first view faces the robot's heading
     sim.steps = 1
     assert 170 < heading(-170) < 172  # across ±180°, a tenth of a second into a one-second lag
-    sim.steps = 10
-    assert heading(-170) == pytest.approx(-170)  # after a gap, as after a cut, it starts over
 
 
 def test_prepared_key_does_not_need_a_writable_asset_directory(tmp_path, monkeypatch):

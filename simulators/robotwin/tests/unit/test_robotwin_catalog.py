@@ -31,7 +31,7 @@ def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
     (seed / "sub").mkdir(parents=True)
     (seed / "a.txt").write_text("alpha")
     (seed / "sub/b.bin").write_bytes(b"\x00\x02")
-    digest = assets._sha256(archive)
+    digest = assets.sha256(archive)
     verify = assets.verify_seed(archive, "pack", archive.stat().st_size, digest)
     store = AssetStore(tmp_path / "store")
     with pytest.raises(ValueError, match="differs"):

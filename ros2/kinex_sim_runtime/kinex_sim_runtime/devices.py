@@ -64,10 +64,10 @@ class Actuator:
         self.state = node.create_publisher(JointState, f'{name}/joint_state', STREAM_QOS)
         if self.group.tip:
             self.pose_state = node.create_publisher(MultiDOFJointState, f'{name}/pose_state', STREAM_QOS)
-        self.efforts = self.group.name in getattr(node.sim, 'effort_groups', ())
-        self.velocities = getattr(node.sim, 'joint_velocities', True)
+        self.efforts = self.group.name in node.sim.effort_groups
+        self.velocities = node.sim.joint_velocities
         self.grasped = (node.create_publisher(Bool, f'{name}/grasped', STREAM_QOS)
-                        if self.group.name in getattr(node.sim, 'grasped', {}) else None)
+                        if self.group.name in node.sim.grasped else None)
         if not self.group.targets:
             return
         self._subscribe(*(
@@ -256,7 +256,7 @@ class Camera:
                                             event_callbacks=events)
                       if spec.kind == 'rgbd' else None)
         self.info = node.create_publisher(CameraInfo, f'{spec.name}/camera_info', STREAM_QOS)
-        lens = getattr(node.sim, 'distortion', {}).get(spec.source)
+        lens = node.sim.distortion.get(spec.source)
         if lens is not None:
             geometry = LensGeometry(self.frame, *node.sim.intrinsics(spec.source), lens)
             callbacks = ReentrantCallbackGroup()  # pure arithmetic, off the simulator owner thread
@@ -286,7 +286,7 @@ class Camera:
 
     def publish(self, stamp):
         sim = self.node.sim
-        lens = getattr(sim, 'distortion', {}).get(self.spec.source)
+        lens = sim.distortion.get(self.spec.source)
         self.info.publish(conv.camera_info(stamp, self.frame, *sim.intrinsics(self.spec.source), lens))
         self.send(stamp)
 

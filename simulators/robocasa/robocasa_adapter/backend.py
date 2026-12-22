@@ -18,8 +18,9 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
-from kinex_sim.core.devices import device_inventory, spectator_views
-from kinex_sim.core.mujoco_rendering import SpectatorRenderer, camera_pose, intrinsics, render_depth
+from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.mujoco_rendering import (MujocoBackend, SpectatorRenderer, camera_pose, intrinsics,
+                                             render_depth)
 from kinex_sim.project import project_root
 
 from .assets import check_task
@@ -29,7 +30,6 @@ from .configurations.geometry import ARM_BASE, FLANGE, TCP, matrix, normalized, 
 ROBOT = 'PandaOmron'
 CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'camera_right',
            'robot0_eye_in_hand': 'camera_wrist'}
-SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 # Upstream's create_env(split=...) presets (robocasa/utils/env_utils.py:86-104), passed to the kitchen unchanged so
 # that the seed selects the kitchen, objects and the rest exactly as upstream does. No split passes nothing, as
 # create_env(split=None) does: every kitchen and object.
@@ -85,9 +85,10 @@ def controller_config(configuration=None):
     return config
 
 
-class RoboCasaSim(ActionBackend):
+class RoboCasaSim(ActionBackend, MujocoBackend):
     default_task = 'PickPlaceCounterToCabinet'
     period = 1 / 20
+    SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 
     def __init__(self, *, cameras=tuple(CAMERAS), width=256, height=256,
                  max_steps=None, early_stop=False, configuration=None):
@@ -98,7 +99,6 @@ class RoboCasaSim(ActionBackend):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = self._depth = self._spectator = None
-        self.spectators = ()
         self.arm_base = ARM_BASE
 
     @property
@@ -118,9 +118,6 @@ class RoboCasaSim(ActionBackend):
         cameras = {CAMERAS[camera]: camera for camera in self.cameras}
         # RGB as upstream's evaluation observes, with depth registered to each image.
         return device_inventory(self.layout, cameras, depth=tuple(cameras))
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
 
     def load(self, task, seed, *, split=None, layout_id=None, style_id=None):
         """Upstream's split and seed determine the episode as create_env(split=..., seed=...) does: the seed picks
@@ -266,10 +263,6 @@ class RoboCasaSim(ActionBackend):
         read = self.control.grasped
         return read(self.executor) if read and self.executor is not None else {}
 
-    @property
-    def time_s(self):
-        return self.steps * self.period
-
     def measures(self):
         """The episode's split and the kitchen it built, as its record states them."""
         return self.initialization
@@ -339,12 +332,6 @@ class RoboCasaSim(ActionBackend):
         options = self.env.sim._render_context_offscreen.vopt
         self._depth.update_scene(self.data, camera=camera, scene_option=options)
         return render_depth(self._depth, self.model)
-
-    def render_spectators(self):
-        return self._spectator.capture()
-
-    def spectator_intrinsics(self, name):
-        return self._spectator.intrinsics(name)
 
     def close(self):
         for renderer in (self._spectator, self._depth):

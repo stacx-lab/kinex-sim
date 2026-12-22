@@ -67,7 +67,7 @@ class ControlDemo(demo.Demo):
                 if max(errors) > .04:
                     raise AssertionError(f'joint targets were not reached: {errors=}')
                 arm = {'joint_errors_rad': errors}
-            closed, opened = (self.grip(self.gripper_target, 'gripper', target) for target in (0., .04))
+            (closed,), (opened,) = (self.grip({'gripper': self.gripper_target}, target) for target in (0., .04))
             least = .01  # metres of finger_joint1
         if opened <= closed + least:
             raise AssertionError(f'gripper did not open after closing: {closed=}, {opened=}')

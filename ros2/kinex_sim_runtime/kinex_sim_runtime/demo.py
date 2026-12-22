@@ -42,8 +42,7 @@ class Demo(Node):
                 if not depth or stamp in depths:
                     return image, depths.get(stamp)
         try:
-            self.wait(pair, timeout=120)
-            image, registered = pair()
+            image, registered = self.wait(pair, timeout=120)
         finally:
             for subscription in subscriptions:
                 self.destroy_subscription(subscription)
@@ -55,10 +54,11 @@ class Demo(Node):
         return image
 
     def wait(self, predicate, timeout=30):
+        """Spin until predicate returns something true, and return that."""
         end = time.monotonic() + timeout
         while rclpy.ok() and time.monotonic() < end:
-            if predicate():
-                return
+            if found := predicate():
+                return found
             rclpy.spin_once(self, timeout_sec=0.02)
         raise RuntimeError("timed out waiting for ROS graph or control result")
 
@@ -91,12 +91,13 @@ class Demo(Node):
         self.advance()
         return abs(self.last[device].position[0] - start[0] - offset)
 
-    def grip(self, publisher, device, target):
-        """Command device's gripper; returns the position it reports a second later."""
-        publisher.publish(Float64(data=target))
+    def grip(self, grippers, target):
+        """Command grippers, each device's publisher; returns the positions they report a second later."""
+        for publisher in grippers.values():
+            publisher.publish(Float64(data=target))
         self.spin()
         self.advance(1.)
-        return self.last[device].position[0]
+        return [self.last[device].position[0] for device in grippers]
 
     def turn(self, publisher):
         """Turn the base for a second, check that it turned and stopped, and return its odometry's qz."""

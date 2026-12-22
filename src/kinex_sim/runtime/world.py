@@ -35,13 +35,12 @@ class WorldRuntime:
     the world stops, as a recording's final frame does.
     A world stopped before its episode ended has a backend with a native final check (finalizes) make it on the
     state the episode is left in (finalize()), as upstream does at the step limit, before the record.
-    stops: the signals to stop received so far. The first is read between ticks; the second interrupts what runs.
     """
     def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None, **pacer_options):
         self.sim, self.publish, self.early_stop = sim, publish, early_stop
         self.held, self.final = held, final
         self.final_checked = False
-        self.stops = 0
+        self.stopping = self.interrupted = False  # stop()
         self.ended = False  # whether the episode has ended; only its record says why
         self._owner = threading.get_ident()
         self._requests = queue.SimpleQueue()
@@ -58,6 +57,13 @@ class WorldRuntime:
         self.refused = {}  # (endpoint, reason) -> commands refused since the last wait reply
         self.finished = False  # whether a goal has ended since the last wait reply
         self.goals = {}  # operation -> (complete, feedback) of the goal a backend's action is executing
+
+    def stop(self):
+        """A signal to stop: the first is read between ticks, the second interrupts what runs. Owner thread."""
+        if self.stopping and not self.interrupted:
+            self.interrupted = True
+            raise KeyboardInterrupt
+        self.stopping = True
 
     def _assert_owner(self):
         if threading.get_ident() != self._owner:
@@ -159,7 +165,7 @@ class WorldRuntime:
         self._assert_owner()
         if self.pacer.mode != "stepped":
             return math.nan, math.nan
-        limit = getattr(self.sim, "max_steps", None)
+        limit = self.sim.max_steps
         return self.steps * self.sim.period, limit * self.sim.period if limit else math.inf
 
     def _reply(self, result):
@@ -211,7 +217,7 @@ class WorldRuntime:
             else:
                 self.sim.step(action)
         except Exception as failure:
-            if self.stops > 1:
+            if self.interrupted:
                 raise KeyboardInterrupt from failure  # native code turned the interrupt into an error of its own
             if isinstance(failure, WorkerLost):
                 raise
@@ -228,20 +234,16 @@ class WorldRuntime:
             self.publish()
             self._follow(self.goals)
             if self.sim.done:
-                reason, cause = self._stop()
+                reason, cause = self._reason()
                 self._end(reason, cause=cause)
         # Publications precede completion, including a successful terminal tick.
         self.waits.settle(self.time_s, self.steps, self.ended)
         return True
 
-    def _stop(self):
+    def _reason(self):
         """Why a backend that reports done ended the episode: the stop it names, a success in an early-stop run,
         or its step limit."""
-        stop = getattr(self.sim, "stop", None)
-        if stop:
-            reason, cause = stop
-            return reason, cause
-        return ("success" if self.early_stop and self.sim.success else "timeout"), None
+        return self.sim.stop or ("success" if self.early_stop and self.sim.success else "timeout", None)
 
     def _end(self, reason, error=None, cause=None):
         self.commands.close()
@@ -266,7 +268,7 @@ class WorldRuntime:
         result = self._outcome(reason)
         if cause is not None:
             result["cause"] = cause
-        if error is None and self.stops < 2 and hasattr(self.sim, "measures"):
+        if error is None and not self.interrupted:
             # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error or a second signal records
             # none, since either may have broken the backend; a measure that fails is the record's error.
             try:
@@ -305,10 +307,10 @@ class WorldRuntime:
                 break
             future.set_exception(RuntimeError("runtime stopped"))
         try:
-            if error is None and self.stops < 2 and not self.ended:
+            if error is None and not self.interrupted and not self.ended:
                 if self.final is not None:
                     self.final()  # the state the stopped episode is left in
-                if getattr(self.sim, "finalizes", False):
+                if self.sim.finalizes:
                     self.sim.finalize()
                     self.final_checked = True
         except Exception as failure:

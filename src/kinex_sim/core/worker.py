@@ -106,8 +106,7 @@ class WorkerBackend:
     target = None
 
     def __init__(self, *, max_steps=None, early_stop=False, python=None, env=None, **options):
-        self._methods, self._cache = (), {}
-        self._process, self._connection = None, None
+        self._cache = {}
         if python is None:
             python, env = native_environment(self.simulator)
         env = dict(os.environ if env is None else env)
@@ -154,7 +153,7 @@ class WorkerBackend:
         except BaseException:
             self._kill()  # an interrupted call leaves its reply, or part of it, in the way of the next one's
             raise
-        self._cache.update(snapshot or {})
+        self._cache.update(snapshot)
         if status == "ok":
             return payload
         kind, message, trace = payload

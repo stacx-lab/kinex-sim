@@ -67,7 +67,7 @@ def _component(value):
     return value
 
 
-def _download(url, path):
+def fetch(url, path):
     """Download url to path, resuming what an earlier attempt left there."""
     start = path.stat().st_size if path.exists() else 0
     request = urllib.request.Request(url, headers={"User-Agent": "kinex-sim-assets/1.0",
@@ -84,6 +84,14 @@ def _download(url, path):
         shutil.copyfileobj(response, out)
         if total and out.tell() != total:
             raise ValueError(f"download ended after {out.tell()} of {total} bytes; prepare again to resume it: {url}")
+
+
+def _publish(staging, destination, **receipt):
+    (staging / "complete.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    staging.chmod(0o755)  # a temporary directory's is 0700, and stores are shared
+    if destination.exists():
+        shutil.rmtree(destination)
+    staging.rename(destination)
 
 
 class AssetStore:
@@ -128,13 +136,7 @@ class AssetStore:
                 files = _inventory(staging / "data")
                 if not files:
                     raise ValueError(f"asset seed {source} contains no files")
-                (staging / "complete.json").write_text(json.dumps({
-                    "key": key, "url": url, "verified": True, "adopted_from": str(source),
-                    "files": files}, indent=2) + "\n")
-                staging.chmod(0o755)  # mkdtemp's is 0700, and stores are shared
-                if destination.exists():
-                    shutil.rmtree(destination)
-                staging.rename(destination)
+                _publish(staging, destination, key=key, url=url, verified=True, adopted_from=str(source), files=files)
             except BaseException:
                 os.rename(target, source)
                 shutil.rmtree(staging, ignore_errors=True)
@@ -150,15 +152,12 @@ class AssetStore:
         Without an upstream checksum, key by URL and record the observed digest;
         this provides reuse, not verification against a trusted expected digest.
         """
-        for component in (simulator, name):
-            if not component or Path(component).name != component or component in (".", ".."):
-                raise ValueError(f"invalid asset identifier: {component}")
+        parent = self.root / _component(simulator) / _component(name)
         if checksum is not None and (len(checksum) != 64
                                      or any(c not in "0123456789abcdef" for c in checksum)):
             raise ValueError("asset checksum must be a lowercase SHA-256 digest")
         entries = [_relative(entry) for entry in contains]
         key = checksum or "url-" + hashlib.sha256(url.encode()).hexdigest()
-        parent = self.root / simulator / name
         destination = parent / key
 
         def available():
@@ -175,7 +174,7 @@ class AssetStore:
                 return data
             print(f"[assets] downloading {simulator}/{name}", flush=True)
             archive = parent / f".{key}.download"
-            _download(url, archive)
+            fetch(url, archive)
             observed = sha256(archive)
             if checksum not in (None, observed) or size not in (None, archive.stat().st_size):
                 archive.unlink()
@@ -206,14 +205,8 @@ class AssetStore:
                     if checksum is None:
                         archive.unlink(missing_ok=True)
                     raise
-                (staging / "complete.json").write_text(json.dumps({
-                    "key": key, "url": url, "sha256": observed,
-                    "verified": checksum is not None, "files": files,
-                }, indent=2) + "\n")
-                staging.chmod(0o755)
-                if destination.exists():
-                    shutil.rmtree(destination)
-                staging.rename(destination)
+                _publish(staging, destination, key=key, url=url, sha256=observed, verified=checksum is not None,
+                         files=files)
             archive.unlink(missing_ok=True)
             return destination / "data"
 

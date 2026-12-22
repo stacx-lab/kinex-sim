@@ -3,6 +3,8 @@ from contextlib import contextmanager
 
 import numpy as np
 
+from .backend import Backend
+
 OPTICAL = np.diag([1., -1., -1.])  # MuJoCo cameras look along -z with y up; optical frames along +z with y down
 
 
@@ -44,6 +46,15 @@ def render_depth(renderer, model):
     return np.where(valid, depth, 0).astype(np.float32)
 
 
+class MujocoBackend(Backend):
+    """Its _spectator is a SpectatorRenderer."""
+    def render_spectators(self):
+        return self._spectator.capture()
+
+    def spectator_intrinsics(self, name):
+        return self._spectator.intrinsics(name)
+
+
 class SpectatorRenderer:
     def __init__(self, model, data, views, *, restore_context=None, options=None):
         import mujoco as mj
@@ -57,8 +68,6 @@ class SpectatorRenderer:
                 if camera < 0:
                     raise ValueError(f'unknown spectator source: {view.source}')
                 self.camera_ids[view.name] = camera
-            if not views:
-                return
             self.scene = mj.MjvScene(model, maxgeom=10000)
             self.camera, self.options, self.perturb = mj.MjvCamera(), mj.MjvOption(), mj.MjvPerturb()
             width, height = max(v.width for v in views), max(v.height for v in views)

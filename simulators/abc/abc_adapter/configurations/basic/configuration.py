@@ -52,9 +52,6 @@ class Devices:
             groups.append(CommandGroup(f"{side}_gripper", (offset + 6,), (0.0,), (1.0,),
                                        scalar=True))
         self.layout = ActionLayout(tuple(joint_names()), tuple(groups))
-        self._camera_ids = {
-            c: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, c) for c in self.cameras
-        }
 
     def state(self):
         """14-D positions (policy space) and velocities in the same units."""
@@ -67,7 +64,7 @@ class Devices:
         return camera_pose(self.env.data, camera)
 
     def intrinsics(self, camera):
-        return intrinsics(self.env.model, self._camera_ids[camera], self.width, self.height)
+        return intrinsics(self.env.model, camera, self.width, self.height)
 
     def _scene(self, camera):
         if camera not in self.cameras:

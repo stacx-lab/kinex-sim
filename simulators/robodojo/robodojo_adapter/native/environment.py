@@ -16,8 +16,8 @@ from pathlib import Path
 import numpy as np
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core import ActionLayout, CommandGroup
-from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core import ActionLayout, Backend, CommandGroup
+from kinex_sim.core.devices import device_inventory
 from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
@@ -27,8 +27,6 @@ from ..configurations.model import SIDES
 
 CAMERAS = {"head_camera": "cam_head", "left_camera": "cam_left_wrist",
            "right_camera": "cam_right_wrist"}
-SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
-              ("right_wrist", "right_camera"))
 UNSTABLE_RETRIES = 3
 # An arm's tip, which pose_state reports, is its flange, link6: upstream's ee_link and its cuRobo tool frame. Its goals
 # move the gripper's TCP (move.TCP).
@@ -190,8 +188,10 @@ def config(task, early_stop, env_cfg_type="arx_x5", depth=False):
     return cfg
 
 
-class Environment:
+class Environment(Backend):
     default_task = "pack_objects_into_box"
+    SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
+                  ("right_wrist", "right_camera"))
     finalizes = True  # finalize(): upstream's final check, which a run stopped before its step limit makes
     width, height = 640, 480
     # cuRobo IK seeds: upstream's 32, then 128 when none of their solutions can be taken, uni-robot-agent's budgets.
@@ -202,11 +202,10 @@ class Environment:
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
         self.max_steps = max_steps
         self.early_stop = early_stop
-        self.stop = None
         self.cameras = tuple(CAMERAS)
         self.env = None
         self.task = None
-        self.spectators, self._spectators = (), {}
+        self._spectators = {}
         self._wide = {}  # each arm's 128-seed IK, made when first needed
 
     @property
@@ -237,9 +236,6 @@ class Environment:
     def devices(self):
         return device_inventory(self.layout, {name: name for name in CAMERAS},
                                 depth=tuple(CAMERAS) if self.configuration.camera.depth else ())
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
 
     # Episode lifecycle ------------------------------------------------------------------
 
@@ -280,7 +276,7 @@ class Environment:
             self.env.get_score()
         if getattr(self.env, "interact", False) and hasattr(self.env, "query_support_arm_traj"):
             self.env.query_support_arm_traj(env_idx=0)
-        self.seed, self.layout_id = seed, layout
+        self.seed = seed
         # The layout's instruction pair as upstream's policy receives it: the observation's instruction and its
         # extra_info's detailed instruction, a description of the task and its scoring.
         manager = self.env.obs_manager
@@ -322,10 +318,6 @@ class Environment:
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,
                                        targets=self.configuration.gripper.targets))
         self.layout = ActionLayout(tuple(names), tuple(groups))
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def _fraction(self, robot, primary):
         low, high = robot.gripper_scale

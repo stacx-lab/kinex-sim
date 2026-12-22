@@ -138,7 +138,7 @@ def test_a_world_stopped_during_a_step_records_a_stopped_episode(tmp_path, monke
     try:
         graph.until(lambda: "clock" in graph.last and ticks(graph) == 2)
         for _ in range(signals):
-            graph.spin(.3)
+            graph.spin(.1)
             graph.owner.send_signal(signal.SIGINT)
         assert graph.owner.wait(10.) == 0
     finally:
@@ -223,10 +223,10 @@ def test_device_endpoints_share_the_world_node(stepped):
     assert states[-1].name == ["finger"]
 
 
-def test_no_task_judge_or_reset_interfaces(stepped):
+def test_no_task_or_judge_interfaces(stepped):
     graph = stepped
     graph.spin(.2)
     topics = {name for name, _ in graph.node.get_topic_names_and_types()}
     assert not {"/task/status", "/task/instruction", "/joint_states", "/action"} & topics
     services = {name for name, _ in graph.node.get_service_names_and_types()}
-    assert {"/world/now", "/world/wait", "/world/stop"} <= services and "/world/reset" not in services
+    assert {"/world/now", "/world/wait", "/world/stop"} <= services

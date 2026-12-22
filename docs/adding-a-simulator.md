@@ -169,7 +169,9 @@ upstream's robot and cameras onto that contract.
 
 ## 9. Backend
 
-Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). The world node creates the ROS
+Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`) in a subclass of `Backend`, which holds the
+default of everything optional; a MuJoCo backend subclasses `MujocoBackend`
+(`src/kinex_sim/core/mujoco_rendering.py`), which also serves its spectators. The world node creates the ROS
 endpoints for each device. Choose the operations the configuration needs.
 
 | Operation | What the backend supplies | Example |
@@ -225,8 +227,9 @@ declarations, so adding an action requires no second list of action names in the
     episode is left in, as upstream makes it at the step limit; the world calls it on every stop
     before the episode ended.
 - **Optional.**
-  - spectators (`configure_spectators`, `render_spectators`, `spectator_intrinsics`): one call returns a frame
-    of every view, so a renderer that draws all its views in one pass renders once;
+  - spectators: `SPECTATORS` names the views, `load` opens those selected in `spectators`, and
+    `render_spectators` and `spectator_intrinsics` serve them. One call returns a frame of every view, so
+    a renderer that draws all its views in one pass renders once;
   - `camera_rate_hz`;
   - `distortion` for lensed cameras;
   - `configuration=NAME` for declared configurations.

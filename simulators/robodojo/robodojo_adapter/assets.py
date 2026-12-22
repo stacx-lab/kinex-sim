@@ -10,7 +10,6 @@ import json
 from pathlib import Path, PurePosixPath
 import shlex
 import shutil
-import tempfile
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -18,6 +17,7 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 from kinex_sim.assets import AssetStore, file_lock, link_asset, seed_root
+from kinex_sim.assets.cache import fetch
 from kinex_sim.storage import write_json
 
 REPOSITORY = "RoboDojo-Benchmark/RoboDojo"
@@ -113,17 +113,14 @@ class Pacer:
 def download(directory, entry, pacer):
     path = directory / relative(entry["rfilename"])
     path.parent.mkdir(parents=True, exist_ok=True)
+    pending = path.with_name(f".download-{path.name}")
     for attempt in range(6):
         pacer.wait()
         try:
-            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".download-", delete=False) as out:
-                pending = Path(out.name)
-                with urlopen(FILE.format(name=quote(entry["rfilename"])), timeout=90) as response:
-                    shutil.copyfileobj(response, out, length=1 << 20)
+            fetch(FILE.format(name=quote(entry["rfilename"])), pending)
             if not verified(pending, entry):
                 pending.unlink()
                 raise ValueError(f"downloaded asset failed verification: {entry['rfilename']}")
-            pending.chmod(0o644)  # a temporary file's is 0600, and stores are shared
             pending.replace(path)
             return
         except HTTPError as error:

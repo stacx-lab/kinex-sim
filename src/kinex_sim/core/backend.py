@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 import numpy as np
-from .devices import DeviceSpec, SpectatorView
+from .devices import CAMERA_RATE_HZ, DeviceSpec, SpectatorView
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,8 @@ class ActionLayout:
 
 
 class SimulatorBackend(Protocol):
-    """Created, loaded, stepped, rendered and closed only on the main thread.
+    """Created, loaded, stepped, rendered and closed only on the main thread. A backend inherits Backend, which holds
+    the defaults of what it leaves out.
 
     An instance is one episode: the world loads the launch's task, seed and scene
     options into it once, then steps it. A failed load is a failed launch, whose
@@ -214,3 +215,25 @@ class SimulatorBackend(Protocol):
     def render_spectators(self) -> dict[str, np.ndarray]: ...
     def spectator_intrinsics(self, name: str) -> tuple: ...
     def close(self) -> None: ...
+
+
+class Backend:
+    """What a SimulatorBackend that says nothing else has."""
+    SPECTATORS = ()  # the (name, source) of every spectator view it offers
+    spectators = actions = services = effort_groups = ()
+    initialization, distortion, grasped = {}, {}, {}
+    max_steps = stop = None
+    finalizes = False
+    joint_velocities = True
+    camera_rate_hz = CAMERA_RATE_HZ
+
+    @property
+    def time_s(self):
+        return self.steps * self.period
+
+    def measures(self):
+        return {}
+
+    def configure_spectators(self, width=960, height=720, views=None):
+        self.spectators = tuple(SpectatorView(name, source, width, height) for name, source in self.SPECTATORS
+                                if views is None or name in views)

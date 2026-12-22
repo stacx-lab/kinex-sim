@@ -56,12 +56,12 @@ class Devices:
         if camera not in self._frames:
             sensor = self._sensor(camera)
             observation, _ = sensor.get_obs()
-            rgb, depth = observation["rgb"], observation["depth_linear"]
+            rgb, depth = observation["rgb"], values(observation["depth_linear"])
             rgb = rgb.detach().cpu().numpy() if hasattr(rgb, "detach") else np.asarray(rgb)
             shape = (sensor.image_height, sensor.image_width)
-            if rgb.dtype != np.uint8 or rgb.shape[:2] != shape or values(depth).shape != shape:
+            if rgb.dtype != np.uint8 or rgb.shape[:2] != shape or depth.shape != shape:
                 raise RuntimeError(f"{camera} produced no valid RGB-D frame")
-            self._frames[camera] = (np.ascontiguousarray(rgb[..., :3]), values(depth).astype(np.float32))
+            self._frames[camera] = (np.ascontiguousarray(rgb[..., :3]), depth.astype(np.float32))
         return self._frames[camera]
 
     def render(self, camera):

@@ -5,7 +5,7 @@ import time
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CameraInfo, Image
 
-from kinex_sim.core.devices import SampleSchedule, camera_rate
+from kinex_sim.core.devices import SampleSchedule
 from . import conversions as conv
 from .devices import STREAM_QOS, Camera
 
@@ -20,7 +20,7 @@ def stamp_ns(stamp):
 
 
 class Spectator:
-    """The owner thread renders; a timer publishes the latest frame so reliable writes never block physics."""
+    """The owner thread renders; the executor publishes the latest frame so reliable writes never block physics."""
 
     def __init__(self, node, view):
         self.view, self.frame = view, f'spectator_{view.name}'
@@ -28,7 +28,7 @@ class Spectator:
         self.info = node.create_publisher(CameraInfo, f'world/spectator/{view.name}/camera_info', STREAM_QOS)
         self._lock = threading.Lock()
         self._pending = None
-        node.create_timer(.005, self._flush)
+        self._ready = node.create_guard_condition(self._flush)
 
     def submit(self, stamp, sim, rgb):
         info = conv.camera_info(stamp, self.frame, self.view.width, self.view.height,
@@ -36,6 +36,7 @@ class Spectator:
         image = conv.image(stamp, self.frame, rgb)
         with self._lock:
             self._pending = (info, image)
+        self._ready.trigger()
 
     def _flush(self):
         with self._lock:
@@ -52,7 +53,7 @@ class ObservationPublisher:
     def __init__(self, node, spectator_rate_hz, sync=False):
         self.node, self.sim = node, node.sim
         self.clock = node.create_publisher(Clock, '/clock', STREAM_QOS)
-        self.cameras = SampleSchedule(camera_rate(self.sim))
+        self.cameras = SampleSchedule(self.sim.camera_rate_hz)
         self.spectator_schedule = SampleSchedule(spectator_rate_hz)
         self.spectators = [Spectator(node, view) for view in self.sim.spectators]
         self.sync = bool(sync and self.spectators)
