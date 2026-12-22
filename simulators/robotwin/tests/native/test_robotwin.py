@@ -11,7 +11,7 @@ import yaml
 
 from kinex_sim.catalog import resolve, tasks
 from kinex_sim.catalog.robots import setup
-from robotwin_adapter.backend import RoboTwinSim
+from robotwin_adapter.backend import RoboTwinSim, in_runtime
 
 SEEDS = {t["native_task"]: t.get("seed", 0) for t in tasks(name="robotwin").values()}
 SELECTED = list(SEEDS) if os.environ.get("KINEX_SIM_ALL_TASKS") else ["handover_block", "shake_bottle"]
@@ -96,6 +96,18 @@ def test_reset_is_seeded_bounded_and_failures_keep_the_episode(sim, monkeypatch)
             sim.reset("handover_block", 4)
     assert sim.env is previous and sim.steps == 0
     np.testing.assert_allclose(first, physics(sim), atol=1e-6)
+
+
+def test_a_failed_expert_leaves_only_an_instruction_without_placeholders():
+    """handover_block has one such instruction; lift_pot has none, so its episode refuses to start."""
+    sim = RoboTwinSim()
+    sim.expert_error = "ValueError: no grasp"
+    with in_runtime() as root:
+        def drawn(task):
+            return sim._instruction(root, {"task_name": task, "eval_instruction": "seen"}, {"info": {}}, 100000)
+        assert drawn("handover_block").startswith("Grab the red block")
+        with pytest.raises(RuntimeError, match="lift_pot native seed 100000: .*ValueError: no grasp"):
+            drawn("lift_pot")
 
 
 @pytest.mark.parametrize("task", SELECTED)

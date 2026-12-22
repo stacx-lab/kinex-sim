@@ -118,6 +118,12 @@ from kinex_sim.catalog import tasks  # noqa: E402
 from kinex_sim.catalog.robots import setup  # noqa: E402
 
 
+def test_the_catalog_step_limit_is_upstreams_evaluation_horizon():
+    from abc_minimal.config import SimEvalConfig
+    horizon = SimEvalConfig.num_chunks * SimEvalConfig.execute_chunk_dim
+    assert {entry['max_steps'] for entry in tasks(name='abc').values()} == {horizon}
+
+
 @pytest.mark.parametrize('task', [entry['native_task'] for entry in tasks(name='abc').values()])
 def test_catalog_assets_load_and_step(task):
     """Check real XML/mesh references, beyond the preparation marker inventory."""

@@ -263,6 +263,10 @@ def test_two_arms_move_in_the_same_steps_and_are_told_when_they_would_meet():
     crossed = station.arms.call("left_arm/plan", {"pose": station.pose("left", (.0, -.2, .85), 90, 0),
                                                  "other": {"pose": station.pose("right", (.0, -.2, .85), 90, 0)}})
     assert "come within" in crossed["clash"]
+    # Only a plan takes the other arm's goal.
+    station.arms.start("left_arm/move", {"pose": left, "other": {"pose": right}})
+    refused = station.arms.goals["left_arm/move"]["result"]
+    assert refused["stop_reason"] == "invalid" and "not ['other', 'pose']" in refused["message"]
     # One arm stopping early stops the other that moves together with it.
     station = Station()
     for side, x in (("left", -.2), ("right", .2)):
