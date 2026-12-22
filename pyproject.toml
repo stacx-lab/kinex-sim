@@ -15,7 +15,7 @@ dependencies = ["PyYAML>=6,<7"]
 runtime = ["numpy"]
 # The CLI (tools/bootstrap.sh): setup runs simulators' workspace hooks, which compute profiles with NumPy and SciPy.
 cli = ["numpy", "scipy"]
-dev = ["numpy", "pytest", "ruff"]
+dev = ["numpy", "scipy", "pytest", "ruff"]
 
 [project.scripts]
 kinex-sim = "kinex_sim.cli.main:main"
@@ -28,14 +28,13 @@ version = { file = "VERSION" }
 where = ["src"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests/unit", "simulators/abc/tests/unit", "simulators/libero/tests/unit",
-             "simulators/robotwin/tests/unit", "simulators/robodojo/tests/unit",
-             "simulators/robocasa/tests/unit", "simulators/behavior/tests/unit",
-             "simulators/handson/tests/unit", "simulators/bidex/tests/unit"]
+testpaths = ["tests/unit", "simulators/*/tests/unit"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Skills and libraries distilled from rollouts ship as they were written.
+extend-exclude = ["simulators/*/*_adapter/configurations/v1[04]/workspace"]
 
 [tool.ruff.lint]
 select = ["E4", "E7", "E9", "F"]

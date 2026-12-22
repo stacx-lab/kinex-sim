@@ -51,7 +51,9 @@ def test_arm_target_validates_replaces_and_stops(tmp_path):
     graph = Graph(tmp_path)
     try:
         states, publisher, stop = endpoints(graph, 'axes', 'joint_target', JointTrajectory)
-        position = lambda: [dict(zip(states[-1].name, states[-1].position))[name] for name in ('slide', 'rotate')]
+
+        def position():
+            return [dict(zip(states[-1].name, states[-1].position))[name] for name in ('slide', 'rotate')]
         send(graph, publisher, trajectory([.2, .1]))
         assert graph.wait(1.5).success
         graph.until(lambda: position() == pytest.approx([.2, .1]))
@@ -95,7 +97,9 @@ def test_pose_target_moves_the_tip_validates_and_stops(tmp_path):
         palms = []
         graph.node.create_subscription(MultiDOFJointState, 'reach/pose_state', palms.append, STREAM_QOS)
         states, publisher, stop = endpoints(graph, 'reach', 'pose_target', MultiDOFJointTrajectory)
-        position = lambda: list(states[-1].position)
+
+        def position():
+            return list(states[-1].position)
         assert graph.wait(.3).success
         graph.spin(.1)
         assert position() == pytest.approx([.5, -.5])  # uncommanded, the simulator holds the arm
