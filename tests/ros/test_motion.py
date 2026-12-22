@@ -247,6 +247,9 @@ def test_gripper_target_persists_and_stop_keeps_it(tmp_path):
     graph = Graph(tmp_path)
     try:
         states, publisher, stop = endpoints(graph, 'finger', 'target', Float64)
+        subscriptions = graph.node.get_subscriptions_info_by_topic('/finger/target')
+        assert {sub.node_name for sub in subscriptions} == {'world'}
+        assert states[-1].name == ['finger']
         send(graph, publisher, Float64(data=-1.))
         assert graph.wait(.1).success
         graph.until(lambda: states[-1].position[0] == -1.)

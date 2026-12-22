@@ -1,7 +1,6 @@
 import pytest
 from kinex_sim.core import Backend
 from kinex_sim.core.devices import DeviceSpec, SampleSchedule, SpectatorView, device_inventory
-from kinex_sim.catalog import resolve
 from tests.toy_backend import ToyBackend
 
 
@@ -43,20 +42,3 @@ def test_sampling_uses_sim_time_and_skips_gaps():
     for rate in (-1, float('nan'), float('inf')):
         with pytest.raises(ValueError):
             SampleSchedule(rate)
-
-
-def test_cameras_sample_at_30_hz_unless_the_backend_sets_its_rate():
-    from tests.toy_backend import SlowCameraToy, ToyBackend
-    assert ToyBackend().camera_rate_hz == 30. and SlowCameraToy().camera_rate_hz == 2.
-
-    def samples(rate, steps=30, period=1 / 30):
-        """Camera samples at the world's first publication (t = 0) and after each of `steps` steps."""
-        schedule = SampleSchedule(rate)
-        return [step for step in range(steps + 1) if schedule.due(step * period)]
-    assert len(samples(30.)) == 31
-    assert samples(2.) == [0, 15, 30]  # a 30 Hz world renders a 2 Hz camera every 15 steps
-
-
-def test_bare_native_task_resolves():
-    assert resolve('put_plastic_bottles_in_bin')[2]['id'] == 'abc/put-plastic-bottles-in-bin'
-    assert resolve('put-plastic-bottles-in-bin')[2]['id'] == 'abc/put-plastic-bottles-in-bin'

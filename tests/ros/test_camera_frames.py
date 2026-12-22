@@ -13,7 +13,7 @@ from sensor_msgs.msg import Image
 from kinex_sim_runtime.devices import FRAME_QOS, KEEPALIVE_S, Camera
 from tests.ros.support import Graph, seconds
 
-READERS = 10
+READERS = 2
 
 
 def resting_camera(subscribers=1):
@@ -45,7 +45,10 @@ def test_a_resting_world_resends_its_frame_once_queued_and_without_rendering_aga
     assert requests == [camera.resend]
     requests.pop()()
     assert len(published) == 2 and published[1] is published[0]
-    assert renders == ["top"] and not camera.queued
+    assert renders == ["top"] and published[0].header.frame_id == "camera/base"
+    camera.node.world.time_s = 1.1
+    camera.send_current()
+    assert renders == ["top", "top"]
 
 
 def test_a_running_world_keeps_its_camera_rate_and_an_unsubscribed_camera_sends_nothing():

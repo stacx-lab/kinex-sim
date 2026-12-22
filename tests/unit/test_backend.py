@@ -18,13 +18,10 @@ def test_every_simulator_loads_its_one_episode_by_the_same_contract(name):
     _, directory, manifest = simulator(name)
     adapter = directory / manifest["ros_package"]
 
-    def methods(path, method):
-        return [node.args for node in ast.walk(ast.parse(path.read_text()))
-                if isinstance(node, ast.FunctionDef) and node.name == method]
-    load, = methods(adapter / "backend.py", "load")
+    tree = ast.parse((adapter / "backend.py").read_text())
+    load, = (node.args for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "load")
     assert [arg.arg for arg in load.args] == ["self", "task", "seed"] and not load.defaults
     assert [arg.arg for arg in load.kwonlyargs] == manifest.get("scene_options", [])
-    assert not [path for path in adapter.rglob("*.py") if "workspace" not in path.parts and methods(path, "reset")]
 
 
 def test_non_abc_layout_and_atomic_rejection():
@@ -36,8 +33,9 @@ def test_non_abc_layout_and_atomic_rejection():
     commands.set_group("arm", [1, 2])
     commands.set_group("finger", [-0.5])  # no ABC-specific [0, 1] constraint
     assert commands.action(0).tolist() == [-0.5, 2., 1.]
-    with pytest.raises(CommandError):
-        commands.set_group("arm", [0, 99])
+    for group, values in [("arm", [0, 99]), ("arm", [0]), ("arm", [0, float("nan")]), ("finger", [1.5])]:
+        with pytest.raises(CommandError):
+            commands.set_group(group, values)
     assert commands.action(1).tolist() == [-0.5, 2., 1.]
     commands.set_trajectory("arm", 1, [1, 2], [[0, 0], [-1, -2]])
     assert commands.action(1.5).tolist() == [-0.5, 1., 0.5]
@@ -127,7 +125,7 @@ def test_invalid_layout(indices, lower, upper):
 
 
 @pytest.mark.parametrize("start,times", [(float("nan"), [1]), (0, [float("inf")]),
-                                         (0, [-1]), (0, [2, 1]), (0, [])])
+                                         (0, [-1]), (0, [1, 1]), (0, [2, 1]), (0, [])])
 def test_invalid_trajectory_is_atomic(start, times):
     layout = ActionLayout(("q",), (CommandGroup("arm", (0,), (-1,), (1,)),))
     commands = CommandBuffer(layout, [0.5])

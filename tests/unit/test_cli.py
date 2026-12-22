@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_catalog_aliases_and_cli_json(capsys):
     _, _, default = resolve("abc", ROOT)
     assert default["id"] == "abc/put-plastic-bottles-in-bin"
-    assert resolve(default["id"], ROOT)[2] == default
+    for alias in (default["id"], "put-plastic-bottles-in-bin", "put_plastic_bottles_in_bin"):
+        assert resolve(alias, ROOT)[2] == default
     assert resolve("abc", ROOT, "put_plastic_bottles_in_bin")[2] == default
     assert main(["tasks", "list", "--project", str(ROOT), "--simulator", "abc", "--json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -181,7 +182,7 @@ def test_invalid_flags_fail_before_launch():
         assert error.value.code == 2
 
 
-def test_scene_options_are_those_the_simulator_declares(capsys):
+def test_scene_options_are_those_the_simulator_declares():
     from kinex_sim.catalog import simulator
     robocasa, abc = (simulator(name, ROOT)[2] for name in ("robocasa", "abc"))
     assert api.scene_argument(robocasa, {}) is None
@@ -189,28 +190,27 @@ def test_scene_options_are_those_the_simulator_declares(capsys):
         'scene:={"layout_id":3,"split":"target","style_id":7}')
     with pytest.raises(ValueError, match=r"abc takes no --layout-id \(its scene options: none\)"):
         api.scene_argument(abc, {"layout_id": 3})
-    # Refused before preparation is checked or a run is created.
-    before = set((ROOT / ".cache/kinex-sim/runs").glob("*/run.json"))
-    assert main(["launch", "abc", "--style-id", "2", "--project", str(ROOT), "--json"]) == 1
-    assert "abc takes no --style-id" in json.loads(capsys.readouterr().out)["error"]
-    assert set((ROOT / ".cache/kinex-sim/runs").glob("*/run.json")) == before
 
 
-def test_configurations_are_those_the_simulator_declares(capsys):
+def test_configurations_are_those_the_simulator_declares():
     from kinex_sim.catalog import check_configuration, simulator
     robodojo, abc = (simulator(name, ROOT)[2] for name in ("robodojo", "abc"))
     assert check_configuration(robodojo, None) is None and check_configuration(robodojo, "depth") == "depth"
     # default names every simulator's standard devices, as no configuration does; RoboDojo's are also basic by name.
     assert check_configuration(robodojo, "default") is None and check_configuration(abc, "default") is None
-    assert check_configuration(robodojo, "basic") == "basic"
+    assert check_configuration(robodojo, "basic") == "basic" and check_configuration(abc, "basic") is None
     with pytest.raises(ValueError, match=r"robodojo has no configuration 'goals' \(its configurations: basic, depth, hexashell, v10\)"):
         check_configuration(robodojo, "goals")
-    # Refused before preparation is checked or a run is created.
-    before = set((ROOT / ".cache/kinex-sim/runs").glob("*/run.json"))
-    assert main(["launch", "abc", "--config", "depth", "--project", str(ROOT), "--json"]) == 1
-    assert "abc has no configuration 'depth' (its configurations: none)" in json.loads(
-        capsys.readouterr().out)["error"]
-    assert set((ROOT / ".cache/kinex-sim/runs").glob("*/run.json")) == before
+
+
+@pytest.mark.parametrize("option, value, message", [
+    ("--style-id", "2", "abc takes no --style-id"),
+    ("--config", "depth", "abc has no configuration 'depth'"),
+])
+def test_unsupported_options_fail_before_launch(capsys, monkeypatch, option, value, message):
+    monkeypatch.setattr(api, "doctor", lambda *a, **kw: pytest.fail("checked readiness before validating options"))
+    assert main(["launch", "abc", option, value, "--project", str(ROOT), "--json"]) == 1
+    assert message in json.loads(capsys.readouterr().out)["error"]
 
 
 def test_preparation_cannot_modify_a_running_environment(tmp_path):
@@ -240,13 +240,14 @@ def test_a_catalog_step_limit_is_a_positive_integer(tmp_path):
             tasks(tmp_path)
 
 
-@pytest.mark.parametrize("mode,limit", [("stepped", "max_steps:=900"), ("realtime", None), (None, None)])
-def test_a_stepped_launch_takes_the_catalog_step_limit(mode, limit):
-    """A stepped run ends at its task's catalog max_steps; a realtime run has no step limit."""
-    from kinex_sim.runs.api import launch_arguments
+def test_only_a_stepped_launch_with_a_catalog_limit_sets_max_steps():
     _, config, task = resolve("robocasa/close-blender-lid")
-    arguments = launch_arguments(config, task, {"execution_mode": mode}, recording=True)
-    assert [a for a in arguments if a.startswith("max_steps:=")] == ([limit] if limit else [])
-    # A task without an upstream horizon has no step limit even in a stepped run.
+
+    def limits(mode):
+        args = api.launch_arguments(config, task, {"execution_mode": mode})
+        return [arg for arg in args if arg.startswith("max_steps:=")]
+
+    assert limits("stepped") == ["max_steps:=900"]
+    assert limits("realtime") == limits(None) == []
     del task["max_steps"]
-    assert not [a for a in launch_arguments(config, task, {"execution_mode": "stepped"}) if a.startswith("max_steps")]
+    assert limits("stepped") == []

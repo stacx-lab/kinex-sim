@@ -15,7 +15,6 @@ def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig():
         assert task["id"] == "robotwin/" + task["native_task"].replace("_", "-") + "-aloha-agilex"
         assert (task["robot"], task["embodiment"], task["task_config"]) == (
             "robotwin/robotwin-aloha-agilex", "aloha-agilex", "demo_clean")
-        assert resolve(task["id"])[2] == task
     assert resolve("robotwin")[2]["id"] == "robotwin/handover-block-aloha-agilex"
 
 

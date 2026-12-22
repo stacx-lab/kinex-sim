@@ -1,7 +1,7 @@
 """Backend conformance and shared timing without ROS, MuJoCo or ABC."""
 from concurrent.futures import Future, ThreadPoolExecutor
 import contextlib
-from types import SimpleNamespace
+import json
 
 import pytest
 
@@ -10,9 +10,6 @@ from kinex_sim.core.worker import WorkerError, WorkerLost
 from tests.toy_backend import PairPoseToy, ToyBackend
 from kinex_sim.runtime.waits import ENDED
 from kinex_sim.runtime.world import WorldRuntime
-
-
-
 
 
 def world(mode="stepped", max_steps=None, backend=ToyBackend, task="toy", early_stop=False, **kwargs):
@@ -24,15 +21,10 @@ def world(mode="stepped", max_steps=None, backend=ToyBackend, task="toy", early_
 
 
 def wait(runtime, duration):
-    """Admit a world wait of duration on the owner thread; the future completes with its result and how long it
-    waited as waited_s."""
+    """Queue a wait and forward either its reply or the admission error."""
     result = Future()
-
-    def admit():
-        start = runtime.time_s
-        runtime.wait(duration, lambda done: result.set_result(SimpleNamespace(
-            **vars(done), waited_s=done.time_s - start)))
-    runtime.submit(admit).add_done_callback(lambda admitted: admitted.exception() and result.set_exception(admitted.exception()))
+    admitted = runtime.submit(lambda: runtime.wait(duration, result.set_result))
+    admitted.add_done_callback(lambda f: f.exception() and result.set_exception(f.exception()))
     return result
 
 
@@ -65,8 +57,9 @@ def test_zero_rounding_and_sequential_waits():
     runtime, published = world()
     zero = wait(runtime, 0.)  # nothing left to wait for: an observation barrier
     runtime.drain()
-    assert zero.result().success and zero.result().waited_s == 0 and runtime.steps == 0
+    assert zero.result().success and zero.result().time_s == 0 and runtime.steps == 0
     first = wait(runtime, 0.21)
+    first.add_done_callback(lambda _: published.append("completed"))
     second = wait(runtime, 0.1)
     runtime.drain()
     with pytest.raises(ValueError, match="sequential"):
@@ -75,8 +68,8 @@ def test_zero_rounding_and_sequential_waits():
     runtime.tick()
     assert not first.done()
     runtime.tick()
-    assert first.result().waited_s == pytest.approx(.3)
-    assert published[-1] == 3  # completion follows observation publication
+    assert first.result().time_s == pytest.approx(.3)
+    assert published == [1, 2, 3, "completed"]
     assert not runtime.tick()
 
 
@@ -88,14 +81,6 @@ def test_a_wait_computed_from_the_worlds_own_time_is_due_on_its_step():
         runtime.wait(tick * .1 - runtime.time_s, done.set_result)
         finish(runtime)
         assert done.result().success and runtime.steps == tick
-
-
-def test_wait_completion_after_publication():
-    runtime, published = world()
-    future = wait(runtime, .1)
-    future.add_done_callback(lambda _: published.append("completed"))
-    finish(runtime)
-    assert published == [1, "completed"]
 
 
 def test_terminal_tick_completes_a_due_wait_and_fails_an_unfinished_one():
@@ -117,40 +102,29 @@ def test_terminal_tick_completes_a_due_wait_and_fails_an_unfinished_one():
     runtime, _ = world(max_steps=2)
     late = wait(runtime, .3)
     finish(runtime)
-    assert not late.result().success and late.result().waited_s == pytest.approx(.2)
+    assert not late.result().success and late.result().time_s == pytest.approx(.2)
     assert late.result().message == ENDED
 
 
-@pytest.mark.parametrize("task, early_stop, max_steps, end_step", [
-    ("succeeds", True, 5, 2),
-    ("succeeds", True, 2, 2),  # its first success on the limit's own step
-    ("succeeds", False, 3, 3),  # a run without early stop goes on after success
-    ("stumbles", True, 5, 2),  # a stop of the backend's own
-    ("stumbles", False, 3, 3),
+@pytest.mark.parametrize("task, early_stop, limit, reason, cause, first_success", [
+    ("succeeds", True, 4, "success", None, 2),
+    ("succeeds", True, 2, "success", None, 2),  # success on the last step
+    ("succeeds", False, 4, "timeout", None, 2),
+    ("stumbles", True, 4, "failure", "toy_stumbled", None),
+    ("stumbles", False, 4, "timeout", None, None),
 ])
-def test_a_wait_reply_says_only_that_the_episode_ended(task, early_stop, max_steps, end_step):
-    runtime, _ = world(max_steps=max_steps, task=task, early_stop=early_stop)
+def test_only_the_record_says_why_an_episode_ended(tmp_path, monkeypatch, task, early_stop, limit,
+                                                  reason, cause, first_success):
+    monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
+    runtime, _ = world(max_steps=limit, task=task, early_stop=early_stop)
     pending = wait(runtime, 1.)
     finish(runtime)
-    assert runtime.steps == end_step
     assert not pending.result().success and pending.result().message == ENDED
-
-
-@pytest.mark.parametrize("task, early_stop, reason, cause, first_success_step", [
-    ("succeeds", True, "success", None, 2),
-    ("succeeds", False, "timeout", None, 2),  # the step at which an early-stop run would have ended
-    ("stumbles", True, "failure", "toy_stumbled", None),
-    ("stumbles", False, "timeout", None, None),
-])
-def test_records_say_why_the_episode_ended(tmp_path, monkeypatch, task, early_stop, reason, cause, first_success_step):
-    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
-    runtime, _ = world(max_steps=4, task=task, early_stop=early_stop)
-    wait(runtime, 1.)
-    finish(runtime)
     runtime.close()
     outcome, = records(tmp_path)
-    assert (outcome['reason'], outcome.get('cause'), outcome['first_success_step'], outcome['early_stop']) == (
-        reason, cause, first_success_step, early_stop)
+    assert outcome["done"] and outcome["step"] == (2 if early_stop else limit)
+    assert (outcome["reason"], outcome.get("cause"), outcome["first_success_step"], outcome["early_stop"]) == (
+        reason, cause, first_success, early_stop)
 
 
 class FinalizedToy(ToyBackend):
@@ -168,18 +142,15 @@ def test_a_stopped_episode_gets_the_backends_final_check(tmp_path, monkeypatch, 
     runtime, _ = world(max_steps=2 if stopped_at_end else None, backend=backend)
     wait(runtime, 1. if stopped_at_end else .05)
     finish(runtime)
+    assert (tmp_path / 'episode-results.jsonl').exists() == stopped_at_end
     runtime.close()
-    outcome, = records(tmp_path)
+    outcome, = records(tmp_path)  # closing an ended episode must not append a second record
+    assert (outcome['done'], outcome['step'], outcome['seed']) == (stopped_at_end, 2 if stopped_at_end else 1, 0)
     # Only an episode stopped before it ended is checked, by a backend that has a final check; one that ended keeps
     # its own verdict.
     checked = backend is FinalizedToy and not stopped_at_end
     assert (outcome['final_checked'], outcome['success'], outcome['reason']) == (
         checked, checked, 'timeout' if stopped_at_end else 'stopped')
-
-
-def replied(runtime, duration):
-    """A world wait as the world node admits it: its reply names the commands refused since the previous one."""
-    return wait(runtime, duration)
 
 
 def refuse(runtime, endpoint, reason, times=1):
@@ -189,23 +160,23 @@ def refuse(runtime, endpoint, reason, times=1):
 
 def test_a_wait_reply_names_the_commands_refused_since_the_previous_reply():
     runtime, _ = world()
-    plain = replied(runtime, 0.)
+    plain = wait(runtime, 0.)
     refuse(runtime, "/arm/joint_target", "arm_joint1=9.0000 outside [-1.0000, 1.0000]", times=2)
     refuse(runtime, "/finger/target", "finger target has non-finite values")
-    named = replied(runtime, .1)
+    named = wait(runtime, .1)
     finish(runtime)
     assert plain.result().message == "ok"
     # Refusals not yet reported end a wait at once, before it steps: waited 0 s, nothing charged.
-    assert not named.result().success and (named.result().waited_s, runtime.time_s) == (0., 0.)
+    assert not named.result().success and (named.result().time_s, runtime.time_s) == (0., 0.)
     assert named.result().message == (
         "ended early by a refused command; refused since the previous wait reply: /arm/joint_target: "
         "arm_joint1=9.0000 outside [-1.0000, 1.0000] (2 commands); /finger/target: finger target has non-finite values")
-    again = replied(runtime, 0.)
+    again = wait(runtime, 0.)
     runtime.drain()
     assert again.result().message == "ok"  # named once
     for kind in range(7):
         refuse(runtime, f"/device{kind}/target", "device target has non-finite values", times=kind + 1)
-    many = replied(runtime, 0.)
+    many = wait(runtime, 0.)
     runtime.drain()
     message = many.result().message
     assert "/device4/target" in message and "/device5/target" not in message
@@ -232,7 +203,7 @@ def test_only_a_stepped_world_has_an_episode_budget():
 
 def test_a_refusal_ends_the_pending_wait_there():
     runtime, _ = world(max_steps=20)
-    pending = replied(runtime, 1.)
+    pending = wait(runtime, 1.)
     runtime.drain()
     runtime.tick()
     refuse(runtime, "/arm/joint_target", "trajectory start is in the past")
@@ -240,11 +211,11 @@ def test_a_refusal_ends_the_pending_wait_there():
     assert not pending.result().success and runtime.steps == 1 and not runtime.ended
     assert pending.result().message == ("ended early by a refused command; refused since the previous "
                                         "wait reply: /arm/joint_target: trajectory start is in the past")
-    assert (pending.result().time_s, pending.result().waited_s) == (pytest.approx(.1), pytest.approx(.1))
-    after = replied(runtime, .2)  # reported: the next wait runs its full duration
+    assert pending.result().time_s == pytest.approx(.1)
+    after = wait(runtime, .2)  # reported: the next wait runs its full duration
     finish(runtime)
     assert after.result().success and after.result().message == "ok" and runtime.steps == 3
-    stopped = replied(runtime, 1.)
+    stopped = wait(runtime, 1.)
     runtime.drain()
     runtime.close()
     assert stopped.result().message == "runtime stopped"  # no refusal: the stop ends it
@@ -256,7 +227,7 @@ def test_realtime_steps_on_without_waits_and_a_wait_adds_no_step():
     future = wait(runtime, .2)
     runtime.drain()
     assert runtime.tick() and not future.done() and runtime.tick()
-    assert future.result().waited_s == pytest.approx(.2) and runtime.steps == 4
+    assert future.result().time_s == pytest.approx(.4) and runtime.steps == 4
 
 
 def test_cross_thread_requests_and_owner_enforcement():
@@ -282,40 +253,12 @@ def test_shutdown_resolves_pending_and_fails_queued_requests():
     runtime.tick()
     queued = runtime.submit(lambda: None)
     runtime.close()
-    assert not admitted.result().success and admitted.result().waited_s == .1
+    assert not admitted.result().success and admitted.result().time_s == .1
     with pytest.raises(RuntimeError, match="stopped"):
         queued.result()
 
 
-def test_the_episode_is_recorded_once_when_it_ends(tmp_path, monkeypatch):
-    import json
-    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
-    runtime, _ = world(max_steps=1)
-    pending = wait(runtime, 1.)
-    runtime.drain()
-    assert runtime.tick()
-    assert not pending.result().success
-    assert not runtime.tick()
-    runtime.close()  # stopping a run whose episode has ended adds no second record
-    outcome, = [json.loads(line) for line in (tmp_path / 'episode-results.jsonl').read_text().splitlines()]
-    assert outcome['done'] and not outcome['success']
-    assert (outcome['reason'], outcome['step']) == ('timeout', 1)
-
-
-def test_stopping_records_the_open_episode(tmp_path, monkeypatch):
-    import json
-    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
-    runtime, _ = world()
-    wait(runtime, .2)
-    finish(runtime)
-    assert not (tmp_path / 'episode-results.jsonl').exists()
-    runtime.close()
-    outcome, = [json.loads(line) for line in (tmp_path / 'episode-results.jsonl').read_text().splitlines()]
-    assert (outcome['reason'], outcome['step'], outcome['seed'], outcome['done']) == ('stopped', 2, 0, False)
-
-
 def test_operator_judge_reads_results_without_ros(tmp_path, monkeypatch):
-    import json
     import os
     from kinex_sim.cli.main import main
     from kinex_sim.runs.api import judge
@@ -327,18 +270,6 @@ def test_operator_judge_reads_results_without_ros(tmp_path, monkeypatch):
     (tmp_path / 'episode-results.jsonl').write_text(json.dumps(outcome) + '\n')
     assert judge(str(run))['episodes'] == [outcome]
     assert main(['judge', str(run), '--json']) == 0
-
-
-def test_a_world_stopped_by_an_error_records_it(tmp_path, monkeypatch):
-    import json
-    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
-    runtime, _ = world()
-    pending = wait(runtime, 1.)
-    runtime.drain()
-    runtime.close(error="WorkerError: native worker exited (exit -9)")
-    assert pending.result().message == "runtime stopped"  # all a worker sees
-    outcome, = [json.loads(line) for line in (tmp_path / 'episode-results.jsonl').read_text().splitlines()]
-    assert (outcome['reason'], outcome['error']) == ('stopped', "WorkerError: native worker exited (exit -9)")
 
 
 class MeasuredToy(ToyBackend):
@@ -353,7 +284,6 @@ class MeasuredToy(ToyBackend):
 
 
 def records(folder):
-    import json
     return [json.loads(line) for line in (folder / 'episode-results.jsonl').read_text().splitlines()]
 
 
@@ -367,13 +297,16 @@ def test_records_add_a_backends_measures(tmp_path, monkeypatch):
     assert (outcome['reason'], outcome['progress'], runtime.sim.measured) == ('timeout', .25, 1)
 
 
-def test_a_world_stopped_by_an_error_records_no_measures(tmp_path, monkeypatch):
+def test_a_world_stopped_by_an_error_records_it_without_reading_measures(tmp_path, monkeypatch):
     monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
     runtime, _ = world(backend=MeasuredToy)
+    pending = wait(runtime, 1.)
+    runtime.drain()
     runtime.close(error="WorkerError: native worker exited (exit -9)")
+    assert pending.result().message == "runtime stopped"
     outcome, = records(tmp_path)
     assert 'progress' not in outcome and runtime.sim.measured == 0  # the error may have broken the backend
-    assert outcome['error'] == "WorkerError: native worker exited (exit -9)"
+    assert outcome['reason'] == 'stopped' and outcome['error'] == "WorkerError: native worker exited (exit -9)"
 
 
 def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_path, monkeypatch, capsys):
@@ -382,7 +315,7 @@ def test_a_step_that_fails_ends_the_episode_and_the_world_goes_on_answering(tmp_
     pending = wait(runtime, 1.)
     finish(runtime)
     assert runtime.steps == 1 and published == [1]  # the failed step publishes nothing
-    assert not pending.result().success and pending.result().waited_s == pytest.approx(.1)
+    assert not pending.result().success and pending.result().time_s == pytest.approx(.1)
     assert pending.result().message == ENDED
     zero, later = wait(runtime, 0.), wait(runtime, .1)
     runtime.drain()

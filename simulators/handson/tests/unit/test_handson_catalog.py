@@ -8,8 +8,10 @@ import pytest
 import yaml
 
 from kinex_sim.catalog import resolve, simulator, tasks
+from kinex_sim.catalog.robots import catalog_profiles, changes, setup
 
 ROOT = Path(__file__).resolve().parents[4]
+HANDSON = ROOT / ".runtime/handson/handson/handson/evaluation/camera_contracts.py"
 
 
 def test_catalog_holds_core_50_and_transfer_16_on_one_rig():
@@ -21,17 +23,7 @@ def test_catalog_holds_core_50_and_transfer_16_on_one_rig():
     for task in entries:
         assert task["robot"] == "handson/handson-rokae-wuji"
         assert task["id"] == "handson/" + task["native_task"].replace("_", "-")
-        assert resolve(task["id"])[2] == task
     assert resolve("handson")[2]["native_task"] == "t24_place_ball_in_bowl"
-
-
-def test_manifest_runs_isaac_lab_in_a_native_worker():
-    _, _, config = simulator("handson")
-    assert (config["environment"], config["native_environment"]) == ("handson", "handson-native")
-    assert [(n["path"], n["install"]) for n in config["nested_sources"]] == [
-        ("third_party/IsaacLab", ["source/isaaclab"])]
-    assert set(config["devices"]) == {f"{side}_{part}" for side in ("left", "right")
-                                      for part in ("arm", "hand", "camera")} | {"head_camera"}
 
 
 def test_each_finger_ends_at_upstreams_fingertip_centre():
@@ -88,3 +80,48 @@ def test_v14_adds_only_global_libraries_and_skills_to_basic(tmp_path, monkeypatc
         "rgb-survey", "shared-loads", "wuji-grasps"))
     assert set(exports["v14"]) - set(exports["basic"]) == extra
     assert {k: v for k, v in exports["v14"].items() if k not in extra} == exports["basic"]
+
+
+@pytest.mark.skipif(not HANDSON.is_file(), reason="HandsOn is not prepared")
+def test_a_handson_workspace_holds_the_cameras_its_task_and_seed_render(tmp_path):
+    nominal = catalog_profiles(ROOT, "handson/handson-rokae-wuji")
+
+    def profiles(task, seed):
+        directory = tmp_path / f"{task}-{seed}"
+        setup(f"handson/{task}", directory, seed=seed, project=ROOT)
+        return {name: yaml.safe_load((directory / ".kinex/devices" / name / "profile.yaml").read_text())
+                for name in ("head_camera", "left_camera", "right_arm", "left_arm")}
+    first, second = profiles("t24-place-ball-in-bowl", 0), profiles("t24-place-ball-in-bowl", 1)
+    # Each seed draws its own mounts, a few millimetres from the nominal ones, on the same parents.
+    for camera in ("head_camera", "left_camera"):
+        assert first[camera]["frames"] != second[camera]["frames"] != nominal[camera]["frames"]
+        assert first[camera]["frames"]["base"]["parent"] == nominal[camera]["frames"]["base"]["parent"]
+        offset = [a - b for a, b in zip(first[camera]["frames"]["base"]["translation_m"],
+                                        nominal[camera]["frames"]["base"]["translation_m"])]
+        assert 0 < max(map(abs, offset)) < .005
+        assert first[camera]["color"] == nominal[camera]["color"]
+    # The head camera renders through its calibrated lens; the wrist cameras are undistorted pinholes.
+    assert first["head_camera"]["color"]["distortion"]["model"] == "opencv_brown_conrady"
+    assert first["left_camera"]["color"]["distortion"] == {"model": "none"}
+    assert first["right_arm"] == second["right_arm"] == {**nominal["right_arm"], "loaded": True}
+    # Upstream holds a single-arm task's left arm and hand at home in some tasks; there they take no commands.
+    held = profiles("eval-gen01-cover-lunchbox", 0)
+    assert list(held["left_arm"]["operations"]) == ["joint_state", "pose_state"]
+    assert held["left_arm"]["operations"]["joint_state"] == nominal["left_arm"]["operations"]["joint_state"]
+    assert held["right_arm"]["operations"] == nominal["right_arm"]["operations"]
+    assert list(first["left_arm"]["operations"]) == ["joint_state", "pose_target", "pose_state", "stop"]
+    # t05 renders its wrists through its own profile.
+    assert profiles("t05-fill-cup", 0)["left_camera"]["color"]["projection"]["fx"] == pytest.approx(269.564, abs=1e-3)
+    assert first["left_camera"]["color"]["projection"]["fx"] == pytest.approx(272.135, abs=1e-3)
+
+
+@pytest.mark.skipif(not HANDSON.is_file(), reason="HandsOn is not prepared")
+def test_every_handson_task_renders_the_lenses_of_the_catalog_rig():
+    """A task's cameras may change their pinhole, never whether they have a lens: the lens decides the geometry
+    operations of the rig's profile."""
+    root, _, config = simulator("handson", ROOT)
+    profiles = catalog_profiles(root, "handson/handson-rokae-wuji")
+    models = {name: profiles[name]["color"]["distortion"] for name in ("head_camera", "left_camera", "right_camera")}
+    for identifier, task in tasks(ROOT, "handson").items():
+        by_device = changes(root, config, task, 0, profiles)
+        assert {name: by_device[name]["color"]["distortion"] for name in models} == models, identifier

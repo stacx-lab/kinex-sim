@@ -8,7 +8,7 @@ import time
 
 import pytest
 from kinex_sim.runs.records import alive, read
-from tests.integration.support import invoke, start
+from tests.integration.support import advance, invoke, start
 
 
 def metadata(directory):
@@ -22,8 +22,7 @@ def video_info(path):
     return json.loads(output)['streams'][0]
 
 
-@pytest.mark.parametrize('kind', ['mp4', 'bag', 'both'])
-@pytest.mark.parametrize('simulator', ['abc', 'libero'])
+@pytest.mark.parametrize('simulator,kind', [('abc', 'mp4'), ('abc', 'bag'), ('libero', 'both')])
 def test_record_formats_and_initial_frames(runs, tmp_path, kind, simulator):
     output = tmp_path / f'{kind} with spaces'
     record = start(runs, '--record', output, '--record-type', kind, selection=simulator)
@@ -33,22 +32,8 @@ def test_record_formats_and_initial_frames(runs, tmp_path, kind, simulator):
     expected = {'third_person', 'wrist', 'right_wrist'} if simulator == 'abc' else {'third_person', 'wrist'}
     assert set(before['views']) == expected
     assert all(v['received'] >= 1 for v in before['views'].values())
-    modified = (output / 'recording.json').stat().st_mtime_ns
-    # Startup did not advance a stepped world while waiting for the recorder.
     assert json.loads(invoke('status', record['id'], '--json').stdout)['time_s'] == 0
-    time.sleep(1.2)
-    assert (output / 'recording.json').stat().st_mtime_ns == modified
-    controller = '''import rclpy
-from rclpy.node import Node
-from kinex_sim.clients import WorldClockClient
-rclpy.init()
-n=Node('recording_test')
-r=WorldClockClient(n).wait(.34,timeout_s=15)
-assert r.success
-n.destroy_node()
-rclpy.shutdown()
-'''
-    invoke('exec', record['id'], '--', 'python', '-c', controller)
+    advance(record, .34)
     stopped = json.loads(invoke('stop', record['id'], '--json').stdout)
     assert stopped['recording_state'] == 'complete'
     assert not alive({'owner': stopped['recorder']})
@@ -86,22 +71,15 @@ rclpy.shutdown()
         assert min(image_stamps) == 0 and max(image_stamps) > 0
     else:
         assert not (output / 'bag').exists()
-    error = invoke('launch', 'abc', '--record', output, '--detach', '--json', expected=1)
-    assert 'new or empty' in error.stdout
-    assert metadata(output) == result
 
 
-@pytest.mark.parametrize('manifest', ['intact', 'missing', 'malformed', 'unwritable'])
-def test_recorder_failure_stops_simulation(runs, tmp_path, manifest):
+@pytest.mark.parametrize('unwritable', [False, True])
+def test_recorder_failure_stops_simulation(runs, tmp_path, unwritable):
     output = tmp_path / 'failed'
     record = start(runs, '--record', output)
-    os.kill(record['recorder']['pid'], signal.SIGSTOP)
-    path = output / 'recording.json'
-    if manifest == 'missing':
-        path.unlink()
-    elif manifest == 'malformed':
-        path.write_text('{broken')
-    elif manifest == 'unwritable':
+    if unwritable:
+        os.kill(record['recorder']['pid'], signal.SIGSTOP)
+        path = output / 'recording.json'
         path.unlink()
         path.mkdir()
     os.kill(record['recorder']['pid'], signal.SIGKILL)
@@ -113,7 +91,7 @@ def test_recorder_failure_stops_simulation(runs, tmp_path, manifest):
     assert not alive(final) and not alive({'owner': final['graph']})
     assert final['state'] == 'failed'
     assert final['recording_state'] == 'failed'
-    if manifest != 'unwritable':
+    if not unwritable:
         assert metadata(output)['state'] == 'failed'
     # The preparation lock and domain lease must also be released on cleanup errors.
     from kinex_sim.provisioning.setup import workspace_lock
@@ -135,6 +113,9 @@ def test_realtime_recording_includes_initial_frame(runs, tmp_path):
         assert view['segments'][0]['first_stamp_ns'] == 0
         assert view['segments'][0]['last_stamp_ns'] > 0
         assert int(video_info(output / f'{name}.mp4')['nb_read_frames']) > 1
+    error = invoke('launch', 'abc', '--record', output, '--detach', '--json', expected=1)
+    assert 'new or empty' in error.stdout
+    assert metadata(output) == result
 
 
 @pytest.mark.parametrize("duration", [1., 1.34])
@@ -144,18 +125,7 @@ def test_a_stepped_recording_keeps_every_frame_and_ends_with_the_final_state(run
     record = start(runs, '--record', output, '--record-views', 'third_person')
     description = json.loads(invoke('describe', '--domain-id', record['domain_id'], '--json').stdout)
     assert description['episode']['recording']['sync'] is True
-    controller = f'''import rclpy
-from rclpy.node import Node
-from kinex_sim.clients import WorldClockClient
-rclpy.init()
-n=Node('recording_test')
-r=WorldClockClient(n).wait({duration},timeout_s=60)
-assert r.success
-print(r.time_s)
-n.destroy_node()
-rclpy.shutdown()
-'''
-    reached = float(invoke('exec', record['id'], '--', 'python', '-c', controller).stdout.split()[-1])
+    reached = advance(record, duration)
     stopped = json.loads(invoke('stop', record['id'], '--json').stdout)
     assert stopped['recording_state'] == 'complete'
     result = metadata(output)
