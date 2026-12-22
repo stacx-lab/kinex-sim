@@ -30,6 +30,30 @@ def test_manifest_runs_in_process_with_hands_and_rgbd_cameras():
         **{f"{camera}_camera": "rgbd" for camera in ("head", "left", "right")}}
 
 
+def test_shared_textures_need_no_robocasa_adapter(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import sys
+
+    from kinex_sim.assets import AssetStore
+    from kinex_sim.assets.robocasa import url
+
+    monkeypatch.setitem(sys.modules, "robocasa_adapter.assets", None)
+    from bidex_adapter.assets import robocasa
+
+    seed = tmp_path / "seed/robocasa"
+    (seed / "textures").mkdir(parents=True)
+    (seed / "textures/wood").write_bytes(b"wood")
+    receipt = {"url": url("textures"),
+               "files": [{"path": "textures/wood", "sha256": hashlib.sha256(b"wood").hexdigest()}]}
+    (seed / "textures.json").write_text(json.dumps(receipt))
+    monkeypatch.setenv("KINEX_SIM_ASSET_SEED", str(seed.parent))
+    store = AssetStore(tmp_path / "store")
+    textures = robocasa(store, "textures")
+    assert (textures / "wood").read_bytes() == b"wood"
+    assert robocasa(store, "textures") == textures  # seed consumed, same cache
+
+
 def test_an_out_of_domain_workspace_moves_the_cameras_its_episode_moves(tmp_path):
     from pathlib import Path
     import numpy as np

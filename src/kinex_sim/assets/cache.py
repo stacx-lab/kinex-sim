@@ -94,6 +94,11 @@ def _publish(staging, destination, **receipt):
     staging.rename(destination)
 
 
+def url_key(url):
+    """Cache key for an archive published without an upstream checksum."""
+    return "url-" + hashlib.sha256(url.encode()).hexdigest()
+
+
 class AssetStore:
     def __init__(self, root=None):
         self.root = Path(root).resolve() if root is not None else asset_root()
@@ -157,7 +162,7 @@ class AssetStore:
                                      or any(c not in "0123456789abcdef" for c in checksum)):
             raise ValueError("asset checksum must be a lowercase SHA-256 digest")
         entries = [_relative(entry) for entry in contains]
-        key = checksum or "url-" + hashlib.sha256(url.encode()).hexdigest()
+        key = checksum or url_key(url)
         destination = parent / key
 
         def available():

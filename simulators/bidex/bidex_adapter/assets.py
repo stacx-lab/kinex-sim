@@ -11,11 +11,10 @@ import json
 from pathlib import Path
 import re
 import shlex
-import sys
 
 from kinex_sim.assets import AssetStore, link_asset
 from kinex_sim.assets.cache import sha256
-from kinex_sim.project import project_root
+from kinex_sim.assets.robocasa import ARCHIVES, package
 from kinex_sim.storage import write_json
 
 DATASET = ("https://huggingface.co/datasets/Robbyant-Research/BiDex-100/resolve/"
@@ -44,8 +43,6 @@ def mirror(source, destination, depth):
 
 def robocasa(store, name):
     """An archive as the robocasa simulator prepares it: its cache, a seed or a download."""
-    sys.path.append(str(project_root() / "simulators/robocasa"))
-    from robocasa_adapter.assets import ARCHIVES, package
     return package(store, name) / ARCHIVES[name][1]
 
 
