@@ -175,8 +175,8 @@ rejected, and `world/stop` (`std_srvs/srv/Trigger`) cancels the pending one. A r
 is one episode, of the task, seed and scene options it was launched with. There is no reset: to
 start over, stop the run and launch another. A stepped run's step limit is its task's
 `max_steps` in the simulator's task catalog (`simulators/<sim>/tasks.toml`), upstream's
-evaluation horizon, which `kinex-sim tasks list --json` lists before any launch; a task whose
-upstream has none, such as ABC's, has no limit. A realtime run has no step limit: world time
+evaluation horizon, which `kinex-sim tasks list --json` lists before any launch; a task without
+one has no limit. A realtime run has no step limit: world time
 passes whether or not anyone spends it. An episode ends at its step limit, if it
 has one, or when a simulator step fails. Launched with `--early-stop`, it also ends where
 its simulator's own evaluator ends one: at a success for every simulator, and at a task

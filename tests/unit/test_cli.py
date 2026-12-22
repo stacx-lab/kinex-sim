@@ -247,5 +247,5 @@ def test_a_stepped_launch_takes_the_catalog_step_limit(mode, limit):
     arguments = launch_arguments(config, task, {"execution_mode": mode}, recording=True)
     assert [a for a in arguments if a.startswith("max_steps:=")] == ([limit] if limit else [])
     # A task without an upstream horizon has no step limit even in a stepped run.
-    _, config, task = resolve("abc")
+    del task["max_steps"]
     assert not [a for a in launch_arguments(config, task, {"execution_mode": "stepped"}) if a.startswith("max_steps")]
