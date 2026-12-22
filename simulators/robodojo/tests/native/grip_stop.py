@@ -30,7 +30,7 @@ def like(template, value):
 
 
 sim = RoboDojoSim()
-sim.reset("pack_objects_into_box", 0)
+sim.load("pack_objects_into_box", 0)
 commands = CommandBuffer(sim.layout, sim.state()[0])
 step = lambda: sim.step(commands.action(sim.time_s))
 commands.set_group("left_gripper", [1.])

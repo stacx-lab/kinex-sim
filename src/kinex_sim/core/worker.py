@@ -5,6 +5,7 @@ owns every native call. Calls are sequential request/response pairs over a
 socket, so worker stdout and stderr stay free for native logging.
 """
 import dataclasses
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ from multiprocessing.connection import Connection
 
 import numpy as np
 
-# Attributes the world reads from a backend. Static ones change only on reset.
+# Attributes the world reads from a backend. Static ones change only on load.
 STATIC = ("default_task", "layout", "devices", "cameras", "period", "spectators", "camera_rate_hz", "distortion",
           "description", "initialization", "actions", "finalizes", "effort_groups", "services",
           "joint_velocities")
@@ -95,6 +96,7 @@ def python_path(simulator):
 class WorkerBackend:
     """Subclasses name their `simulator`; the native class defaults to its manifest's
     `native_backend` ("module:Class") and the interpreter to its `native_environment`.
+    The worker names the backend's public methods when it starts, and the proxy forwards each.
     """
 
     simulator = None
@@ -102,7 +104,8 @@ class WorkerBackend:
     close_timeout_s = 60.
 
     def __init__(self, *, max_steps=None, early_stop=False, python=None, env=None, **options):
-        self._cache, self._process, self._connection, self._unread = {}, None, None, False
+        self._methods, self._cache = (), {}
+        self._process, self._connection, self._unread = None, None, False
         if python is None:
             python, env = native_environment(self.simulator)
         env = dict(os.environ if env is None else env)
@@ -124,22 +127,18 @@ class WorkerBackend:
             child.close()
         self._connection = Connection(parent.detach())
         try:
-            self._call("__init__", max_steps=max_steps, early_stop=early_stop, **options)
+            self._methods = self._call("__init__", max_steps=max_steps, early_stop=early_stop, **options)
         except BaseException:
             self._kill()
             raise
 
     def __getattr__(self, name):
-        cache = self.__dict__.get("_cache", {})
-        if name in cache:
-            return cache[name]
+        if not name.startswith("_"):
+            if name in self._methods:
+                return partial(self._call, name)
+            if name in self._cache:
+                return self._cache[name]
         raise AttributeError(name)
-
-    def __setattr__(self, name, value):
-        if name.startswith("_"):
-            super().__setattr__(name, value)
-        else:
-            self._call("__setattr__", name, value)
 
     def _receive(self):
         status, payload, snapshot = decode(self._connection.recv())
@@ -169,58 +168,6 @@ class WorkerBackend:
         if kind in ERRORS:
             raise ERRORS[kind](message)
         raise WorkerError(f"native {kind}: {message}\n{trace}")
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        return self._call("configure_spectators", width, height, views)
-
-    def reset(self, task, seed, randomize=True, **scene):
-        return self._call("reset", task, seed, randomize, **scene)
-
-    def finalize(self):
-        return self._call("finalize")
-
-    def state(self):
-        return self._call("state")
-
-    def step(self, action, poses=None):
-        return self._call("step", action) if poses is None else self._call("step", action, poses)
-
-    def tip_pose(self, group):
-        return self._call("tip_pose", group)
-
-    def efforts(self):
-        return self._call("efforts")
-
-    def call(self, operation, request):
-        return self._call("call", operation, request)
-
-    def start(self, operation, goal):
-        return self._call("start", operation, goal)
-
-    def end(self, operation, reason):
-        return self._call("end", operation, reason)
-
-    def intrinsics(self, camera):
-        return self._call("intrinsics", camera)
-
-    def render(self, camera):
-        return self._call("render", camera)
-
-    def render_depth(self, camera):
-        return self._call("render_depth", camera)
-
-    def render_spectators(self):
-        return self._call("render_spectators")
-
-    def spectator_intrinsics(self, name):
-        return self._call("spectator_intrinsics", name)
-
-    def camera_pose(self, camera):
-        return self._call("camera_pose", camera)
-
-    def native(self, method, *args, **kwargs):
-        """Invoke another backend method in the worker, for tests and diagnostics."""
-        return self._call(method, *args, **kwargs)
 
     def close(self):
         if self._connection is None:

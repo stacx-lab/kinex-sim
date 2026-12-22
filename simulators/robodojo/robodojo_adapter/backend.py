@@ -17,8 +17,8 @@ class RoboDojoSim(ActionBackend, Environment):
         self._grasped = {device: (side, op.handler) for side, device, op in devices.operations("topic")
                          if op.name == "grasped"}
 
-    def reset(self, task, seed, randomize=True):
-        super().reset(task, seed, randomize)
+    def load(self, task, seed):
+        super().load(task, seed)
         factory = self.configuration.controller
         self.executor = factory(self) if factory else None
 

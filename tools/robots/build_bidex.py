@@ -35,7 +35,7 @@ def build(rig, task, place, orientations):
     from bidex.robots.registry import resolve_init_qpos
 
     sim = BiDexSim()
-    sim.reset(task, 0)
+    sim.load(task, 0)
     env, model, data = sim.env, sim.env.model, sim.env.data
     franka = env.robot_type == "dual_fr3v2_sharpa"
     robot = "dual Franka FR3v2" if franka else "Astribot S1"

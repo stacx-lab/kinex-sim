@@ -46,7 +46,7 @@ def gripper_urdf(model, side):
 
 def main():
     sim = AbcSim()
-    sim.reset(sim.default_task, 0, False)
+    sim.load(sim.default_task, 0)
     model, data = sim.env.model, sim.env.data
     mujoco.mj_forward(model, data)
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)

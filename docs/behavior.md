@@ -194,7 +194,7 @@ The spectators render with every step, and loading settles them at their start p
 16 renders; a spectator sample reads the latest frame.
 
 ```bash
-pixi run --frozen -e behavior-native smoke   # controls, cameras, reset, slicer and vacuum rules
+pixi run --frozen -e behavior-native smoke   # controls, cameras, episode, slicer and vacuum rules
 pixi run --frozen -e behavior test-ros
 kinex-sim demo behavior --timeout 1800
 ```

@@ -193,7 +193,6 @@ class Episode:
         if self.lights:
             self.lights.reset_from_current_state()
             self._show_lights()
-        self.instance = instance
 
     def base_pose(self):
         position, quaternion = self.robot.base_footprint_link.get_position_orientation()

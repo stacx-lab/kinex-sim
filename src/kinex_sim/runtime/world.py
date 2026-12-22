@@ -257,7 +257,7 @@ class WorldRuntime:
         result = self._outcome(reason)
         if cause is not None:
             result["cause"] = cause
-        if error is None and hasattr(type(self.sim), "measures"):
+        if error is None and hasattr(self.sim, "measures"):
             # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error records none, since the
             # error may have broken the backend; a measure that fails is the record's error.
             try:

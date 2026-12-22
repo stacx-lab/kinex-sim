@@ -44,7 +44,7 @@ def gripper_urdf(model, controller, fingers):
 
 def main():
     sim = RoboCasaSim(configuration="handcrafted")  # upstream's own controllers, whose OSC clip the goals' texts state
-    sim.reset(sim.default_task, 0)
+    sim.load(sim.default_task, 0)
     model, data, robot = sim.model, sim.data, sim.robot
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)
     body = {name: model.body(name).id for name in (

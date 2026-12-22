@@ -131,7 +131,7 @@ With `--record`, spectators `third_person`, `left_wrist` and `right_wrist` follo
 the head and wrist cameras at 960×720.
 
 ```bash
-pixi run --frozen -e robotwin smoke                      # native: timing, gripper, reset, rendering
+pixi run --frozen -e robotwin smoke                      # native: timing, gripper, episode, rendering
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # every task loads and steps (~35 min)
 pixi run --frozen -e robotwin test-ros
 kinex-sim demo robotwin

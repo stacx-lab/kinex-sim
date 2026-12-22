@@ -46,10 +46,6 @@ class Goals(ActionExecutor):
         self.torso_target = self.torso()
         self.torso_limits = tuple(float(v) for v in sim.model.jnt_range[torso.joint_index[0]])
 
-    def bind(self, sim):
-        """An accepted reset transfers the candidate kitchen to the live backend."""
-        self.sim = self.arm.sim = self.base.sim = sim
-
     # -- readings --------------------------------------------------------------------------------------------
     def tcp_pose(self):
         """The measured pose of gripper/tcp in arm/base, [x, y, z, qx, qy, qz, qw]."""

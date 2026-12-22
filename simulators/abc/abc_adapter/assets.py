@@ -55,7 +55,7 @@ def prepare(runtime, task, store=None):
 
 
 def require_assets(runtime, task, scene):
-    """Fail before constructing an environment; never download during a reset."""
+    """Fail before constructing an environment; never download during a load."""
     marker = runtime / ".asset_tasks.json"
     try:
         paths = json.loads(marker.read_text())[scene]

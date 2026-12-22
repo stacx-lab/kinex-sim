@@ -86,7 +86,7 @@ def targets(sim):
 
 def run_backend(path):
     sim = backend.RoboDojoSim(max_steps=limit or None, early_stop=True, configuration="basic")
-    sim.reset(task, seed)
+    sim.load(task, seed)
     trace, actions = [state(sim.env)], []
     for action in targets(sim):
         if sim.done:

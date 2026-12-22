@@ -249,7 +249,7 @@ Detailed instruction:
 
 `instruction` is always there; a simulator whose evaluator gives its policy more text adds it
 under its own name, such as RoboDojo's `detailed_instruction`. Each simulator's page says where
-its instruction comes from: the backend states it as `description` after its reset.
+its instruction comes from: the backend states it as `description` once loaded.
 
 A run is one episode; the world offers no reset, so starting over is the operator's:
 stop the run and launch another. An episode ending at a step limit, a failed simulator

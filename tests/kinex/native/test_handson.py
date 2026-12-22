@@ -29,15 +29,15 @@ CURL = [4, 6, 7, 8, 10, 11]  # index and middle finger flexion, in the hand's fi
 def sim():
     sim = Native(python=sys.executable, env=dict(os.environ), max_steps=150)
     sim.configure_spectators()
-    sim.reset(TASK, 0)
+    sim.load(TASK, 0)
     yield sim
     sim.close()
 
 
 def lifted(sim, side, height):
     """The measured palm pose in its arm base, height metres higher in the world."""
-    palm = np.asarray(sim.native("tip_pose", f"{side}_arm"), dtype=float)
-    rotation, _ = sim.native("link_pose", side, f"link0_{side}")
+    palm = np.asarray(sim.tip_pose(f"{side}_arm"), dtype=float)
+    rotation, _ = sim.link_pose(side, f"link0_{side}")
     palm[:3] += np.asarray(rotation).T @ [0., 0., height]
     return palm
 
@@ -55,19 +55,19 @@ def test_rig_matches_native_palms_fingers_and_cameras(tmp_path, sim):
         palms = {}
         for side, offset in SIDES:
             palms[side] = palm = rig.flange(f"{side}_arm", q[offset:offset + 7])
-            measured = sim.native("link_pose", side, f"{side}_palm_link")
+            measured = sim.link_pose(side, f"{side}_palm_link")
             np.testing.assert_allclose(palm[0], measured[0], atol=1e-4)
             np.testing.assert_allclose(palm[1], measured[1], atol=1e-4)
             # A pose target is the palm in the arm base, which Isaac places at the arm's profile mount.
-            in_world = compose(rig.mount(f"{side}_arm"), xyzq(list(sim.native("tip_pose", f"{side}_arm"))))
+            in_world = compose(rig.mount(f"{side}_arm"), xyzq(list(sim.tip_pose(f"{side}_arm"))))
             np.testing.assert_allclose(in_world[0], measured[0], atol=1e-4)
             np.testing.assert_allclose(in_world[1], measured[1], atol=1e-4)
             hand = compose(palm, rig.mount(f"{side}_hand"))
-            fingertips = sim.native("fingertips", side)  # upstream's own fingertip centres
+            fingertips = sim.fingertips(side)  # upstream's own fingertip centres
             for finger in range(1, 6):
                 link = f"{side}_finger{finger}_link4"
                 expected = compose(hand, rig.link(f"{side}_hand", q[offset + 7:offset + 27], link))
-                measured = sim.native("link_pose", side, link)
+                measured = sim.link_pose(side, link)
                 np.testing.assert_allclose(expected[0], measured[0], atol=1e-4)
                 np.testing.assert_allclose(expected[1], measured[1], atol=1e-4)
                 tip = f"{side}_finger{finger}_tip"

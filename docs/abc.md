@@ -132,7 +132,7 @@ canned food".
 
 | Setting | Default |
 |---|---|
-| Execution, seed, randomize | realtime, 0, true |
+| Execution, seed | realtime, 0 |
 | Maximum steps, early stop | 3540 stepped, none realtime; false |
 | Observation cameras | top, left, right; 640×480; 30 Hz while subscribed |
 | Spectators, with `--record` only | third_person, wrist, right_wrist; 960×720; 10 Hz |
