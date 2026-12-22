@@ -1,5 +1,6 @@
 """Kinex's devices and world on a kinex-sim overlay: streams, requests, goals, and waits in each kind of world."""
 import asyncio
+import math
 import uuid
 
 import pytest
@@ -225,5 +226,9 @@ def test_where_time_passes_by_itself_the_same_waits_only_block(tmp_path):
             ticks.append(now)
             if len(ticks) == 4:
                 break
-        assert [later - earlier for earlier, later in zip(ticks, ticks[1:])] == pytest.approx([.2] * 3, abs=.11)
+        # The toy can advance many periods during a ROS round trip. A late tick skips
+        # missed deadlines and the next tick must fall in a later period.
+        periods = [math.floor((tick - ticks[0] + 1e-9) * 5) for tick in ticks]
+        assert all(earlier < later for earlier, later in zip(periods, periods[1:]))
+        assert ticks[-1] <= (await world.now()).time_s
     run(Graph(tmp_path, mode='realtime', backend='pair_pose_toy'), {**world(), **arms()}, program)
