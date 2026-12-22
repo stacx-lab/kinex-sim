@@ -111,8 +111,10 @@ retimes each action with TOPP over a variable number of substeps; that timing is
 not reproduced, as in RoboEnv.
 
 The episode starts as upstream evaluation does: `setup_demo` for the native seed, the
-expert dry run (`play_once`, whose planning may fail without consequence), then
-`setup_demo` again in evaluation mode. It takes about a minute. Success is
+expert dry run (`play_once`), then `setup_demo` again in evaluation mode. It takes about
+a minute. The dry run need not solve the scene, but the instruction is drawn from its
+episode details: when none can be drawn, where upstream would give the bare task name, the
+launch fails with the expert's error. Success is
 upstream's `check_success`, evaluated on every substep from the first action on, as
 upstream's `take_action` does, and latched; the episode
 stepped step limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none. `--early-stop` ends the

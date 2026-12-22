@@ -47,6 +47,23 @@ def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
         assets.verify_seed(archive, "pack", 1, digest)(data / "pack")
 
 
+def test_an_episode_without_an_instruction_refuses_to_start(tmp_path, monkeypatch):
+    """Upstream's build_instruction answers the task name when it can draw none."""
+    import sys
+    from types import SimpleNamespace
+    from robotwin_adapter.backend import RoboTwinSim
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setitem(sys.modules, "eval_policy_xpolicylab", SimpleNamespace(
+        resolve_eval_instruction=lambda user, args: "seen",
+        build_instruction=lambda args, info, kind, count, seed: info["info"].get(kind, args["task_name"])))
+    sim, args = RoboTwinSim(), {"task_name": "lift_pot"}
+    sim.expert_error = "ValueError: no grasp"
+    # An expert that failed is no matter while an instruction can be drawn.
+    assert sim._instruction(tmp_path, args, {"info": {"seen": "Lift the pot."}}, 100000) == "Lift the pot."
+    with pytest.raises(RuntimeError, match="lift_pot native seed 100000: no instruction .*ValueError: no grasp"):
+        sim._instruction(tmp_path, args, {"info": {}}, 100000)
+
+
 def test_every_task_has_the_seeds_upstream_evaluates():
     """simulators/robotwin/seeds.json, from tools/robotwin_seeds.py: per task, the seeds upstream's evaluation runs
     for eval seed 0, in order, from its first candidate 100000; a launch's seed k is the k-th."""

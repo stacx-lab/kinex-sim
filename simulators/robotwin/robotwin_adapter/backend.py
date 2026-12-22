@@ -144,15 +144,9 @@ class RoboTwinSim(Devices):
                 self.expert_error = None
             except Exception as error:
                 self.expert_error = f"{type(error).__name__}: {error}"
-            self.expert_plan_success = bool(getattr(self.env, "plan_success", False))
             self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True,
                                  **{**deepcopy(args), "eval_mode": True})
-            # The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info.
-            if str(root / "scripts") not in sys.path:
-                sys.path.insert(0, str(root / "scripts"))
-            evaluation = importlib.import_module("eval_policy_xpolicylab")
-            self.description = {"instruction": evaluation.build_instruction(
-                args, episode_info, evaluation.resolve_eval_instruction({}, args), EVALUATION_EPISODES, native)}
+            self.description = {"instruction": self._instruction(root, args, episode_info, native)}
         # Device control records nothing through upstream's data-collection hook.
         self.env._take_picture = lambda: None
         scene_dt = float(self.env.scene.get_timestep())
@@ -170,6 +164,19 @@ class RoboTwinSim(Devices):
             for view in self.spectators:
                 self._open_spectator(view)
             self.render_spectators()
+
+    def _instruction(self, root, args, episode_info, native):
+        """The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info. Upstream
+        falls back to the task name when it can draw none; the episode refuses to start instead."""
+        if str(root / "scripts") not in sys.path:
+            sys.path.insert(0, str(root / "scripts"))
+        evaluation = importlib.import_module("eval_policy_xpolicylab")
+        instruction = evaluation.build_instruction(
+            args, episode_info, evaluation.resolve_eval_instruction({}, args), EVALUATION_EPISODES, native)
+        if instruction == args["task_name"]:
+            raise RuntimeError(f"{args['task_name']} native seed {native}: no instruction can be drawn "
+                               f"(expert dry run: {self.expert_error or 'no error'})")
+        return instruction
 
     @property
     def time_s(self):
