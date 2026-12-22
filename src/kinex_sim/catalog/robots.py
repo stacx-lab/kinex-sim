@@ -4,8 +4,9 @@ A simulator owns its rigs, plus a directory per device configuration in its adap
 Read fresh rig profiles, merge the selected configuration, then apply the task and
 seed hook to that result. Only workspace content is copied from the adapter.
 """
-from pathlib import Path
+from contextlib import ExitStack, contextmanager
 import json
+from pathlib import Path
 import shutil
 import tempfile
 
@@ -92,6 +93,43 @@ def changes(root, config, task, seed, profiles=None):
                 catalog_profiles(root, task["robot"]) if profiles is None else profiles)
 
 
+@contextmanager
+def _workspace_export(target, exported):
+    """Stage a complete export and publish it only after every file has been written."""
+    present = [name for name in exported if (target / name).exists() or (target / name).is_symlink()]
+    if present:
+        raise ValueError(f"workspace already contains {', '.join(present)}; export into a new directory")
+    config_file = (target / "kinex.json").resolve()
+    config_value = {}
+    if config_file.exists():
+        # Replacing a file only needs directory permissions. Respect read-only settings as well.
+        with config_file.open("r+") as stream:
+            config_value = json.load(stream)
+        if not isinstance(config_value, dict):
+            raise ValueError("kinex.json must contain a JSON object")
+    config_value.setdefault("python", {"provider": "ros-jazzy"})
+    target.parent.mkdir(parents=True, exist_ok=True)
+    existing = target.is_dir()
+    with tempfile.TemporaryDirectory(prefix=".kinex-export-", dir=target if existing else target.parent) as temporary:
+        staging = Path(temporary) / ".kinex"
+        staging.mkdir()
+        settings = staging / "kinex.json"
+        settings.write_text(json.dumps(config_value, indent=2) + "\n")
+        if config_file.exists():
+            shutil.copymode(config_file, settings)
+        yield staging
+        if not existing:
+            staging.rename(target)
+        else:
+            # Merge into a user's workspace. Leave their settings intact until all new paths are in place.
+            with ExitStack() as rollback:
+                for name in exported:
+                    (staging / name).rename(target / name)
+                    rollback.callback((target / name).rename, staging / name)
+                settings.replace(config_file)
+                rollback.pop_all()
+
+
 def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, configuration=None):
     """Export the devices and client files for the requested task, seed and configuration.
 
@@ -109,18 +147,12 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
     source = selected / "workspace"
     profiles = _profiles(rig, selected)
     apply(profiles, changes(root, config, task, seed, profiles), f"{config['name']}'s workspace hook")
-    exported = ["workspace.yaml", "devices", *(name for name in SHIPPED if (source / name).is_dir())]
+    shipped = [name for name in SHIPPED if (source / name).is_dir()]
     target = Path(directory or Path.cwd()).resolve() / ".kinex"
-    present = [name for name in exported if (target / name).exists()]
-    if present:
-        raise ValueError(f"workspace already contains {', '.join(present)}; export into a new directory")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".kinex-export-", dir=target.parent) as temporary:
-        staging = Path(temporary)
+    with _workspace_export(target, ("workspace.yaml", "devices", *shipped)) as staging:
         shutil.copy(rig / "workspace.yaml", staging)
-        for name in SHIPPED:
-            if (source / name).is_dir():
-                shutil.copytree(source / name, staging / name, ignore=IGNORED)
+        for name in shipped:
+            shutil.copytree(source / name, staging / name, ignore=IGNORED)
         for name, value in profiles.items():
             # A configuration can omit a device's model while sharing its rig.
             device = staging / "devices" / name
@@ -128,12 +160,5 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
             value["loaded"] = True
             value["runtime"] = {**value["runtime"], "domain_id": domain_id}
             (device / "profile.yaml").write_text(yaml_text(value))
-        target.mkdir(exist_ok=True)
-        for name in exported:
-            (staging / name).rename(target / name)
-    config_file = target / "kinex.json"
-    config_value = json.loads(config_file.read_text()) if config_file.exists() else {}
-    config_value.setdefault("python", {"provider": "ros-jazzy"})
-    config_file.write_text(json.dumps(config_value, indent=2) + "\n")
     return {"task": task["id"], "seed": seed, "configuration": configuration, "robot": identifier,
             "workspace": str(target), "loaded": True}

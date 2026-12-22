@@ -527,3 +527,44 @@ def test_setup_ships_the_content_of_the_standard_devices_or_of_the_configuration
         setup("toy/reach", tmp_path / "own", project=project)
     with pytest.raises(ValueError, match="toy has no configuration 'depth'"):
         setup("toy/reach", tmp_path / "other", project=project, configuration="depth")
+
+
+@pytest.mark.parametrize("invalid", ["{", "[]"])
+def test_setup_with_bad_config_leaves_the_workspace_retryable(tmp_path, invalid):
+    import json
+
+    target = tmp_path / ".kinex"
+    target.mkdir()
+    config = target / "kinex.json"
+    config.write_text(invalid)
+    with pytest.raises(ValueError):
+        setup("libero/libero-spatial-01", tmp_path)
+    assert list(target.iterdir()) == [config] and config.read_text() == invalid
+    config.write_text('{"custom": 1}')
+    setup("libero/libero-spatial-01", tmp_path)
+    assert json.loads(config.read_text()) == {"custom": 1, "python": {"provider": "ros-jazzy"}}
+
+
+@pytest.mark.parametrize("method, destination", [("rename", "devices"), ("replace", "kinex.json")])
+def test_setup_rolls_back_only_its_own_exports(tmp_path, monkeypatch, method, destination):
+    target = tmp_path / ".kinex"
+    target.mkdir()
+    config = target / "kinex.json"
+    config.write_text('{"custom": 2}')
+    own = target / "python"
+    own.mkdir()
+    move = getattr(Path, method)
+
+    def fail_during_export(path, dest):
+        if dest == target / destination:
+            assert (target / "workspace.yaml").is_file()
+            raise OSError("no space")
+        return move(path, dest)
+
+    with monkeypatch.context() as m:
+        m.setattr(Path, method, fail_during_export)
+        with pytest.raises(OSError, match="no space"):
+            setup("libero/libero-spatial-01", tmp_path)
+    assert set(target.iterdir()) == {config, own} and config.read_text() == '{"custom": 2}'
+    setup("libero/libero-spatial-01", tmp_path)
+    assert (target / "devices").is_dir() and own.is_dir()
