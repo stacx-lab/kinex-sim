@@ -4,7 +4,6 @@ Only the clean-background (demo_clean) scope is prepared; randomized background
 textures are excluded, as in RoboEnv. With KINEX_SIM_ASSET_SEED, an already
 extracted, verified RoboEnv cache is adopted instead of downloading.
 """
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import shlex
@@ -12,6 +11,7 @@ import zipfile
 import zlib
 
 from kinex_sim.assets import AssetStore, link_asset, seed_root
+from kinex_sim.assets.cache import sha256
 from kinex_sim.storage import write_json
 
 REVISION = "785feb15aa4a4f532395ad2b1d2be5f28cb561ad"
@@ -20,11 +20,6 @@ ARCHIVES = {
     "embodiments": (219859313, "6b87d7d55e106d8ff25917e0538eb1e177fc549280e8a742a8cec3cb9f953fc6"),
     "objects": (3737778549, "6aa56b3cf1e1064f7c809308144da36b00815f8b137fef2d7e4de856f8becf27"),
 }
-
-
-def _sha256(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _crc32(path):
@@ -49,7 +44,7 @@ def members(bundle, name):
 def verify_seed(archive, name, size, digest):
     """Check a seed's archive against the pin, then its extracted files against the archive."""
     def verify(directory):
-        if archive.stat().st_size != size or _sha256(archive) != digest:
+        if archive.stat().st_size != size or sha256(archive) != digest:
             raise ValueError(f"{archive} differs from the pinned {name} archive")
         with zipfile.ZipFile(archive) as bundle:
             expected = {}

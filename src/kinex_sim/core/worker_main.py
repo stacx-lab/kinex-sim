@@ -41,7 +41,7 @@ def serve(connection, factory):
         except Exception as error:
             reply = ("error", (type(error).__name__, str(error), traceback.format_exc()))
         names = DYNAMIC + (STATIC if method in STATIC_CHANGES else ())
-        connection.send(encode((*reply, snapshot(backend, names) if backend is not None else None)))
+        connection.send(encode((*reply, snapshot(backend, names))))
         if method == "close":
             return
     if backend is not None:

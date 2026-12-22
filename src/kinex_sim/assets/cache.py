@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import tarfile
 import tempfile
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -66,6 +67,33 @@ def _component(value):
     return value
 
 
+def fetch(url, path):
+    """Download url to path, resuming what an earlier attempt left there."""
+    start = path.stat().st_size if path.exists() else 0
+    request = urllib.request.Request(url, headers={"User-Agent": "kinex-sim-assets/1.0",
+                                                   **({"Range": f"bytes={start}-"} if start else {})})
+    try:
+        response = urllib.request.urlopen(request, timeout=60)
+    except urllib.error.HTTPError as error:
+        if error.code == 416:  # nothing is left to download
+            return
+        raise
+    with response, path.open("ab" if response.status == 206 else "wb") as out:
+        length = response.headers["Content-Length"]
+        total = length and out.tell() + int(length)
+        shutil.copyfileobj(response, out)
+        if total and out.tell() != total:
+            raise ValueError(f"download ended after {out.tell()} of {total} bytes; prepare again to resume it: {url}")
+
+
+def _publish(staging, destination, **receipt):
+    (staging / "complete.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    staging.chmod(0o755)  # a temporary directory's is 0700, and stores are shared
+    if destination.exists():
+        shutil.rmtree(destination)
+    staging.rename(destination)
+
+
 class AssetStore:
     def __init__(self, root=None):
         self.root = Path(root).resolve() if root is not None else asset_root()
@@ -108,12 +136,7 @@ class AssetStore:
                 files = _inventory(staging / "data")
                 if not files:
                     raise ValueError(f"asset seed {source} contains no files")
-                (staging / "complete.json").write_text(json.dumps({
-                    "key": key, "url": url, "verified": True, "adopted_from": str(source),
-                    "files": files}, indent=2) + "\n")
-                if destination.exists():
-                    shutil.rmtree(destination)
-                staging.rename(destination)
+                _publish(staging, destination, key=key, url=url, verified=True, adopted_from=str(source), files=files)
             except BaseException:
                 os.rename(target, source)
                 shutil.rmtree(staging, ignore_errors=True)
@@ -121,22 +144,20 @@ class AssetStore:
             print(f"[assets] adopted {simulator}/{name} from {source}", flush=True)
             return destination / "data"
 
-    def ensure(self, simulator, name, url, *, checksum=None, size=None, contains=(".",)):
-        """Return an unpacked package, publishing it only after successful extraction. A download
-        that is neither a zip nor a tar archive is kept whole, as data/<the URL's file name>.
+    def ensure(self, simulator, name, url, *, checksum=None, size=None, contains=(".",), whole=False):
+        """Return an unpacked package, publishing it only after successful extraction. A download that
+        fails its checks or, without a checksum, does not unpack is deleted; any other is resumed.
+        whole: keep the download as it is, as data/<the URL's file name>, rather than unpack it.
 
         Without an upstream checksum, key by URL and record the observed digest;
         this provides reuse, not verification against a trusted expected digest.
         """
-        for component in (simulator, name):
-            if not component or Path(component).name != component or component in (".", ".."):
-                raise ValueError(f"invalid asset identifier: {component}")
+        parent = self.root / _component(simulator) / _component(name)
         if checksum is not None and (len(checksum) != 64
                                      or any(c not in "0123456789abcdef" for c in checksum)):
             raise ValueError("asset checksum must be a lowercase SHA-256 digest")
         entries = [_relative(entry) for entry in contains]
         key = checksum or "url-" + hashlib.sha256(url.encode()).hexdigest()
-        parent = self.root / simulator / name
         destination = parent / key
 
         def available():
@@ -151,44 +172,42 @@ class AssetStore:
         with file_lock(parent / f".{key}.lock"):
             if (data := available()) is not None:
                 return data
+            print(f"[assets] downloading {simulator}/{name}", flush=True)
+            archive = parent / f".{key}.download"
+            fetch(url, archive)
+            observed = sha256(archive)
+            if checksum not in (None, observed) or size not in (None, archive.stat().st_size):
+                archive.unlink()
+                raise ValueError(f"SHA-256 or size mismatch for {name}")
             with tempfile.TemporaryDirectory(prefix=f".{key}-", dir=parent) as temporary:
                 staging = Path(temporary)
-                archive = staging / "download"
-                print(f"[assets] downloading {simulator}/{name}", flush=True)
-                request = urllib.request.Request(url, headers={"User-Agent": "kinex-sim-assets/1.0"})
-                with urllib.request.urlopen(request, timeout=60) as response, archive.open("wb") as out:
-                    shutil.copyfileobj(response, out)
-                observed = sha256(archive)
-                if checksum is not None and observed != checksum:
-                    raise ValueError(f"SHA-256 mismatch for {name}")
-                if size is not None and archive.stat().st_size != size:
-                    raise ValueError(f"download size mismatch for {name}")
                 data = staging / "data"
                 data.mkdir()
-                if zipfile.is_zipfile(archive):
-                    with zipfile.ZipFile(archive) as bundle:
-                        for member in bundle.namelist():
-                            _relative(member)
-                        bundle.extractall(data)
-                elif tarfile.is_tarfile(archive):
-                    with tarfile.open(archive) as bundle:
-                        bundle.extractall(data, filter="data")
-                else:
-                    name = Path(urllib.parse.urlparse(url).path).name
-                    archive.rename(data / _component(name))
-                if not all((data / entry).exists() for entry in entries):
-                    raise ValueError(f"package {name} is missing declared contents")
-                files = _inventory(data)
-                if not files:
-                    raise ValueError(f"package {name} contains no files")
-                archive.unlink(missing_ok=True)
-                (staging / "complete.json").write_text(json.dumps({
-                    "key": key, "url": url, "sha256": observed,
-                    "verified": checksum is not None, "files": files,
-                }, indent=2) + "\n")
-                if destination.exists():
-                    shutil.rmtree(destination)
-                staging.rename(destination)
+                try:
+                    if whole:
+                        archive.rename(data / _component(Path(urllib.parse.urlparse(url).path).name))
+                    elif zipfile.is_zipfile(archive):
+                        with zipfile.ZipFile(archive) as bundle:
+                            for member in bundle.namelist():
+                                _relative(member)
+                            bundle.extractall(data)
+                    elif tarfile.is_tarfile(archive):
+                        with tarfile.open(archive) as bundle:
+                            bundle.extractall(data, filter="data")
+                    else:
+                        raise ValueError(f"{name} is neither a zip nor a tar archive")
+                    if not all((data / entry).exists() for entry in entries):
+                        raise ValueError(f"package {name} is missing declared contents")
+                    files = _inventory(data)
+                    if not files:
+                        raise ValueError(f"package {name} contains no files")
+                except Exception:
+                    if checksum is None:
+                        archive.unlink(missing_ok=True)
+                    raise
+                _publish(staging, destination, key=key, url=url, sha256=observed, verified=checksum is not None,
+                         files=files)
+            archive.unlink(missing_ok=True)
             return destination / "data"
 
 

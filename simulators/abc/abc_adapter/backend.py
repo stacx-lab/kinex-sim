@@ -7,8 +7,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 
 import mujoco  # noqa: E402
 
-from kinex_sim.core.devices import spectator_views
-from kinex_sim.core.mujoco_rendering import SpectatorRenderer, refresh
+from kinex_sim.core.mujoco_rendering import MujocoBackend, SpectatorRenderer, refresh
 from .assets import require_assets
 from .scoring import supplemental_evaluator
 from .configurations.basic.configuration import Devices
@@ -33,8 +32,9 @@ def rollout_stop(task_eval):
     return ("success", None) if task_eval.get("ever_success") else None
 
 
-class AbcSim(Devices):
+class AbcSim(Devices, MujocoBackend):
     default_task = "put_plastic_bottles_in_bin"
+    SPECTATORS = (("third_person", "top"), ("wrist", "left"), ("right_wrist", "right"))
 
     def __init__(self, *, cameras=("top", "left", "right"), width=640, height=480,
                  max_steps=None, early_stop=False):
@@ -43,13 +43,8 @@ class AbcSim(Devices):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = self._renderer = None
-        self._spectator = self._supplemental = self.stop = None
+        self._spectator = self._supplemental = None
         self._task_eval = {}
-        self.spectators = ()
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views((("third_person", "top"), ("wrist", "left"), ("right_wrist", "right")),
-                                          width, height, views)
 
     def load(self, task, seed):
         """Upstream's evaluator's world `seed`, with its world seed."""
@@ -136,9 +131,3 @@ class AbcSim(Devices):
         if self.env is not None:
             self.env.close()
             self.env = None
-
-    def render_spectators(self):
-        return self._spectator.capture()
-
-    def spectator_intrinsics(self, name):
-        return self._spectator.intrinsics(name)

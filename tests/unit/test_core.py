@@ -1,10 +1,9 @@
-"""Command buffer and pacing; no ROS, no MuJoCo."""
+"""Command buffer; no ROS, no MuJoCo."""
 
 import numpy as np
 import pytest
 
 from kinex_sim.core.commands import CommandBuffer, CommandError
-from kinex_sim.runtime.pacing import Pacer
 
 from kinex_sim.core.backend import ActionLayout, CommandGroup
 
@@ -123,24 +122,3 @@ def test_a_joint_group_with_a_tip_takes_joint_targets_not_pose_targets():
     assert b.action(.5).tolist() == pytest.approx([.2, .1])
     with pytest.raises(ValueError):
         ActionLayout(("j",), (CommandGroup("bad", (0,), (0.,), (1.,), joint_targets=True),))  # needs a tip
-
-
-def test_realtime_catches_up_without_skipping():
-    now = [0.0]
-    p = Pacer("realtime", 0.1, clock=lambda: now[0])
-    steps = 0
-    now[0] = 0.35  # loop was late by 3.5 periods
-    while p.ready():
-        p.advanced()
-        steps += 1
-    assert steps == 4 and p.wait_s() == pytest.approx(0.05)
-
-
-def test_stepped_only_runs_while_waits_are_pending():
-    p = Pacer("stepped", 0.1)
-    assert not p.ready()
-    assert p.ready(pending=True)
-    p.advanced()
-    assert not p.ready()
-    with pytest.raises(ValueError):
-        Pacer("fast", 0.1)

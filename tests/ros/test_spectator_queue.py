@@ -29,6 +29,7 @@ def test_slow_writer_keeps_only_latest_pending_frame():
     spectator = Spectator.__new__(Spectator)
     spectator.view, spectator.frame = SimpleNamespace(name='overview', width=2, height=2), 'spectator_overview'
     spectator._lock, spectator._pending = threading.Lock(), None
+    spectator._ready = SimpleNamespace(trigger=lambda: None)
     entered, release = threading.Event(), threading.Event()
     published = []
 

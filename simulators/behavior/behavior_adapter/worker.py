@@ -4,5 +4,3 @@ from kinex_sim.core.worker import WorkerBackend
 
 class BehaviorWorker(WorkerBackend):
     simulator = "behavior"
-    # Isaac Sim shutdown can take a while; the proxy kills the worker after this.
-    close_timeout_s = 120.

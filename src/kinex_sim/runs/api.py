@@ -16,7 +16,7 @@ from kinex_sim.provisioning.environment import activated, overlay_command
 from kinex_sim.provisioning.setup import doctor
 from kinex_sim.runtime.description import stated
 from .records import SCHEMA, alive, directory, on_domain, read, select, wait_stopped
-from .processes import signal_owner
+from .processes import STOP_S, signal_owner
 
 SPECTATOR_RATE_HZ = 10.
 SPECTATOR_SIZE = (960, 720)
@@ -128,7 +128,7 @@ def launch(selection, *, project=None, options=None, demo=False):
     except BaseException:
         if process.poll() is None:
             process.terminate()
-            process.wait(timeout=45)
+            process.wait(timeout=3 * STOP_S)
         raise
 
 

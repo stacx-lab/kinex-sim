@@ -1,19 +1,29 @@
 """Actuator endpoints validate, replace and stop; an arm's move action reaches goals that world waits await."""
 import json
 import math
+import threading
+import time
+from types import SimpleNamespace
+
 import pytest
+import rclpy
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
 from rclpy.action import ActionClient
+from rclpy.context import Context
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
 from sensor_msgs.msg import JointState, MultiDOFJointState
 from std_msgs.msg import Float64, Header
 from std_srvs.srv import Trigger
 from geometry_msgs.msg import Quaternion, Transform, Twist, Vector3
 from trajectory_msgs.msg import (JointTrajectory, JointTrajectoryPoint, MultiDOFJointTrajectory,
                                  MultiDOFJointTrajectoryPoint)
-from kinex_sim_runtime.devices import STREAM_QOS
+from kinex_sim.runs.domains import DomainLease
+from kinex_sim_runtime.devices import STREAM_QOS, device
 from tests.ros.support import Graph, ended, execute
+from tests.toy_backend import ToyBackend
 
 
 def trajectory(positions, names=('slide', 'rotate'), **point):
@@ -274,3 +284,48 @@ def test_terminal_episode_rejects_commands_and_stays_stoppable(tmp_path, mode):
         assert graph.call(stop, Trigger.Request()).success
     finally:
         graph.close()
+
+
+def test_commands_apply_in_order_while_stops_are_served():
+    """The first of two targets is held up in its callback: the second waits for it, a stop does not."""
+    order, held = [], threading.Event()
+
+    def submit(run):
+        if not order and not held.is_set():
+            held.wait(5.)
+        run()
+
+    async def request(function):
+        return function()
+    context = Context()
+    rclpy.init(context=context, domain_id=(lease := DomainLease()).domain)
+    node, client = Node("world", context=context), Node("client", context=context)
+    node.sim, node.request = ToyBackend(), request
+    node.world = SimpleNamespace(submit=submit, release=lambda *_: None, hold=lambda _: held.set(),
+                                 commands=SimpleNamespace(set_group=lambda _, values: order.extend(values)))
+    executor = MultiThreadedExecutor(num_threads=4, context=context)
+    spinner = threading.Thread(target=executor.spin, daemon=True)
+    try:
+        device(next(d for d in node.sim.devices if d.name == "finger"), node)
+        target = client.create_publisher(Float64, "finger/target", 10)
+        stop = client.create_client(Trigger, "finger/stop")
+        for each in (node, client):
+            executor.add_node(each)
+        spinner.start()
+        assert stop.wait_for_service(10.)
+        while not target.get_subscription_count():
+            time.sleep(.01)
+        for value in (.1, .2):
+            target.publish(Float64(data=value))
+        time.sleep(.5)  # both have arrived
+        assert order == []
+        assert stop.call(Trigger.Request(), timeout_sec=5.).success
+        deadline = time.monotonic() + 5.
+        while len(order) < 2 and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert order == [.1, .2]
+    finally:
+        held.set()
+        executor.shutdown()
+        context.try_shutdown()
+        lease.close()

@@ -11,7 +11,7 @@ import threading
 import traceback
 
 from kinex_sim.core import CommandBuffer
-from .pacing import Pacer
+from kinex_sim.core.worker import WorkerLost
 from .waits import ENDED, WaitScheduler, control_steps
 
 # Why a wait with time left ends at once: a refusal its reply must name. The rest of the wait is never stepped, so a
@@ -27,6 +27,7 @@ class WorldRuntime:
 
     submit() is the only cross-thread entry point: queued functions run on the
     owner thread between steps, so callback threads never touch native state.
+    mode: a stepped world steps only while a wait is pending; a realtime one steps on, as fast as its simulator runs.
     early_stop: the backend was created to end the episode where its simulator's evaluator does, such as at a
     success or a task failure; otherwise only its step limit ends it.
     held: while it returns true, the world takes no step, as a synchronous recording holds it until the recorder
@@ -35,10 +36,11 @@ class WorldRuntime:
     A world stopped before its episode ended has a backend with a native final check (finalizes) make it on the
     state the episode is left in (finalize()), as upstream does at the step limit, before the record.
     """
-    def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None, **pacer_options):
-        self.sim, self.publish, self.early_stop = sim, publish, early_stop
+    def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None):
+        self.sim, self.mode, self.publish, self.early_stop = sim, mode, publish, early_stop
         self.held, self.final = held, final
         self.final_checked = False
+        self.stopping = self.interrupted = False  # stop()
         self.ended = False  # whether the episode has ended; only its record says why
         self._owner = threading.get_ident()
         self._requests = queue.SimpleQueue()
@@ -51,10 +53,16 @@ class WorldRuntime:
         self.first_success_step = None
         self.commands = CommandBuffer(sim.layout, sim.state()[0])
         self.waits = WaitScheduler()
-        self.pacer = Pacer(mode, sim.period, **pacer_options)
         self.refused = {}  # (endpoint, reason) -> commands refused since the last wait reply
         self.finished = False  # whether a goal has ended since the last wait reply
         self.goals = {}  # operation -> (complete, feedback) of the goal a backend's action is executing
+
+    def stop(self):
+        """A signal to stop: the first is read between ticks, the second interrupts what runs. Owner thread."""
+        if self.stopping and not self.interrupted:
+            self.interrupted = True
+            raise KeyboardInterrupt
+        self.stopping = True
 
     def _assert_owner(self):
         if threading.get_ident() != self._owner:
@@ -154,9 +162,9 @@ class WorldRuntime:
         taken and the step limit that ends the episode (inf without one). Realtime has no budget, since world time
         passes whether or not the agent spends it: NaN for both. Owner thread."""
         self._assert_owner()
-        if self.pacer.mode != "stepped":
+        if self.mode != "stepped":
             return math.nan, math.nan
-        limit = getattr(self.sim, "max_steps", None)
+        limit = self.sim.max_steps
         return self.steps * self.sim.period, limit * self.sim.period if limit else math.inf
 
     def _reply(self, result):
@@ -186,6 +194,8 @@ class WorldRuntime:
                 future.set_result(request())
             except Exception as error:
                 future.set_exception(error)
+                if isinstance(error, WorkerLost):
+                    raise
             if index == 63:
                 return
             try:
@@ -196,7 +206,8 @@ class WorldRuntime:
     def tick(self):
         self._assert_owner()
         self.waits.settle(self.time_s, self.steps, self.ended)  # a goal ended between steps may end its wait
-        if self.ended or not self.pacer.ready(self.waits.pending) or (self.held is not None and self.held()):
+        if (self.ended or self.mode == "stepped" and not self.waits.pending
+                or self.held is not None and self.held()):
             return False
         action = self.commands.action(self.time_s + self.sim.period)
         poses = self.commands.poses()  # pose groups' tip targets for the same step
@@ -206,33 +217,32 @@ class WorldRuntime:
             else:
                 self.sim.step(action)
         except Exception as failure:
+            if self.interrupted:
+                raise KeyboardInterrupt from failure  # native code turned the interrupt into an error of its own
+            if isinstance(failure, WorkerLost):
+                raise
             # A step that fails, as BEHAVIOR's physics can when the robot is driven into furniture, ends the episode;
             # the world goes on answering.
             print("episode ended by an error:", file=sys.stderr, flush=True)
             traceback.print_exc()
             self._end("error", f"{type(failure).__name__}: {failure}"[:500])
         else:
-            self.pacer.advanced()
             self.time_s, self.steps = self.sim.time_s, self.sim.steps
             if self.sim.success and self.first_success_step is None:
                 self.first_success_step = self.steps
             self.publish()
             self._follow(self.goals)
             if self.sim.done:
-                reason, cause = self._stop()
+                reason, cause = self._reason()
                 self._end(reason, cause=cause)
         # Publications precede completion, including a successful terminal tick.
         self.waits.settle(self.time_s, self.steps, self.ended)
         return True
 
-    def _stop(self):
+    def _reason(self):
         """Why a backend that reports done ended the episode: the stop it names, a success in an early-stop run,
         or its step limit."""
-        stop = getattr(self.sim, "stop", None)
-        if stop:
-            reason, cause = stop
-            return reason, cause
-        return ("success" if self.early_stop and self.sim.success else "timeout"), None
+        return self.sim.stop or ("success" if self.early_stop and self.sim.success else "timeout", None)
 
     def _end(self, reason, error=None, cause=None):
         self.commands.close()
@@ -257,12 +267,12 @@ class WorldRuntime:
         result = self._outcome(reason)
         if cause is not None:
             result["cause"] = cause
-        if error is None and hasattr(self.sim, "measures"):
-            # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error records none, since the
-            # error may have broken the backend; a measure that fails is the record's error.
+        if error is None and not self.interrupted:
+            # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error or a second signal records
+            # none, since either may have broken the backend; a measure that fails is the record's error.
             try:
                 result.update(self.sim.measures())
-            except Exception as failure:
+            except BaseException as failure:  # a second signal too: the record is still written
                 traceback.print_exc()
                 error = f"measures: {type(failure).__name__}: {failure}"[:500]
         if error:
@@ -276,11 +286,10 @@ class WorldRuntime:
         print("episode terminal: " + json.dumps(result), flush=True)
 
     def idle_s(self):
-        if self.ended:
-            return 0.05
-        if self.held is not None and self.waits.pending and self.held():
+        """How long a world that took no step waits for a request."""
+        if not self.ended and self.held is not None and self.waits.pending and self.held():
             return 0.002  # the recorder's acknowledgement arrives on the executor
-        return self.pacer.wait_s(self.waits.pending)
+        return 0.05
 
     def close(self, error=None):
         """Stop: interrupt the pending wait, fail queued requests and record the open episode as stopped (with the
@@ -296,12 +305,16 @@ class WorldRuntime:
                 break
             future.set_exception(RuntimeError("runtime stopped"))
         try:
-            if self.final is not None and error is None and not self.ended:
-                self.final()  # the state the stopped episode is left in
-            if getattr(self.sim, "finalizes", False) and error is None and not self.ended:
-                self.sim.finalize()
-                self.final_checked = True
-            self._record_terminal("stopped", error=error)
+            if error is None and not self.interrupted and not self.ended:
+                if self.final is not None:
+                    self.final()  # the state the stopped episode is left in
+                if self.sim.finalizes:
+                    self.sim.finalize()
+                    self.final_checked = True
+        except Exception as failure:
+            error = f"{type(failure).__name__}: {failure}"[:500]
+            raise
         finally:
+            self._record_terminal("stopped", error=error)
             self.commands.close()
             self.sim.close()

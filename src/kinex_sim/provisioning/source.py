@@ -12,6 +12,7 @@ import sys
 import tarfile
 import tempfile
 
+from kinex_sim.assets import asset_root, file_lock, link_asset
 from kinex_sim.project import project_root
 from kinex_sim.catalog import preparation_tasks, simulator
 from kinex_sim.storage import local_environment
@@ -139,6 +140,20 @@ def materialize(root, name):
     return destination, config
 
 
+def store_bundles(root, config, destination):
+    """Link the generated tree to the store's copy of each revision's bundled assets, which outlives the tree and may be
+    shared by several checkouts."""
+    for path, cached in config.get("bundled_assets", {}).items():
+        stored = asset_root(root) / config["name"] / f"{cached}-{config['source_revision']}"
+        if not stored.is_dir():
+            with (file_lock(stored.with_name(f".{stored.name}.lock")),
+                  tempfile.TemporaryDirectory(prefix=f".{stored.name}-", dir=stored.parent) as temporary):
+                if not stored.is_dir():
+                    _export(root / config["source"], config["source_revision"], temporary, path)
+                    (Path(temporary) / path).rename(stored)
+        link_asset(stored, destination / path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("simulator")
@@ -150,8 +165,6 @@ def main():
     args = parser.parse_args()
     root = project_root(args.project)
     os.environ.update(local_environment(root))
-    from kinex_sim.assets import asset_root, file_lock
-
     _, _, selected = preparation_tasks(args.simulator, root, args.task)
     with file_lock(root / ".runtime" / f"{args.simulator}.lock"):
         destination, config = materialize(root, args.simulator)
@@ -167,9 +180,7 @@ def main():
                                env={**os.environ, **environment})
         if args.runtime_only:
             return
-        for path, cached in config.get("bundled_assets", {}).items():
-            if not (asset_root(root) / args.simulator / cached).is_dir() and not (destination / path).exists():
-                _export(root / config["source"], config["source_revision"], destination, path)
+        store_bundles(root, config, destination)
         # A newly installed editable .pth is only loaded by the next interpreter.
         sys.path.insert(0, str(destination))
         sys.path.insert(0, str(root / config["python_path"]))

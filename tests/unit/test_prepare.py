@@ -264,7 +264,7 @@ def test_separate_install_and_asset_stages(project, monkeypatch, stage):
     assert tasks == ([] if runtime else ["first_native", "second_native"])
 
 
-def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
+def test_runtime_checkout_omits_bundled_models_which_the_store_keeps_once(tmp_path, monkeypatch):
     origin = tmp_path / "origin"
     (origin / "package/models").mkdir(parents=True)
     (origin / "package/init.py").write_text("code")
@@ -275,7 +275,7 @@ def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
     git(origin, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial")
     revision = git(origin, "rev-parse", "HEAD")
     config = {"source": "third_party/fake", "source_url": origin.as_uri(), "source_revision": revision,
-              "bundled_assets": {"package/models": "assets"}}
+              "name": "fake", "bundled_assets": {"package/models": "assets"}}
     source = prepare.sync_source(tmp_path, config, runtime_only=True)
     assert not (source / "package/models").exists()
     runtime = tmp_path / "runtime"
@@ -285,5 +285,22 @@ def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
     assert f"?{model}" in git(source, "rev-list", "HEAD", "--objects", "--missing=print").splitlines()
     assert (runtime / "package/init.py").read_text() == "code"
     assert not (runtime / "package/models").exists()
-    prepare._export(source, revision, runtime, "package/models")
+
+    export, stored = prepare._export, tmp_path / f".runtime/assets/fake/assets-{revision}"
+
+    def interrupted(*args):
+        export(*args)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(prepare, "_export", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        prepare.store_bundles(tmp_path, config, runtime)
+    assert not stored.exists() and not (runtime / "package/models").exists()
+    monkeypatch.setattr(prepare, "_export", export)
+    prepare.store_bundles(tmp_path, config, runtime)
+    assert (runtime / "package/models").resolve() == stored
+    assert (stored / "large.mesh").read_text() == "model"
+    monkeypatch.setattr(prepare, "_export", None)  # a regenerated tree, linked to another revision's, exports nothing
+    (runtime / "package/models").unlink()
+    (runtime / "package/models").symlink_to(tmp_path)
+    prepare.store_bundles(tmp_path, config, runtime)
     assert (runtime / "package/models/large.mesh").read_text() == "model"

@@ -1,6 +1,8 @@
 """World services and device endpoints against a synthetic backend."""
-import time
+import json
+import signal
 
+import numpy as np
 import pytest
 from custom_interfaces.srv import Wait
 from sensor_msgs.msg import JointState
@@ -75,7 +77,7 @@ def test_stepped_pause_validation_and_rounding(stepped):
     graph.until(lambda: ticks(graph) == 3)
     graph.spin(.3)
     assert ticks(graph) == 3 and seconds(graph.last["clock"].clock) == pytest.approx(.3)
-    assert WorldClockClient(graph.node).wait(.1, timeout_s=5.).success
+    assert WorldClockClient(graph.node).wait(float(np.float32(.1)), timeout_s=5.).success  # a hair over a step
     assert graph.node.count_publishers("/clock") == 1
 
 
@@ -103,10 +105,8 @@ def test_realtime_runs_autonomously(tmp_path):
         before = ticks(graph)
         graph.spin(.3)
         assert ticks(graph) > before
-        start = time.monotonic()
         result = graph.wait(.5)
-        assert result.success and .5 <= result.waited_s < .8  # it ran on between the reading of its time and the wait
-        assert time.monotonic() - start < 2.
+        assert result.success and result.waited_s >= .5  # it ran on between the reading of its time and the wait
     finally:
         graph.close()
 
@@ -127,6 +127,24 @@ def test_terminal_tick_and_runtime_unavailable(tmp_path):
         graph.close()
 
 
+@pytest.mark.parametrize("task,signals", [("succeeds", 1), ("hangs", 2)])
+def test_a_world_stopped_during_a_step_records_a_stopped_episode(tmp_path, monkeypatch, task, signals):
+    """The first signal lets the step finish; the second ends one that does not."""
+    monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
+    graph = Graph(tmp_path, mode="realtime", backend="slow_toy", task=task)
+    try:
+        graph.until(lambda: "clock" in graph.last and ticks(graph) == 2)
+        for _ in range(signals):
+            graph.spin(.1)
+            graph.owner.send_signal(signal.SIGINT)
+        assert graph.owner.wait(10.) == 0
+    finally:
+        graph.close()
+    record, = (json.loads(line) for line in (tmp_path / "episode-results.jsonl").read_text().splitlines())
+    assert (record["reason"], record["success"], "error" in record) == ("stopped", True, False)
+    assert record["step"] == (3 if task == "succeeds" else 2)
+
+
 @pytest.mark.parametrize("task", ["succeeds", "stumbles"])
 def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
     graph = Graph(tmp_path, max_steps=5, task=task, early_stop=True)
@@ -139,7 +157,6 @@ def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
 
 
 def test_scene_options_reach_load_and_the_episode_record(tmp_path, monkeypatch):
-    import json
     monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     graph = Graph(tmp_path, backend="scene_toy", max_steps=1, scene={"layout": 4})
     try:
@@ -203,10 +220,10 @@ def test_device_endpoints_share_the_world_node(stepped):
     assert states[-1].name == ["finger"]
 
 
-def test_no_task_judge_or_reset_interfaces(stepped):
+def test_no_task_or_judge_interfaces(stepped):
     graph = stepped
     graph.spin(.2)
     topics = {name for name, _ in graph.node.get_topic_names_and_types()}
     assert not {"/task/status", "/task/instruction", "/joint_states", "/action"} & topics
     services = {name for name, _ in graph.node.get_service_names_and_types()}
-    assert {"/world/now", "/world/wait", "/world/stop"} <= services and "/world/reset" not in services
+    assert {"/world/now", "/world/wait", "/world/stop"} <= services

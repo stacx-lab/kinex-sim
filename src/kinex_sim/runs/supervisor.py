@@ -15,7 +15,7 @@ from kinex_sim.storage import run_environment, write_json
 from .api import probe_command
 from .domains import DomainLease
 from .records import identity, read
-from .processes import parent_death_signal
+from .processes import STOP_S, parent_death_signal
 
 
 def terminate(process, timeout=8):
@@ -65,6 +65,9 @@ def main():
         python, env = activated(root, config)
         env.update(run_environment(path.parent))
         env["ROS_DOMAIN_ID"] = str(lease.domain)
+        if env.get("ROS_SECURITY_ENABLE") != "true":  # keys, not the network, decide who joins a secured graph
+            # The environment's activation sets ROS's own default, SUBNET; only the operator's value counts.
+            env["ROS_AUTOMATIC_DISCOVERY_RANGE"] = os.environ.get("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST")
         if config.get("native_environment"):
             # The world node proxies a backend that runs in the simulator's own interpreter.
             native_python, native_env = native_activated(root, config)
@@ -77,8 +80,8 @@ def main():
         if record.get("recording_dir"):
             env["KINEX_SIM_RECORDING_READY"] = str(path.parent / "recording.ready")
         record["ros_environment"] = {key: env[key] for key in
-                                     ("ROS_DOMAIN_ID", "RMW_IMPLEMENTATION", "ROS_HOME",
-                                      "ROS_LOG_DIR", "TMPDIR") if key in env}
+                                     ("ROS_DOMAIN_ID", "ROS_AUTOMATIC_DISCOVERY_RANGE", "RMW_IMPLEMENTATION",
+                                      "ROS_HOME", "ROS_LOG_DIR", "TMPDIR") if key in env}
         command = ["ros2", "launch", "kinex_sim_runtime", "demo.launch.py" if record["demo"] else "sim.launch.py",
                    *record["launch_arguments"]]
         with (path.parent / "graph.log").open("a") as log:
@@ -149,7 +152,7 @@ def main():
                 print(f"Cleanup failed: {error}", file=sys.stderr, flush=True)
 
         cleanup(terminate, probe)
-        cleanup(terminate, graph)
+        cleanup(terminate, graph, timeout=1.5 * STOP_S)
         cleanup(terminate, recorder, timeout=15)
         if record.get("recording_dir"):
             from kinex_sim.recording import finalize

@@ -103,7 +103,7 @@ class ControlDemo(demo.Demo):
             error = self.swing(self.arm_target, 'arm', .1)
             if error > .04:
                 raise AssertionError(f'arm joint target was not reached: {error=}')
-            closed, opened = (self.grip(self.gripper_target, 'gripper', target) for target in (1., -1.))
+            (closed,), (opened,) = (self.grip({'gripper': self.gripper_target}, target) for target in (1., -1.))
             if (closed, opened) != (1., -1.):
                 raise AssertionError(f'gripper command did not reach its limits: {closed=}, {opened=}')
             moved = {'arm_error_rad': error}

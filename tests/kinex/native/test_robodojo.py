@@ -8,20 +8,15 @@ import sys
 import numpy as np
 import pytest
 
-from kinex_sim.core.worker import WorkerBackend
+from robodojo_adapter.worker import RoboDojoWorker
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt
 
 pytestmark = requires_kinex
 
 
-class Native(WorkerBackend):
-    simulator = "robodojo"
-    close_timeout_s = 120.
-
-
 @pytest.fixture(scope="module")
 def sim():
-    sim = Native(python=sys.executable, env=dict(os.environ), max_steps=60)
+    sim = RoboDojoWorker(python=sys.executable, env=dict(os.environ), max_steps=60)
     sim.configure_spectators()
     sim.load("pack_objects_into_box", 0)
     yield sim

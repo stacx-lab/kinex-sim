@@ -254,7 +254,7 @@ its instruction comes from: the backend states it as `description` once loaded.
 A run is one episode; the world offers no reset, so starting over is the operator's:
 stop the run and launch another. An episode ending at a step limit, a failed simulator
 step or, with `--early-stop`, where the simulator's evaluator ends it (a success, or a
-task failure with its cause) pauses physics, and wait replies from then on say which.
+task failure with its cause) pauses physics, and wait replies from then on say that it has ended, never why.
 The graph remains available for images and clock; new commands are rejected. The
 episode's native outcome is appended once, when it ends or the run stops, to
 `episode-results.jsonl` in Kinex-Sim's run directory; a simulator may add its own measures, such as BEHAVIOR's partial credit `q_score`

@@ -49,11 +49,12 @@ def test_project_resolution_outside_checkout(tmp_path, monkeypatch):
         project_root(tmp_path)
 
 
-def test_domain_leases_are_exclusive_and_released():
+def test_domain_leases_are_exclusive_on_the_host_and_released(monkeypatch):
     first = DomainLease()
     second = DomainLease()
     try:
         assert first.domain != second.domain
+        monkeypatch.setattr(os, "getuid", lambda: 12345)  # another user's
         with pytest.raises(ValueError, match="already managed"):
             DomainLease(first.domain)
         chosen = first.domain

@@ -1,4 +1,5 @@
 """The world node: ROS callbacks queue work; the main thread owns the simulator and publishers."""
+import contextlib
 import faulthandler
 import json
 import math
@@ -29,10 +30,10 @@ from .publishing import ObservationPublisher
 
 
 class SimNode(Node):
+    sim = world = executor_error = None  # as main finds them when the startup fails
+
     def __init__(self):
         super().__init__("world")
-        self.sim = None
-        self.executor_error = None
         p = self._read_parameters()
         # A configuration the simulator declares selects its alternative devices; other backends never see one.
         options = {"configuration": p["configuration"]} if p["configuration"] else {}
@@ -50,7 +51,6 @@ class SimNode(Node):
         self.sim.load(p["task"] or self.sim.default_task, p["seed"], **p["scene"])
         # A run's recorder (the supervisor's, which KINEX_SIM_RECORDING_READY names) gets the state the episode ends
         # in and, in a stepped run, every frame: the world steps once the recorder holds every frame sampled so far.
-        # Realtime pacing follows the wall clock.
         recording = bool(p["spectator_rate_hz"] and os.environ.get("KINEX_SIM_RECORDING_READY"))
         sync = recording and p["mode"] == "stepped"
         self.world = WorldRuntime(self.sim, p["mode"], lambda: self.observations.publish(),
@@ -62,8 +62,8 @@ class SimNode(Node):
         # since the last wait reply, which names them (devices.Goals).
         self.goals, self.starting, self.ended = {}, {}, []
         self.devices = [device(spec, self) for spec in self.sim.devices]
-        self.actions = [Goals(action, self) for action in getattr(self.sim, "actions", ())]
-        self.requests = [Requests(service, self) for service in getattr(self.sim, "services", ())]
+        self.actions = [Goals(action, self) for action in self.sim.actions]
+        self.requests = [Requests(service, self) for service in self.sim.services]
         self.declare_parameter("spectator_views", [v.name for v in self.sim.spectators],
                                ParameterDescriptor(read_only=True), ignore_override=True)
         self.observations = ObservationPublisher(self, p["spectator_rate_hz"], sync=sync)
@@ -149,15 +149,13 @@ class SimNode(Node):
 
     def run(self):
         ready = os.environ.get("KINEX_SIM_RECORDING_READY")
-        while ready and rclpy.ok() and not Path(ready).is_file():
+        while not self.world.stopping:
             if self.executor_error is not None:
                 raise RuntimeError("ROS executor failed") from self.executor_error
-            time.sleep(.02)
-        # Startup recording discovery must not become realtime catch-up time.
-        self.world.pacer.reset(self.sim.period)
-        while rclpy.ok():
-            if self.executor_error is not None:
-                raise RuntimeError("ROS executor failed") from self.executor_error
+            if ready and not Path(ready).is_file():
+                time.sleep(.02)
+                continue
+            ready = None
             self.world.drain()
             if not self.world.tick():
                 self.world.drain(self.world.idle_s())
@@ -166,13 +164,18 @@ class SimNode(Node):
 def main():
     # SIGUSR1 writes every thread's Python stack to stderr (graph.log): a world that stops answering can be located.
     faulthandler.register(signal.SIGUSR1, all_threads=True)
-    # The world, not rclpy, handles SIGINT and SIGTERM: they interrupt its main thread, which then closes the episode
-    # while ROS still runs, so a recording's final frame and its acknowledgement still travel, and shuts ROS down.
-    def interrupted(*_):
-        raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interrupted)
-    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    # The world, not rclpy, handles SIGINT and SIGTERM: it closes the episode while ROS still runs, so a recording's
+    # final frame and its acknowledgement still travel, and shuts ROS down. It finishes its step first: native code can
+    # turn an interrupt into an error of its own. Only a startup, or a step still running at the second signal, is
+    # interrupted.
+    def stop(*_):
+        if node.world is None:
+            raise KeyboardInterrupt
+        node.world.stop()
     node = SimNode.__new__(SimNode)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     executor = MultiThreadedExecutor(num_threads=4)
     spinner, error = None, None
     try:
@@ -198,14 +201,15 @@ def main():
         error = f"{type(failure).__name__}: {failure}"[:500]
         print("world stopped by an error:", file=sys.stderr, flush=True)
         traceback.print_exc()
-        if not hasattr(node, 'world') and os.environ.get("KINEX_SIM_RUN_DIR"):
+        if node.world is None and os.environ.get("KINEX_SIM_RUN_DIR"):
             # The launch names why the world could not start (docs/README.md), such as a seed out of range.
             (Path(os.environ["KINEX_SIM_RUN_DIR"]) / "launch-failure.json").write_text(json.dumps({"error": error}))
     finally:
-        if hasattr(node, 'world'):
-            node.world.close(error=error)
-        elif getattr(node, 'sim', None) is not None:
-            node.sim.close()
+        with contextlib.suppress(KeyboardInterrupt):
+            if node.world is not None:
+                node.world.close(error=error)
+            elif node.sim is not None:
+                node.sim.close()
         executor.shutdown(timeout_sec=5.)
         if spinner is not None:
             spinner.join(timeout=5.)

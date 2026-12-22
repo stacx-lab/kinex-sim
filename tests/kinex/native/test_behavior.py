@@ -8,20 +8,15 @@ import sys
 import numpy as np
 import pytest
 
-from kinex_sim.core.worker import WorkerBackend
+from behavior_adapter.worker import BehaviorWorker
 from tests.kinex.geometry import Rig, compose, requires_kinex
 
 pytestmark = requires_kinex
 
 
-class Native(WorkerBackend):
-    simulator = "behavior"
-    close_timeout_s = 120.
-
-
 @pytest.fixture(scope="module")
 def sim():
-    sim = Native(python=sys.executable, env=dict(os.environ), max_steps=90)
+    sim = BehaviorWorker(python=sys.executable, env=dict(os.environ), max_steps=90)
     sim.load("turning_on_radio", 0)
     yield sim
     sim.close()

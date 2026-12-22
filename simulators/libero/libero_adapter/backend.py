@@ -11,8 +11,8 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
-from kinex_sim.core.devices import device_inventory, spectator_views
-from kinex_sim.core.mujoco_rendering import SpectatorRenderer, camera_pose, intrinsics
+from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.mujoco_rendering import MujocoBackend, SpectatorRenderer, camera_pose, intrinsics
 from kinex_sim import manipulation
 from .assets import check_task, configure, task_files, task_spec
 from .configurations import CONFIGURATIONS, visual
@@ -22,10 +22,11 @@ CAMERAS = {'agentview': 'camera_agentview', 'robot0_eye_in_hand': 'camera_wrist'
 GRIP_TOLERANCE = .001  # metres of finger_joint1 within which the gripper holds
 
 
-class LiberoSim(ActionBackend):
+class LiberoSim(ActionBackend, MujocoBackend):
     default_task = 'libero-spatial-01'
     period = 1 / 20
     finger_open = .04
+    SPECTATORS = (('third_person', 'agentview'), ('wrist', 'robot0_eye_in_hand'))
 
     def __init__(self, *, cameras=tuple(CAMERAS), width=256, height=256,
                  max_steps=None, early_stop=False, configuration=None):
@@ -38,7 +39,6 @@ class LiberoSim(ActionBackend):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.wrapper = self._spectator = None
-        self.spectators = ()
 
     @property
     def env(self):
@@ -59,10 +59,6 @@ class LiberoSim(ActionBackend):
     @property
     def devices(self):
         return device_inventory(self.layout, {CAMERAS[camera]: camera for camera in self.cameras})
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views((('third_person', 'agentview'), ('wrist', 'robot0_eye_in_hand')),
-                                          width, height, views)
 
     def load(self, task, seed):
         """Upstream's initial state seed modulo their number, the one its evaluation gives episode seed
@@ -196,16 +192,9 @@ class LiberoSim(ActionBackend):
         if camera not in self.cameras:
             raise KeyError(camera)
         # robosuite 1.4 does not select its GL context inside MjSim.render.
-        # Independent spectator capture can change it.
         self.env.sim._render_context_offscreen.gl_ctx.make_current()
         return np.ascontiguousarray(self.env.sim.render(camera_name=camera,
                                    width=self.width, height=self.height)[::-1])
-
-    def render_spectators(self):
-        return self._spectator.capture()
-
-    def spectator_intrinsics(self, name):
-        return self._spectator.intrinsics(name)
 
     def close(self):
         if self._spectator is not None:

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import Odometry
 from rclpy.action import ActionServer, CancelResponse, GoalResponse
-from rclpy.callback_groups import ReentrantCallbackGroup
+from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
 from rclpy.event_handler import PublisherEventCallbacks
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.task import Future
@@ -50,27 +50,30 @@ class Actuator:
             self.stopped = 'keeping the applied target'  # and a keep_target group's, such as a hand's
         self.indices = list(self.group.indices)
         self.names = [node.sim.layout.joint_names[i] for i in self.indices]
-        callbacks = ReentrantCallbackGroup()
-        self._endpoints(callbacks)
+        self._endpoints()
         # A client may discover stop before commanding, so it must follow the command subscription.
-        node.create_service(Trigger, f'{spec.name}/stop', self.stop, callback_group=callbacks)
+        node.create_service(Trigger, f'{spec.name}/stop', self.stop, callback_group=ReentrantCallbackGroup())
 
-    def _endpoints(self, callbacks):
+    def _subscribe(self, kind, target, handler):
+        """Its own exclusive group applies its commands in the order they came."""
+        self.command = self.node.create_subscription(kind, f'{self.spec.name}/{target}', handler, 10,
+                                                     callback_group=MutuallyExclusiveCallbackGroup())
+
+    def _endpoints(self):
         node, name = self.node, self.spec.name
         self.state = node.create_publisher(JointState, f'{name}/joint_state', STREAM_QOS)
         if self.group.tip:
             self.pose_state = node.create_publisher(MultiDOFJointState, f'{name}/pose_state', STREAM_QOS)
-        self.efforts = self.group.name in getattr(node.sim, 'effort_groups', ())
-        self.velocities = getattr(node.sim, 'joint_velocities', True)
+        self.efforts = self.group.name in node.sim.effort_groups
+        self.velocities = node.sim.joint_velocities
         self.grasped = (node.create_publisher(Bool, f'{name}/grasped', STREAM_QOS)
-                        if self.group.name in getattr(node.sim, 'grasped', {}) else None)
+                        if self.group.name in node.sim.grasped else None)
         if not self.group.targets:
             return
-        kind, target, handler = (
+        self._subscribe(*(
             (Float64, 'target', self.target) if self.group.scalar else
             (MultiDOFJointTrajectory, 'pose_target', self.pose_target) if self.group.tip and not self.group.joint_targets
-            else (JointTrajectory, 'joint_target', self.joint_target))
-        self.command = node.create_subscription(kind, f'{name}/{target}', handler, 10, callback_group=callbacks)
+            else (JointTrajectory, 'joint_target', self.joint_target)))
 
     def publish(self, stamp, positions, velocities):
         efforts = self.node.sim.efforts()[self.indices] if self.efforts else None
@@ -210,12 +213,10 @@ class Base(Actuator):
     targets takes no velocity: its backend's actions drive it."""
     stopped = 'commanding zero velocity'
 
-    def _endpoints(self, callbacks):
-        node, name = self.node, self.spec.name
-        self.odometry = node.create_publisher(Odometry, f'{name}/odometry', STREAM_QOS)
+    def _endpoints(self):
+        self.odometry = self.node.create_publisher(Odometry, f'{self.spec.name}/odometry', STREAM_QOS)
         if self.group.targets:
-            self.command = node.create_subscription(Twist, f'{name}/velocity', self.velocity, 10,
-                                                    callback_group=callbacks)
+            self._subscribe(Twist, 'velocity', self.velocity)
 
     def publish(self, stamp, positions, velocities):
         self.odometry.publish(conv.odometry(stamp, self.spec.name, positions[self.indices],
@@ -255,7 +256,7 @@ class Camera:
                                             event_callbacks=events)
                       if spec.kind == 'rgbd' else None)
         self.info = node.create_publisher(CameraInfo, f'{spec.name}/camera_info', STREAM_QOS)
-        lens = getattr(node.sim, 'distortion', {}).get(spec.source)
+        lens = node.sim.distortion.get(spec.source)
         if lens is not None:
             geometry = LensGeometry(self.frame, *node.sim.intrinsics(spec.source), lens)
             callbacks = ReentrantCallbackGroup()  # pure arithmetic, off the simulator owner thread
@@ -285,7 +286,7 @@ class Camera:
 
     def publish(self, stamp):
         sim = self.node.sim
-        lens = getattr(sim, 'distortion', {}).get(self.spec.source)
+        lens = sim.distortion.get(self.spec.source)
         self.info.publish(conv.camera_info(stamp, self.frame, *sim.intrinsics(self.spec.source), lens))
         self.send(stamp)
 

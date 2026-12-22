@@ -9,7 +9,6 @@ from functools import partial
 import json
 import os
 from pathlib import Path
-import signal
 import socket
 import subprocess
 from multiprocessing.connection import Connection
@@ -26,7 +25,11 @@ ERRORS = {error.__name__: error for error in (ValueError, KeyError, RuntimeError
 
 
 class WorkerError(RuntimeError):
-    """A native exception, or the loss of the worker, that the world does not interpret."""
+    """A native exception that the world does not interpret."""
+
+
+class WorkerLost(WorkerError):
+    """The worker is gone, and the simulator with it."""
 
 
 class Array:
@@ -101,11 +104,9 @@ class WorkerBackend:
 
     simulator = None
     target = None
-    close_timeout_s = 60.
 
     def __init__(self, *, max_steps=None, early_stop=False, python=None, env=None, **options):
-        self._methods, self._cache = (), {}
-        self._process, self._connection, self._unread = None, None, False
+        self._cache = {}
         if python is None:
             python, env = native_environment(self.simulator)
         env = dict(os.environ if env is None else env)
@@ -140,28 +141,19 @@ class WorkerBackend:
                 return self._cache[name]
         raise AttributeError(name)
 
-    def _receive(self):
-        status, payload, snapshot = decode(self._connection.recv())
-        self._unread = False
-        if snapshot:
-            self._cache.update(snapshot)
-        return status, payload
-
     def _call(self, method, *args, **kwargs):
         if self._connection is None:
-            raise WorkerError("native worker is closed")
+            raise WorkerLost(f"native worker is closed (exit {self._process.returncode})")
         try:
-            if self._unread:
-                # The previous call was interrupted awaiting its reply (a stop's KeyboardInterrupt during a step).
-                # The worker completed it regardless, so its reply comes before this call's.
-                self._receive()
             self._connection.send(encode((method, args, kwargs)))
-            self._unread = True
-            status, payload = self._receive()
+            status, payload, snapshot = decode(self._connection.recv())
         except (EOFError, OSError) as error:
             self._kill(5.)
-            code = self._process.returncode if self._process else None
-            raise WorkerError(f"native worker exited (exit {code})") from error
+            raise WorkerLost(f"native worker exited (exit {self._process.returncode})") from error
+        except BaseException:
+            self._kill()  # an interrupted call leaves its reply, or part of it, in the way of the next one's
+            raise
+        self._cache.update(snapshot)
         if status == "ok":
             return payload
         kind, message, trace = payload
@@ -177,21 +169,14 @@ class WorkerBackend:
         except WorkerError:
             pass
         finally:
-            self._kill(self.close_timeout_s)
+            self._kill(5.)
 
     def _kill(self, timeout=0.):
         connection, self._connection = self._connection, None
         if connection is not None:
             connection.close()
-        process = self._process
-        if process is None or process.poll() is not None:
-            return
         try:
-            process.wait(timeout=timeout)
+            self._process.wait(timeout)
         except subprocess.TimeoutExpired:
-            process.send_signal(signal.SIGTERM)
-            try:
-                process.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait()
+            self._process.kill()  # Kit handles SIGTERM; the worker has nothing to save
+            self._process.wait()

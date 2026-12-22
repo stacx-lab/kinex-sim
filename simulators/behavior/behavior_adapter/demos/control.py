@@ -30,8 +30,7 @@ class ControlDemo(demo.Demo):
         errors = {device: self.swing(publisher, device, .1) for device, publisher in self.joints.items()}
         if max(errors.values()) > .05:
             raise AssertionError(f"joint targets were not reached: {errors}")
-        closed, opened = ([self.grip(publisher, device, target) for device, publisher in self.grippers.items()]
-                          for target in (-1., 1.))
+        closed, opened = (self.grip(self.grippers, target) for target in (-1., 1.))
         if max(closed) > -.8 or min(opened) < .8:
             raise AssertionError(f"grippers did not close and open: {closed=}, {opened=}")
         turned = self.turn(self.velocity)

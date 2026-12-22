@@ -17,7 +17,7 @@ import numpy as np
 import yaml
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core.devices import spectator_views
+from kinex_sim.core import Backend
 from kinex_sim.project import project_root
 from .assets import check_task
 from .configurations.basic.configuration import Devices, CAMERAS, SUBSTEPS
@@ -37,8 +37,6 @@ def native_seed(task, seed):
 # Upstream's default evaluation size (eval_policy_xpolicylab.py test_num), which also caps an episode's instructions.
 EVALUATION_EPISODES = 100
 PHYSICS_DT = 1 / 250
-SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
-              ("right_wrist", "right_camera"))
 
 
 def runtime():
@@ -84,10 +82,12 @@ def task_args(root, task_name, *, task_config="demo_clean", embodiment="aloha-ag
     return args
 
 
-class RoboTwinSim(Devices):
+class RoboTwinSim(Devices, Backend):
     default_task = "handover_block"
     period = SUBSTEPS * PHYSICS_DT
     width, height = 320, 240
+    SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
+                  ("right_wrist", "right_camera"))
 
     def __init__(self, *, cameras=CAMERAS, max_steps=None, early_stop=False):
         self.cameras = tuple(cameras)
@@ -95,12 +95,9 @@ class RoboTwinSim(Devices):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = None
-        self.spectators, self._spectators, self._depth = (), {}, {}
+        self._spectators, self._depth = {}, {}
 
     # Episode lifecycle ------------------------------------------------------------------
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
 
     def load(self, task, seed):
         """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
@@ -155,10 +152,6 @@ class RoboTwinSim(Devices):
             raise RuntimeError(f"{args['task_name']} native seed {native}: no instruction can be drawn "
                                f"(expert dry run: {self.expert_error or 'no error'})")
         return instruction
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def step(self, action):
         if self.done:

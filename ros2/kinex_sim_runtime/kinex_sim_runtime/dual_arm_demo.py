@@ -142,7 +142,3 @@ class ControlDemo(shared.Demo):
 
 def main(name, camera, depth=True, hand=None, offsets=(0.2, 0.15), demo=ControlDemo):
     shared.run(lambda: demo(name, camera, depth, hand, offsets))
-
-
-if __name__ == "__main__":
-    main()
