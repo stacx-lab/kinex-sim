@@ -138,7 +138,7 @@ def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
         graph.close()
 
 
-def test_scene_options_reach_reset_and_the_episode_record(tmp_path, monkeypatch):
+def test_scene_options_reach_load_and_the_episode_record(tmp_path, monkeypatch):
     import json
     monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     graph = Graph(tmp_path, backend="scene_toy", max_steps=1, scene={"layout": 4})

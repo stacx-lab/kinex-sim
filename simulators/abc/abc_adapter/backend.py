@@ -8,7 +8,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 import mujoco  # noqa: E402
 
 from kinex_sim.core.devices import spectator_views
-from kinex_sim.core.mujoco_rendering import refresh
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, refresh
 from .assets import require_assets
 from .scoring import supplemental_evaluator
 from .configurations.basic.configuration import Devices
@@ -51,59 +51,42 @@ class AbcSim(Devices):
         self.spectators = spectator_views((("third_person", "top"), ("wrist", "left"), ("right_wrist", "right")),
                                           width, height, views)
 
-    def reset(self, task, seed, randomize=True):
-        """Reset as upstream's evaluator resets world `seed`, with its world seed."""
+    def load(self, task, seed):
+        """Upstream's evaluator's world `seed`, with its world seed."""
         import abc_sim
 
         spec = abc_sim.get_task_spec(task)
-        native = world_seed(seed)
+        self.task, self.seed, self.world_seed = spec.name, seed, world_seed(seed)
+        self.initialization = self.measures()
         require_assets(Path(abc_sim.__file__).resolve().parents[1], spec.name, spec.env_task)
-        env = abc_sim.make_env(
+        self.env = env = abc_sim.make_env(
             task=spec.name,
             render_cameras=False,
             max_episode_steps=self.max_steps,
             terminate_on_success=False,  # early stop follows the evaluator's rollout_over instead
             # inhand_transfer samples its object when the env is built.
-            **({"seed": native} if spec.env_task == "inhand_transfer" else {}),
+            **({"seed": self.world_seed} if spec.env_task == "inhand_transfer" else {}),
         )
-        candidate = AbcSim(cameras=self.cameras, width=self.width, height=self.height,
-                           max_steps=self.max_steps, early_stop=self.early_stop)
-        candidate.spectators = self.spectators
-        candidate.env, candidate.task, candidate.seed, candidate.world_seed = env, spec.name, seed, native
-        candidate.initialization = {"world_seed": int(native)}
-        try:
-            env.reset(seed=native, randomize=randomize)
-            # The prompt upstream's evaluator gives its policy: the task's, or the one its randomizer drew for the
-            # world seed, without the "sim " tag of the checkpoint's training mixture. multi_drawer_search's runtime
-            # advances it target by target ("find the <label>"); the agent gets every target at once, in order.
-            sequence = (env.task_runtime_debug_state() or {}).get("target_sequence")
-            candidate.description = {"instruction": ", then ".join(f"find the {target['label']}" for target in sequence)
-                                     if sequence else env.prompt}
-            missing = [c for c in self.cameras
-                       if mujoco.mj_name2id(env.model, mujoco.mjtObj.mjOBJ_CAMERA, c) < 0]
-            if missing:
-                raise ValueError(f"unknown cameras: {missing}")
-            candidate.period = float(env.model.opt.timestep) * env._control_decimation
-            candidate.steps, candidate.done, candidate.stop = 0, False, None
-            candidate._index(env.model)
-            if hasattr(self, "layout") and candidate.layout != self.layout:
-                raise ValueError("reset cannot change the action layout")
-            # Upstream lacks evaluators for four tasks; judge-only rules fill them in.
-            candidate._supplemental = supplemental_evaluator(spec.name, env.model)
-            candidate._refresh()
-            candidate._evaluate()
-            if candidate.spectators:
-                from kinex_sim.core.mujoco_rendering import SpectatorRenderer
-                candidate._spectator = SpectatorRenderer(env.model, env.data, candidate.spectators)
-                # Validate capture before replacing a live episode.
-                candidate._spectator.capture()
-        except BaseException:
-            candidate.close()
-            raise
-        # Adopt only after every initialization stage succeeds; a failed reset
-        # leaves the old environment, renderer, indices and score intact.
-        self.close()
-        self.__dict__.update(candidate.__dict__)
+        env.reset(seed=self.world_seed)
+        # The prompt upstream's evaluator gives its policy: the task's, or the one its randomizer drew for the
+        # world seed, without the "sim " tag of the checkpoint's training mixture. multi_drawer_search's runtime
+        # advances it target by target ("find the <label>"); the agent gets every target at once, in order.
+        sequence = (env.task_runtime_debug_state() or {}).get("target_sequence")
+        self.description = {"instruction": ", then ".join(f"find the {target['label']}" for target in sequence)
+                            if sequence else env.prompt}
+        missing = [c for c in self.cameras
+                   if mujoco.mj_name2id(env.model, mujoco.mjtObj.mjOBJ_CAMERA, c) < 0]
+        if missing:
+            raise ValueError(f"unknown cameras: {missing}")
+        self.period = float(env.model.opt.timestep) * env._control_decimation
+        self.steps, self.done = 0, False
+        self._index(env.model)
+        # Upstream lacks evaluators for four tasks; judge-only rules fill them in.
+        self._supplemental = supplemental_evaluator(spec.name, env.model)
+        self._refresh()
+        self._evaluate()
+        if self.spectators:
+            self._spectator = SpectatorRenderer(env.model, env.data, self.spectators)
 
     def measures(self):
         return {"world_seed": self.world_seed}

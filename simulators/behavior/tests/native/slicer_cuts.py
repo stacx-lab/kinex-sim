@@ -14,7 +14,8 @@ import traceback
 
 import numpy as np
 
-from behavior_adapter.environment import boot, rotation, values
+from behavior_adapter.environment import boot, rotation
+from kinex_sim.core.gpu import values
 
 boot()
 import omnigibson as og  # noqa: E402

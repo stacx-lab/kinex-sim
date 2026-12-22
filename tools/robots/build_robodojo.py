@@ -33,7 +33,7 @@ def cameras(sim, name, view, parent, mount):
 
 def main():
     sim = RoboDojoSim()
-    sim.reset(sim.default_task, 0)
+    sim.load(sim.default_task, 0)
     source = rigs.urdf_joints(sim.urdf)
     profiles = {name: {} for name in CONFIGURATIONS}
     files = {}

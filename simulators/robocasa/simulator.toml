@@ -10,7 +10,7 @@ default_task = "PickPlaceCounterToCabinet"
 ros_package = "robocasa_adapter"
 environment = "robocasa"
 task_catalog = "tasks.toml"
-# Upstream's own scene arguments, which launch passes to reset: create_env's split preset, and layout and style ids
+# Upstream's own scene arguments, which launch passes to load: create_env's split preset, and layout and style ids
 # that override the split's kitchens. The seed selects the rest as upstream's does.
 scene_options = ["split", "layout_id", "style_id"]
 

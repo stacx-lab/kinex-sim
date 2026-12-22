@@ -10,13 +10,14 @@ import numpy as np
 
 from kinex_sim.catalog import resolve
 from kinex_sim.core.devices import spectator_views
+from kinex_sim.core.gpu import values
 from kinex_sim.project import project_root
 from .assets import check_task
-from .environment import Episode, boot, rotation, values
+from .environment import Episode, boot, rotation
 from .configurations.basic.configuration import Devices
 
 OVERVIEW_FOV_Y = 65.
-# Spectators cut to a new pose at a reset; these renders settle the renderer's temporal history there.
+# Renders that settle the spectators' temporal history where the episode starts.
 CUT_RENDERS = 16
 # Overview spectators keep these bearings from the robot's heading (radians counterclockwise).
 OVERVIEWS = {"front_left": np.pi / 4, "rear_left": 3 * np.pi / 4}
@@ -49,7 +50,7 @@ class R1ProSim(Devices):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.episode = self.task = None
-        self.spectators, self._spectators, self._frames = (), {}, {}
+        self.spectators, self._spectators, self._frames, self._followed = (), {}, {}, None
 
     def configure_spectators(self, width=960, height=720, views=None):
         # Overviews that follow the base, and the head camera's view; only the selected ones get render products.
@@ -58,41 +59,32 @@ class R1ProSim(Devices):
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """Load public test instance seed % 20; randomize has no effect.
-
-        Isaac hosts one environment per process, so a reset reloads the live one. A failure
-        after the reload starts leaves the episode done until a reset succeeds.
-        """
+    def load(self, task, seed):
+        """Public test instance seed % 20."""
         native = resolve("behavior", task=task)[2]["native_task"]
         check_task(project_root() / ".runtime/behavior", native)
-        if self.episode is not None and native != self.task:
-            raise ValueError("a BEHAVIOR worker serves one task; start another run for another task")
-        if self.episode is None:
-            boot()
-            self.task = native
-            # Upstream's Timeout checks the step count before counting the step, so the evaluator's episode
-            # truncates on the step after its limit: a step limit of N is a Timeout of N - 1.
-            self.episode = Episode(native, self.r1pro, self.max_steps - 1 if self.max_steps else None)
-            self.layout = self.r1pro.layout(self.episode.robot)
-        self.done = True
+        boot()
+        self.task, self.seed = native, seed
+        # Upstream's Timeout checks the step count before counting the step, so the evaluator's episode
+        # truncates on the step after its limit: a step limit of N is a Timeout of N - 1.
+        self.episode = Episode(native, self.r1pro, self.max_steps - 1 if self.max_steps else None)
+        self.layout = self.r1pro.layout(self.episode.robot)
         self.episode.load(seed)
         self.initialization = {"instance": self.episode.instance}
         # The evaluator's TaskMetric takes the goal options' satisfaction here, once the instance has loaded and
         # before the policy acts: its partial credit counts only literals the episode newly satisfies.
         self.initial_goal_options = self.episode.env.task.get_goal_option_satisfaction(0)
         self.episode.origin = self.episode.base_pose()
-        self.seed, self.steps, self.done = seed, 0, False
+        self.steps, self.done = 0, False
         # Upstream's evaluator gives its policy no text, only the task's id (eval_utils.TASK_NAMES_TO_INDICES): the
         # agent gets the task's name.
         self.description = {"instruction": native}
         self.success = bool(self.episode.env.task.success[0])
-        self.reward, self._frames, self._followed = float(self.success), {}, None
-        if self.spectators and not self._spectators:
-            self._open_spectators()
-        if self._spectators:
+        self.reward = float(self.success)
+        if self.spectators:
             import omnigibson as og
 
+            self._open_spectators()
             self._place(self._spectators)
             for _ in range(CUT_RENDERS):
                 og.sim.render()

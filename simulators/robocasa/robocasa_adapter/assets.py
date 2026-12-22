@@ -104,7 +104,7 @@ def prepare(runtime, task, store=None):
 
 
 def check_task(runtime, task):
-    """Fail before constructing an environment; never download during a reset."""
+    """Fail before constructing an environment; never download during a load."""
     runtime = Path(runtime)
     try:
         mounted = json.loads((runtime / MARKER).read_text())

@@ -24,7 +24,7 @@ def test_rig_matches_native_arms_grippers_and_cameras(tmp_path, task):
     rig = Rig("abc", tmp_path)
     sim = AbcSim()
     try:
-        sim.reset(task, 0, False)
+        sim.load(task, 0)
         target = sim.state()[0]
         target[[0, 7]] += .1
         target[[6, 13]] = .5

@@ -34,17 +34,10 @@ def test_round_trip_keeps_layout_state_and_errors():
         np.testing.assert_array_equal(positions, [.5, -.25, 1.])
         assert positions.flags.writeable and velocities.shape == (3,)
         assert sim.steps == 1 and sim.time_s == pytest.approx(.1) and not sim.done
-        with pytest.raises(ValueError, match="unknown task"):
-            sim.reset("missing", 1, False)
-        assert sim.task == "toy" and sim.steps == 1
         sim.step(np.zeros(3))
         assert sim.done
-        sim.max_steps = None
-        sim.reset("toy", 3, False)
-        assert sim.max_steps is None and sim.seed == 3 and not sim.done
-        assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the reset's, proxied again
-        with pytest.raises(WorkerError, match="AttributeError"):
-            sim.native("missing_method")
+        with pytest.raises(AttributeError):
+            sim.missing_method
     finally:
         sim.close()
     assert sim._process.returncode == 0
@@ -63,16 +56,18 @@ def test_a_configuration_reaches_the_native_backend():
             sim.close()
 
 
-def test_scene_options_reach_the_native_reset():
+def test_loads_with_scene_options_and_backend_methods_reach_the_worker():
     class SceneWorker(WorkerBackend):
         target = "tests.toy_backend:SceneToy"
     sim = SceneWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)))
     try:
-        sim.reset("toy", 3, False, layout=4)
-        assert sim.seed == 3 and sim.native("measures") == {"layout": 4}
+        with pytest.raises(ValueError, match="unknown task"):
+            sim.load("missing", 3)
         with pytest.raises(WorkerError, match="TypeError"):
-            sim.reset("toy", 3, False, style=2)  # a keyword the backend does not declare
-        assert sim.native("measures") == {"layout": 4}
+            sim.load("toy", 3, style=2)  # a keyword the backend does not declare
+        sim.load("toy", 3, layout=4)
+        assert sim.seed == 3 and sim.measures() == {"layout": 4}
+        assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the load's
     finally:
         sim.close()
 
@@ -164,7 +159,7 @@ def test_worker_dies_with_its_proxy_process():
     raise AssertionError("worker outlived its proxy process")
 
 
-def test_action_reports_cross_the_worker_boundary_and_reset_clears_them():
+def test_action_reports_cross_the_worker_boundary():
     class PairWorker(WorkerBackend):
         target = "tests.toy_backend:PairPoseToy"
 
@@ -177,8 +172,5 @@ def test_action_reports_cross_the_worker_boundary_and_reset_clears_them():
         report = sim.goals["left/move"]
         assert report["status"] == "aborted" and report["result"]["message"] == "canceled"
         assert report["commands"]["left"] == pytest.approx([.6, -.5])
-        sim.start("right/move", {"x": 1., "y": -.5})
-        sim.reset("toy", 1, False)
-        assert sim.goals == {}
     finally:
         sim.close()

@@ -116,8 +116,8 @@ a minute. The dry run need not solve the scene, but the instruction is drawn fro
 episode details: when none can be drawn, where upstream would give the bare task name, the
 launch fails with the expert's error. Success is
 upstream's `check_success`, evaluated on every substep from the first action on, as
-upstream's `take_action` does, and latched; the episode
-stepped step limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none. `--early-stop` ends the
+upstream's `take_action` does, and latched. A stepped
+episode's step limit is the native `step_lim`, the catalog's `max_steps`; a realtime run has none. `--early-stop` ends the
 episode at the first success, as the evaluator does; RoboTwin has no failure termination.
 
 The [task description](devices.md#task-description)'s `instruction` is the one upstream's
@@ -131,7 +131,7 @@ With `--record`, spectators `third_person`, `left_wrist` and `right_wrist` follo
 the head and wrist cameras at 960×720.
 
 ```bash
-pixi run --frozen -e robotwin smoke                      # native: timing, gripper, reset, rendering
+pixi run --frozen -e robotwin smoke                      # native: timing, gripper, episode, rendering
 KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # every task loads and steps (~35 min)
 pixi run --frozen -e robotwin test-ros
 kinex-sim demo robotwin

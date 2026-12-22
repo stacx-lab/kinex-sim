@@ -3,7 +3,8 @@
 import numpy as np
 
 from kinex_sim.core.devices import device_inventory
-from ...environment import rotation, values
+from kinex_sim.core.gpu import values
+from ...environment import rotation
 
 OPTICAL = np.diag([1., -1., -1.])  # USD cameras look along -z with +y up; ROS optical is +z, +y down
 

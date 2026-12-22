@@ -322,21 +322,20 @@ def test_replacing_an_arm_goal_preserves_the_first_command(replacement):
     assert arms.commands()["left_arm"] == pytest.approx(first)
 
 
-def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkeypatch):
+def test_backend_binds_plan_grasp_and_grasped_to_one_controller(monkeypatch):
     from robodojo_adapter.backend import RoboDojoSim
     from robodojo_adapter.native.environment import Environment
 
     # Supply the native measurements, leaving the real configuration, URDF loader and dispatch in place.
     sim = RoboDojoSim(configuration="hexashell")
-    monkeypatch.setattr(Environment, "reset", lambda *args: None)
+    monkeypatch.setattr(Environment, "load", lambda *args: None)
     monkeypatch.setattr(Environment, "urdf", URDF)
     monkeypatch.setattr(sim, "joint_names", lambda side: [f"joint{i}" for i in range(1, 7)])
     monkeypatch.setattr(sim, "arm_base", lambda side: chain(side).base)
     monkeypatch.setattr(sim, "joints", lambda side: np.zeros(6))
     readings = {"left": 1., "right": 1.}
     monkeypatch.setattr(sim, "reading", readings.get)
-    sim.reset(sim.default_task, 0)
-    initial = sim.executor
+    sim.load(sim.default_task, 0)
     goal = {"pose": Station().pose("left", (-.2, -.2, .85), 90, 0)}
     assert sim.call("left_arm/plan", goal)["reachable"] and not sim.goals
     sim.start("left_gripper/grasp", {})
@@ -345,7 +344,3 @@ def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkey
         sim.executor.stepped()
     assert sim.goals["left_gripper/grasp"]["result"]["holding"]
     assert sim.grasped == {"left_gripper": True, "right_gripper": False}
-
-    sim.reset(sim.default_task, 1)
-    assert sim.executor is not initial and not sim.goals
-    assert sim.grasped == {"left_gripper": False, "right_gripper": False}

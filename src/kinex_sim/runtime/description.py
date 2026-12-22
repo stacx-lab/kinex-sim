@@ -1,5 +1,5 @@
 """An episode's task description: its native task and seed, the instructions upstream's evaluator gives its policy,
-as the backend states them after its reset (its `description`), and the episode the run initialized (`episode`).
+as the backend states them after its load (its `description`), and the episode the run initialized (`episode`).
 
 The world node states it in the run log as one line when the episode starts, and `kinex-sim describe` reads that
 line back from the live run, so describing a run never opens its episode again. Everything but `task`, `seed` and
@@ -19,7 +19,7 @@ def task_description(task, sim, episode):
 
 def episode_record(sim, *, mode, early_stop, configuration=None, scene=None, recording=None):
     """The episode a world node initialized: its execution mode, control period and step limit (None: no limit, as
-    a realtime run has), the launch's options, and what the backend resolved at reset (its `initialization`, such
+    a realtime run has), the launch's options, and what the backend resolved at load (its `initialization`, such
     as the kitchen a RoboCasa seed picked)."""
     return {"execution_mode": mode, "period_s": float(sim.period),
             "max_steps": int(sim.max_steps) if sim.max_steps else None,

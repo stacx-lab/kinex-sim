@@ -36,7 +36,7 @@ def gripper_urdf(source, side, lower, upper):
 
 def main():
     sim = RoboTwinSim()
-    sim.reset(sim.default_task, 0)
+    sim.load(sim.default_task, 0)
     robot = sim.env.robot
     root = runtime()
     urdf = root / "assets/embodiments/aloha-agilex/urdf/arx5_description_isaac.urdf"

@@ -47,7 +47,7 @@ class SimNode(Node):
             if unknown:
                 raise ValueError(f"this simulator offers no spectator views {unknown}")
         # A run is one episode: the launch's task, seed and scene options, loaded once.
-        self.sim.reset(p["task"] or self.sim.default_task, p["seed"], p["randomize"], **p["scene"])
+        self.sim.load(p["task"] or self.sim.default_task, p["seed"], **p["scene"])
         # A run's recorder (the supervisor's, which KINEX_SIM_RECORDING_READY names) gets the state the episode ends
         # in and, in a stepped run, every frame: the world steps once the recorder holds every frame sampled so far.
         # Realtime pacing follows the wall clock.
@@ -86,13 +86,13 @@ class SimNode(Node):
                                f"period={self.sim.period:.4f}s")
 
     def _read_parameters(self):
-        defaults = {"backend": "", "task": "", "seed": 0, "scene": "", "configuration": "", "randomize": True,
+        defaults = {"backend": "", "task": "", "seed": 0, "scene": "", "configuration": "",
                     "mode": "realtime", "max_steps": 0, "early_stop": False, "spectator_rate_hz": 0.,
                     "spectator_width": 960, "spectator_height": 720, "spectator_select": ""}
         for name, value in defaults.items():
             self.declare_parameter(name, value, ParameterDescriptor(read_only=True))
         params = {name: self.get_parameter(name).value for name in defaults}
-        # The scene options the launch gave, as one JSON object; reset receives them as keyword arguments.
+        # The scene options the launch gave, as one JSON object; load receives them as keyword arguments.
         params["scene"] = json.loads(params["scene"]) if params["scene"] else {}
         if not isinstance(params["scene"], dict):
             raise ValueError("scene must be a JSON object of scene options")

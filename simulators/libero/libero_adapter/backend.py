@@ -12,11 +12,11 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, camera_pose, intrinsics
 from kinex_sim import manipulation
 from .assets import check_task, configure, task_files, task_spec
 from .configurations import CONFIGURATIONS, visual
 
-OPTICAL = np.diag([1., -1., -1.])
 INITIALIZATION_STEPS = 5
 CAMERAS = {'agentview': 'camera_agentview', 'robot0_eye_in_hand': 'camera_wrist'}
 GRIP_TOLERANCE = .001  # metres of finger_joint1 within which the gripper holds
@@ -64,34 +64,12 @@ class LiberoSim(ActionBackend):
         self.spectators = spectator_views((('third_person', 'agentview'), ('wrist', 'robot0_eye_in_hand')),
                                           width, height, views)
 
-    def reset(self, task, seed, randomize=True):
-        """Load upstream's initial state seed modulo their number, the one its evaluation gives episode seed
-        (libero/lifelong/metric.py); randomize has no effect."""
+    def load(self, task, seed):
+        """Upstream's initial state seed modulo their number, the one its evaluation gives episode seed
+        (libero/lifelong/metric.py)."""
         runtime = configure()
         spec = task_spec(task)
-        task = spec['native_task']
-        check_task(runtime, task)
-        candidate = LiberoSim(cameras=self.cameras, width=self.width, height=self.height,
-                              max_steps=self.max_steps, early_stop=self.early_stop,
-                              configuration=self.configuration)
-        candidate.spectators = self.spectators
-        # Native construction uses process RNGs. A failed reset must also preserve
-        # the live episode's future randomness.
-        python_rng, numpy_rng = random.getstate(), np.random.get_state()
-        try:
-            candidate._initialize(runtime, spec, seed, randomize)
-            if hasattr(self, 'layout') and candidate.layout != self.layout:
-                raise ValueError('reset cannot change the action layout')
-        except BaseException:
-            candidate.close()
-            random.setstate(python_rng)
-            np.random.set_state(numpy_rng)
-            raise
-        self.close()
-        self.__dict__.update(candidate.__dict__)
-        self.executor = visual.VisualActions(self) if self.control is visual else None
-
-    def _initialize(self, runtime, spec, seed, randomize):
+        check_task(runtime, spec['native_task'])
         import torch
         from libero.libero.benchmark import task_maps
         from libero.libero.envs.env_wrapper import ControlEnv
@@ -113,7 +91,7 @@ class LiberoSim(ActionBackend):
             camera_widths=self.width, camera_heights=self.height, camera_depths=False,
             ignore_done=True, control_freq=20)
         self.wrapper.seed(seed)
-        # The wrapper retries randomization forever. Let reset failures propagate.
+        # The wrapper retries randomization forever. Let its failures propagate.
         self.env.reset()
         self.wrapper.set_init_state(states[index])
         self.initialization = {'init_state_index': int(index), 'initialization_frames': INITIALIZATION_STEPS}
@@ -127,11 +105,11 @@ class LiberoSim(ActionBackend):
         self.success = bool(self.wrapper.check_success())
         self.reward = float(self.env.reward())
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             context = self.env.sim._render_context_offscreen
             self._spectator = SpectatorRenderer(self.model, self.data, self.spectators,
                                                restore_context=context.gl_ctx, options=context.vopt)
-            self._spectator.capture()
+        if self.control is visual:
+            self.executor = visual.VisualActions(self)
 
     def _index(self):
         robot, model = self.robot, self.model
@@ -208,27 +186,17 @@ class LiberoSim(ActionBackend):
         if self.executor is not None:
             self.executor.stepped()
 
-    @staticmethod
-    def _quat(matrix):
-        quat = np.empty(4)
-        mj.mju_mat2Quat(quat, np.asarray(matrix).reshape(9))
-        return quat
-
     def camera_pose(self, camera):
-        cid = self.model.camera(camera).id
-        return (self.data.cam_xpos[cid].copy(),
-                self._quat(self.data.cam_xmat[cid].reshape(3, 3) @ OPTICAL))
+        return camera_pose(self.data, camera)
 
     def intrinsics(self, camera):
-        focal = .5 * self.height / np.tan(np.deg2rad(self.model.camera(camera).fovy[0]) / 2)
-        w, h = self.width, self.height
-        return w, h, float(focal), float(focal), (w - 1) / 2., (h - 1) / 2.
+        return intrinsics(self.model, camera, self.width, self.height)
 
     def render(self, camera):
         if camera not in self.cameras:
             raise KeyError(camera)
         # robosuite 1.4 does not select its GL context inside MjSim.render.
-        # Reset candidates and independent spectator capture can change it.
+        # Independent spectator capture can change it.
         self.env.sim._render_context_offscreen.gl_ctx.make_current()
         return np.ascontiguousarray(self.env.sim.render(camera_name=camera,
                                    width=self.width, height=self.height)[::-1])

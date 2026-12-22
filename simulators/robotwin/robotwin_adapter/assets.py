@@ -99,7 +99,7 @@ def prepare(runtime, task, store=None):
 
 
 def check_task(runtime, task):
-    """Fail before constructing a scene; never download during a reset."""
+    """Fail before constructing a scene; never download during a load."""
     runtime = Path(runtime)
     try:
         paths = json.loads((runtime / ".asset_tasks.json").read_text())[task]

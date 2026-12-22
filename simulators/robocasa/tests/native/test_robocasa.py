@@ -27,7 +27,7 @@ def kitchen(sim):
 def test_representative_tasks_load_and_step_without_a_split(task, horizon):
     sim = RoboCasaSim(cameras=())
     try:
-        sim.reset(task, 3)
+        sim.load(task, 3)
         # Without a launch's step limit the episode has none; a stepped launch gives the catalog's, the horizon.
         assert sim.steps == 0 and sim.time_s == 0 and sim.period == .05 and sim.max_steps is None
         assert resolve('robocasa', task=task)[2].get('max_steps') == horizon
@@ -48,7 +48,7 @@ def test_success_is_scored_as_upstream_gym_wrapper_scores_it(monkeypatch):
     env.step, past the kitchen's state update; predicates that count calls count twice per step, as there."""
     sim = RoboCasaSim(cameras=())
     try:
-        sim.reset('PickPlaceCounterToCabinet', 3)
+        sim.load('PickPlaceCounterToCabinet', 3)
         events, check, update = [], sim.env._check_success, sim.env.update_state
 
         def checked():
@@ -84,7 +84,7 @@ def test_split_and_seed_select_the_episode_upstream_create_env_does(task, split,
         native.close()
     sim = RoboCasaSim(cameras=())
     try:
-        sim.reset(task, seed, split=split)
+        sim.load(task, seed, split=split)
         assert episode(sim.env) == expected and expected[-1] == split
         if split == 'target':
             assert kitchen(sim) in TARGET_KITCHENS
@@ -95,53 +95,55 @@ def test_split_and_seed_select_the_episode_upstream_create_env_does(task, split,
         sim.close()
 
 
-def test_kitchen_ids_override_the_split_and_failed_resets_keep_the_episode(monkeypatch):
-    sim = RoboCasaSim(cameras=(), max_steps=2)
+@pytest.mark.parametrize('task,seed,scene,kitchens', [
+    # The split's kitchens without the task's exclusions: DeliverStraw has no target kitchen 1.
+    ('DeliverStraw', 0, {}, [(i, i) for i in (2, 4, 7, 8, 9, 10)]),
+    # An id not given ranges over the split's group, as upstream's collect_demos --layout does.
+    ('CloseFridge', 5, {'layout_id': 4}, [(4, style) for style in range(1, 11)]),
+])
+def test_kitchens_are_the_splits_less_the_tasks_exclusions_and_the_ids_given(task, seed, scene, kitchens):
+    sim = RoboCasaSim(cameras=())
     try:
-        # The split's kitchens without the task's exclusions: DeliverStraw has no target kitchen 1.
-        sim.reset('DeliverStraw', 0, split='target')
-        assert kitchen(sim) in [(i, i) for i in (2, 4, 7, 8, 9, 10)]
-        # An id not given ranges over the split's group, as upstream's collect_demos --layout does.
-        sim.reset('CloseFridge', 5, split='target', layout_id=4)
-        assert kitchen(sim)[0] == 4 and 1 <= kitchen(sim)[1] <= 10 and sim.env.obj_instance_split == 'target'
-        scene = dict(split='target', layout_id=12, style_id=3)  # ids given override the split's kitchens
-        sim.reset('PrepareVeggieDip', 5, **scene)
-        meta, qpos = sim.env.get_ep_meta(), sim.data.qpos.copy()
-        assert kitchen(sim) == (12, 3) and sim.env.obj_instance_split == 'target'
-        assert sim.measures() == scene
-        sim.step(sim.state()[0])
-        sim.reset('PrepareVeggieDip', 5, **scene)
-        assert {k: sim.env.get_ep_meta()[k] for k in ('layout_id', 'style_id', 'lang')} == {
-            k: meta[k] for k in ('layout_id', 'style_id', 'lang')}
-        np.testing.assert_array_equal(qpos, sim.data.qpos)
-        previous, rngs = sim.env, (random.getstate(), np.random.get_state()[1].copy())
+        sim.load(task, seed, split='target', **scene)
+        assert kitchen(sim) in kitchens and sim.env.obj_instance_split == 'target'
+    finally:
+        sim.close()
 
-        def kept():
-            assert sim.env is previous and sim.steps == 0 and sim.measures() == scene
-            assert random.getstate() == rngs[0]
-            np.testing.assert_array_equal(np.random.get_state()[1], rngs[1])
-            np.testing.assert_array_equal(qpos, sim.data.qpos)
-        with monkeypatch.context() as patch:
-            patch.setattr(RoboCasaSim, '_index', lambda _: (_ for _ in ()).throw(ValueError('failure')))
-            with pytest.raises(ValueError, match='failure'):
-                sim.reset('PrepareVeggieDip', 6, **scene)
-        kept()
-        for options in ({'layout_id': 0}, {'layout_id': 61}, {'style_id': True}, {'layout_id': '3'}):
-            with pytest.raises(ValueError, match='must be an upstream id in 1-60'):
-                sim.reset('PrepareVeggieDip', 6, **options)
-        with pytest.raises(ValueError, match='split must be one of target, pretrain, all'):
-            sim.reset('PrepareVeggieDip', 6, split='test')
-        # A kitchen the task excludes fails before it is built.
-        with pytest.raises(ValueError, match=r'DeliverStraw excludes layout 1 \(it excludes layouts \[1, 3,'):
-            sim.reset('DeliverStraw', 0, layout_id=1)
-        with pytest.raises(ValueError, match=r'PrepareVeggieDip excludes style 13 \(it excludes styles \[13, 29'):
-            sim.reset('PrepareVeggieDip', 0, style_id=13)
-        kept()
+
+def test_kitchen_ids_override_the_split_and_the_seed_repeats_the_episode():
+    scene = dict(split='target', layout_id=12, style_id=3)  # ids given override the split's kitchens
+    sim, again = RoboCasaSim(cameras=(), max_steps=2), RoboCasaSim(cameras=())
+    try:
+        for each in (sim, again):
+            each.load('PrepareVeggieDip', 5, **scene)
+        assert kitchen(sim) == (12, 3) and sim.env.obj_instance_split == 'target'
+        assert sim.measures() == again.measures() == scene and sim.description == again.description
+        np.testing.assert_array_equal(sim.data.qpos, again.data.qpos)
         for _ in range(2):
             sim.step(sim.state()[0])
         assert sim.done and sim.time_s == pytest.approx(.1)
         with pytest.raises(RuntimeError, match='done'):
             sim.step(sim.state()[0])
+    finally:
+        sim.close()
+        again.close()
+
+
+@pytest.mark.parametrize('task,scene,message', [
+    ('PrepareVeggieDip', {'layout_id': 0}, 'must be an upstream id in 1-60'),
+    ('PrepareVeggieDip', {'layout_id': 61}, 'must be an upstream id in 1-60'),
+    ('PrepareVeggieDip', {'style_id': True}, 'must be an upstream id in 1-60'),
+    ('PrepareVeggieDip', {'layout_id': '3'}, 'must be an upstream id in 1-60'),
+    ('PrepareVeggieDip', {'split': 'test'}, 'split must be one of target, pretrain, all'),
+    # A kitchen the task excludes fails before it is built.
+    ('DeliverStraw', {'layout_id': 1}, r'DeliverStraw excludes layout 1 \(it excludes layouts \[1, 3,'),
+    ('PrepareVeggieDip', {'style_id': 13}, r'PrepareVeggieDip excludes style 13 \(it excludes styles \[13, 29'),
+])
+def test_scene_options_without_a_kitchen_fail_the_load(task, scene, message):
+    sim = RoboCasaSim(cameras=())
+    try:
+        with pytest.raises(ValueError, match=message):
+            sim.load(task, 0, **scene)
     finally:
         sim.close()
 
@@ -158,9 +160,9 @@ def test_the_v10_configuration_runs_as_basic():
 def test_basic_joint_controls_follow_the_device_semantics():
     sim = RoboCasaSim(cameras=(), configuration='basic')
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         home = sim.state()[0]
-        np.testing.assert_allclose(home[:7], sim.robot.init_qpos, atol=.1)  # native reset noise
+        np.testing.assert_allclose(home[:7], sim.robot.init_qpos, atol=.1)  # upstream's initial noise
         action = home.copy()
         action[0] += .1     # arm joint 1, radians
         action[8] = .1      # torso lift, metres
@@ -206,7 +208,7 @@ def test_basic_rgbd_rendering_is_registered_and_never_advances_the_world():
     sim = RoboCasaSim(configuration='basic')
     sim.configure_spectators(320, 240)
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         assert {device.kind for device in sim.devices if device.name.startswith('camera_')} == {'rgbd'}
         qpos, steps = sim.data.qpos.copy(), sim.steps
         for camera in sim.cameras:
@@ -267,7 +269,7 @@ def test_handcrafted_targets_step_as_upstream_composite_controller_steps_a_polic
     task, seed = 'PickPlaceCounterToCabinet', 3
     sim, native = RoboCasaSim(cameras=(), configuration='handcrafted'), None
     try:
-        sim.reset(task, seed)
+        sim.load(task, seed)
         native = upstream(task, seed)
         model = sim.model
         robot = [j for j in range(model.njnt) if model.joint(j).name.startswith(('mobilebase0', 'robot0', 'gripper0'))]
@@ -312,7 +314,7 @@ def test_handcrafted_arm_tracks_flange_poses_and_its_cameras_are_rgbd():
     them. The arm and gripper take no targets on topics."""
     sim = RoboCasaSim(configuration='handcrafted')
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         assert [(group.tip, group.targets) for group in sim.layout.groups] == [
             ('flange', False), (None, False), (None, True), (None, True)]
         assert {device.name: device.kind for device in sim.devices} == {
@@ -396,7 +398,7 @@ def test_handcrafted_actions_move_the_tcp_and_grip_the_fingers():
     gripper's grasp and release run the fingers until they arrive; the goals report as the world reads them."""
     sim = RoboCasaSim(cameras=(), configuration='handcrafted')
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         assert [f'{action.device}/{action.name}' for action in sim.actions] == [
             'arm/move', 'gripper/grasp', 'gripper/release']
         # The TCP is the rig's gripper/tcp: robosuite's gripper0_right_eef in the arm base.

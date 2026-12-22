@@ -43,13 +43,13 @@ def build_identity(root, config):
     for base in (root / "ros2", root / "simulators" / config["name"]):
         files += [(base, p) for p in base.rglob("*") if p.name in
                   ("setup.py", "setup.cfg", "package.xml", "CMakeLists.txt")
-                  or p.suffix in (".msg", ".srv")
+                  or p.suffix in (".msg", ".srv", ".action")
                   or (p.parent.name == "launch" and p.suffix == ".py")]
     digest = hashlib.sha256()
     for base, path in sorted(files):
         digest.update(str(path.relative_to(base)).encode())
         digest.update(lock_identity(path) if path.name == "pixi.lock" else path.read_bytes())
-    return {"schema": 4, "package": config["ros_package"], "build_hash": digest.hexdigest()}
+    return {"schema": 5, "package": config["ros_package"], "build_hash": digest.hexdigest()}
 
 
 def native(config):

@@ -2,7 +2,7 @@
 
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. A launch's seed i is the task's candidate i of upstream's
-handson-eval-v1 protocol, run at its public seed (handson_adapter.seeds). A reset replays the
+handson-eval-v1 protocol, run at its public seed (handson_adapter.seeds). A load replays the
 PhysX branch of upstream's official evaluator (handson/evaluation/native.py:run_episode)
 at that seed: the frozen task contract, the seeded setting, native construction,
 reset, the stable-origin settle gate and the seeded instruction, whose prompt is the task
@@ -109,12 +109,9 @@ class HandsOnSim(Devices):
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """The task's candidate seed, as the official evaluator builds it; randomize has no effect. Upstream may
-        reject its reset: ResetRejected. Isaac hosts one episode per process.
-        """
-        if self.env is not None:
-            raise ValueError("a HandsOn worker serves one episode; start another run for another")
+    def load(self, task, seed):
+        """The task's candidate seed, as the official evaluator builds it. Upstream may reject its reset:
+        ResetRejected."""
         import torch  # noqa: F401  torch's libgomp needs static TLS that Kit's plugins would exhaust
         from handson.evaluation import backends, native, setting_runtime, task_contracts
         from handson.evaluation.cameras import install_launcher, install_native_camera_creation

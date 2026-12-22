@@ -17,7 +17,7 @@ from kinex_sim.runtime.world import WorldRuntime
 def world(mode="stepped", max_steps=None, backend=ToyBackend, task="toy", early_stop=False, **kwargs):
     published = []
     sim = backend(max_steps, early_stop)
-    sim.reset(task, 0, False)
+    sim.load(task, 0)
     runtime = WorldRuntime(sim, mode, lambda: published.append(sim.steps), early_stop, **kwargs)
     return runtime, published
 

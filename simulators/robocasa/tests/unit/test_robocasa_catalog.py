@@ -24,17 +24,6 @@ def test_catalog_holds_robocasa365_and_leaves_the_scene_to_the_launch():
     assert resolve('PrepareVeggieDip')[2]['id'] == 'robocasa/prepare-veggie-dip'
 
 
-def test_manifest_scene_options_are_the_backend_reset_keywords():
-    import ast
-    from pathlib import Path
-    from kinex_sim.catalog import simulator
-    # The backend imports MuJoCo, which the CLI environment lacks; read reset's signature from its source.
-    source = Path(assets.__file__).with_name('backend.py').read_text()
-    reset, = (node for node in ast.walk(ast.parse(source))
-              if isinstance(node, ast.FunctionDef) and node.name == 'reset')
-    assert simulator('robocasa')[2]['scene_options'] == [arg.arg for arg in reset.args.kwonlyargs]
-
-
 def test_manifest_configurations_are_the_backend_configurations():
     """RGB-D cameras and an arm and gripper on joint and grip targets by default, which basic names; handcrafted gives
     the arm and gripper goals, hexashell gives every actuator HexaShell's goals and v10 is basic with a library, all

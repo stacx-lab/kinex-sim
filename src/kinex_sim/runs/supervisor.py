@@ -125,7 +125,7 @@ def main():
                         break
                     reported = path.parent / "launch-failure.json"
                     if reported.is_file():
-                        # The world says why it could not start, such as an error of its backend's reset.
+                        # The world says why it could not start, such as an error of its backend's load.
                         raise RuntimeError(json.loads(reported.read_text())["error"] + "; see graph.log")
                     raise RuntimeError(f"Required graph exited unexpectedly (exit {code}); see graph.log")
                 if record["state"] == "starting" and time.monotonic() >= deadline:

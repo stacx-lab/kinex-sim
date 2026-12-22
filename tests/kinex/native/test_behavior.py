@@ -22,7 +22,7 @@ class Native(WorkerBackend):
 @pytest.fixture(scope="module")
 def sim():
     sim = Native(python=sys.executable, env=dict(os.environ), max_steps=90)
-    sim.reset("turning_on_radio", 0)
+    sim.load("turning_on_radio", 0)
     yield sim
     sim.close()
 
@@ -49,10 +49,10 @@ def test_rig_matches_native_chains_grippers_and_cameras(tmp_path, sim):
     for _ in range(30):
         sim.step(target)
     q = sim.state()[0]
-    base = np.linalg.inv(sim.native("link_pose", "base_link"))
+    base = np.linalg.inv(sim.link_pose("base_link"))
 
     def measured(link):
-        return rt(base @ sim.native("link_pose", link))
+        return rt(base @ sim.link_pose(link))
     top = compose(rig.mount("torso"), rig.link("torso", q[torso], "top"))
     assert_pose(top, measured("torso_link4"))
     assert_pose(compose(top, rig.mount("head_camera")), rt(base @ sim.camera_pose("head_camera")))

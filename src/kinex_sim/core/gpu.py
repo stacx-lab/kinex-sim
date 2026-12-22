@@ -8,6 +8,8 @@ import ctypes as c
 import os
 import uuid
 
+import numpy as np
+
 
 def cuda_uuid(ordinal=0):
     cuda = c.CDLL("libcuda.so.1")
@@ -103,3 +105,10 @@ def single_gpu():
     """
     os.environ["CUDA_VISIBLE_DEVICES"] = os.environ.get("CUDA_VISIBLE_DEVICES", "0").split(",")[0]
     return vulkan_index(0)
+
+
+def values(value):
+    """A torch tensor or sequence as a float NumPy array."""
+    if hasattr(value, "detach"):
+        value = value.detach().cpu().numpy()
+    return np.asarray(value, dtype=float)

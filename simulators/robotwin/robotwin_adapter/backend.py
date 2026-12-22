@@ -11,7 +11,6 @@ import importlib
 import json
 import os
 from pathlib import Path
-import random
 import sys
 
 import numpy as np
@@ -103,29 +102,10 @@ class RoboTwinSim(Devices):
     def configure_spectators(self, width=960, height=720, views=None):
         self.spectators = spectator_views(SPECTATORS, width, height, views)
 
-    def reset(self, task, seed, randomize=True):
+    def load(self, task, seed):
         """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
         spec = resolve("robotwin", task=task)[2]
         check_task(runtime(), spec["native_task"])
-        candidate = RoboTwinSim(cameras=self.cameras, max_steps=self.max_steps,
-                                early_stop=self.early_stop)
-        candidate.spectators = self.spectators
-        # Native scene generation seeds process RNGs; a failed reset keeps the live
-        # episode's future randomness.
-        python_rng, numpy_rng = random.getstate(), np.random.get_state()
-        try:
-            candidate._initialize(spec, seed)
-            if hasattr(self, "layout") and candidate.layout != self.layout:
-                raise ValueError("reset cannot change the action layout")
-        except BaseException:
-            candidate.close()
-            random.setstate(python_rng)
-            np.random.set_state(numpy_rng)
-            raise
-        self.close()
-        self.__dict__.update(candidate.__dict__)
-
-    def _initialize(self, spec, seed):
         self.task, self.seed = spec["native_task"], seed
         self.native_seed = native = native_seed(self.task, seed)
         with in_runtime() as root:
@@ -157,13 +137,11 @@ class RoboTwinSim(Devices):
         self._index()
         self.steps, self.done = 0, False
         self.initialization = {"native_seed": int(native)}
-        # Upstream's evaluation first checks success within the first action, not at reset.
+        # Upstream's evaluation first checks success within the first action, not at the start.
         self.success = False
         self.reward = float(self.success)
-        if self.spectators:
-            for view in self.spectators:
-                self._open_spectator(view)
-            self.render_spectators()
+        for view in self.spectators:
+            self._open_spectator(view)
 
     def _instruction(self, root, args, episode_info, native):
         """The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info. Upstream

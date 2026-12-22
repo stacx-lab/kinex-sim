@@ -92,15 +92,15 @@ class ActionLayout:
 
 
 class SimulatorBackend(Protocol):
-    """Created, reset, stepped, rendered and closed only on the main thread.
+    """Created, loaded, stepped, rendered and closed only on the main thread.
 
-    A run is one episode: the world resets the backend once, to load the launch's
-    task, seed and scene options, then steps it. Every step advances exactly one
-    `period`.
+    An instance is one episode: the world loads the launch's task, seed and scene
+    options into it once, then steps it. A failed load is a failed launch, whose
+    backend the world closes. Every step advances exactly one `period`.
 
     A simulator that selects scenes in its own terms, such as RoboCasa's kitchen
     layout and style ids, names them in its manifest's scene_options; a launch
-    passes those it gives to reset as keyword arguments, which the backend checks
+    passes those it gives to load as keyword arguments, which the backend checks
     and defaults. The seed selects everything the scene options do not.
 
     A simulator that serves alternative device sets, such as RoboDojo's RGB-D
@@ -172,11 +172,11 @@ class SimulatorBackend(Protocol):
 
     max_steps is the episode's step limit, given at construction (a stepped launch gives its catalog task's,
     upstream's evaluation horizon); None, as in a realtime run, means the episode has none, so no native time
-    limit ends it either. Optionally, after a reset, initialization holds what the backend resolved for the
+    limit ends it either. Optionally, after the load, initialization holds what the backend resolved for the
     episode from its task, seed and scene options, such as the kitchen a RoboCasa seed picked; `kinex-sim
     describe` states it.
 
-    After a reset, description holds the instructions upstream's evaluator gives
+    After the load, description holds the instructions upstream's evaluator gives
     its policy for the episode: {"instruction": text}, plus any further text it
     gives under its own name, such as RoboDojo's detailed_instruction. The world
     node logs it and `kinex-sim describe` reads it back (kinex_sim.runtime.description).
@@ -200,7 +200,7 @@ class SimulatorBackend(Protocol):
     description: dict[str, str]
 
     def __init__(self, *, max_steps, early_stop): ...
-    def reset(self, task: str, seed: int, randomize: bool = True, **scene) -> None: ...
+    def load(self, task: str, seed: int, **scene) -> None: ...
     def state(self) -> tuple[np.ndarray, np.ndarray]: ...
     def step(self, action: np.ndarray) -> None: ...
     # A camera's image size and pinhole: width, height, fx, fy, cx, cy (ROS pixel centers).

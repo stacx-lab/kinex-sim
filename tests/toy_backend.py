@@ -22,12 +22,12 @@ class ToyBackend:
         self.owner = threading.get_ident()
         self.max_steps, self.early_stop = max_steps, early_stop
         self.closed = False
-        self.reset("toy", 0, False)
+        self.load("toy", 0)
 
     def configure_spectators(self, width, height, views=None):
         pass
 
-    def reset(self, task, seed, randomize):
+    def load(self, task, seed):
         assert threading.get_ident() == self.owner
         if task not in ("toy", "succeeds", "fails", "stumbles"):
             raise ValueError("unknown task")
@@ -117,8 +117,8 @@ class PoseToy(ToyBackend):
     layout = ActionLayout(("x", "y"), (CommandGroup("reach", (0, 1), (-2., -2.), (2., 2.), tip="tip"),))
     devices = device_inventory(layout, {})
 
-    def reset(self, task, seed, randomize):
-        super().reset(task, seed, randomize)
+    def load(self, task, seed):
+        super().load(task, seed)
         self.position, self.commanded = np.array([.5, -.5]), []
 
     def state(self):
@@ -181,8 +181,8 @@ class PairPoseToy(ActionBackend, PoseToy):
     actions = tuple(Action(arm, name, "custom_interfaces/action/Json") for arm in ("left", "right") for name in ("move", "home"))
     JOINTS = {"left": slice(0, 2), "right": slice(2, 4)}
 
-    def reset(self, task, seed, randomize):
-        super().reset(task, seed, randomize)
+    def load(self, task, seed):
+        super().load(task, seed)
         self.position = np.array([.5, -.5, .5, -.5])
         self.executor = TipActions(self)
 
@@ -204,10 +204,10 @@ class PairPoseToy(ActionBackend, PoseToy):
 
 
 class SceneToy(ToyBackend):
-    """Selects scenes in its own terms: a layout, which reset takes as a keyword and the record states."""
+    """Selects scenes in its own terms: a layout, which load takes as a keyword and the record states."""
 
-    def reset(self, task, seed, randomize, *, layout=0):
-        super().reset(task, seed, randomize)
+    def load(self, task, seed, *, layout=0):
+        super().load(task, seed)
         self.scene_layout = layout
 
     def measures(self):

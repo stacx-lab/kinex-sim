@@ -3,8 +3,8 @@
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. Every 0.04 s frame passes absolute arm joints and the
 native normalized gripper value to upstream's EvalEnv.take_action, which
-interpolates the arm over its ten 250 Hz substeps. Resets load saved evaluation
-layouts. Ported from RoboEnv's RoboDojo adapter.
+interpolates the arm over its ten 250 Hz substeps. Episodes are upstream's saved
+evaluation layouts. Ported from RoboEnv's RoboDojo adapter.
 """
 import hashlib
 import math
@@ -18,6 +18,7 @@ import numpy as np
 from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
 from .. import move
@@ -62,7 +63,6 @@ def boot():
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
     # EvalEnv keys resume state and temporary video directories by this ID.
     os.environ.setdefault("ROBODOJO_RUN_ID", f"kinex-sim-{secrets.token_hex(8)}")
-    from kinex_sim.core.gpu import single_gpu
     renderer = single_gpu()
     from isaaclab.app import AppLauncher
 
@@ -109,12 +109,6 @@ def violations(manager):
     found = [f"{' and '.join(checks(c) for c in query)} held on {count} step{'s' * (count != 1)}, at most {aim}"
              for query, aim, count in queries if count > aim]
     return "; ".join(found)
-
-
-def values(value):
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def nearest_turn(q, previous, lower, upper):
@@ -249,31 +243,22 @@ class Environment:
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """Load a saved native layout, selected by the seed; randomize has no effect.
-
-        Isaac hosts one environment per process, so a reset reloads the live env. A
-        failure after the reload starts leaves the episode done until a reset succeeds.
-        """
+    def load(self, task, seed):
+        """The saved native layout the seed selects."""
         spec = resolve("robodojo", task=task)[2]
         native = spec["native_task"]
         check_task(runtime(), native)
-        if self.env is not None and native != self.task:
-            raise ValueError("a RoboDojo worker serves one task; start another run for another task")
-        if self.env is None:
-            boot()
-            import src.eval_client.eval_env as eval_env
-            self.task = native
-            cfg = config(native, self.early_stop, depth=self.configuration.camera.depth)
-            self.env = eval_env.create_eval_env(cfg, _APP, model_client=NoModelClient())
-            self.interval = int(self.env.obs_manager.collect_interval)
-            self.physics_dt = float(self.env.dt)
-            self.period = self.interval * self.physics_dt
+        boot()
+        import src.eval_client.eval_env as eval_env
+        self.task = native
+        cfg = config(native, self.early_stop, depth=self.configuration.camera.depth)
+        self.env = eval_env.create_eval_env(cfg, _APP, model_client=NoModelClient())
+        physics_dt = float(self.env.dt)
+        self.period = int(self.env.obs_manager.collect_interval) * physics_dt
         layouts = list(getattr(self.env.seed_manager, "seed_list", None)
                        or sorted(getattr(self.env.seed_manager, "seed_info", {})))
         if not layouts:
             raise ValueError(f"{native} has no saved evaluation layouts")
-        self.done, self._captures = True, None
         layout = int(layouts[int(seed) % len(layouts)])
         from utils.cluttered_generator import UnStableError
         for attempt in range(UNSTABLE_RETRIES):
@@ -282,11 +267,11 @@ class Environment:
                 self.env.reset(seed=[layout])
                 break
             except UnStableError:
-                # Reloading a layout after another one occasionally fails the native settle
-                # check; the same layout settles on a retry, so the seed keeps its layout.
+                # A layout can fail the native settle check when first loaded and settle on a retry
+                # (docs/robodojo.md), so the seed keeps its layout.
                 if attempt == UNSTABLE_RETRIES - 1:
                     raise
-        if not np.isclose(self.env.sim.physics_dt, self.physics_dt, rtol=0, atol=1e-12):
+        if not np.isclose(self.env.sim.physics_dt, physics_dt, rtol=0, atol=1e-12):
             raise ValueError("native physics timestep differs from the control clock")
         # What EvalEnv.run_eval does before its policy acts: the task's reward and score checks and, for a task whose
         # support arm acts first, its trajectory, so that arm starts in the episode's first frame.
@@ -310,9 +295,9 @@ class Environment:
                                "layout_file": path.name,
                                "layout_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         self._index()
-        self.steps, self.done, self.stop = 0, False, None
+        self.steps, self.done = 0, False
         self._score()
-        if self.spectators and not self._spectators:
+        if self.spectators:
             self._open_spectators()
 
     def _index(self):

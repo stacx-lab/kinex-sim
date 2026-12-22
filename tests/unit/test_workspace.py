@@ -45,7 +45,6 @@ def test_the_launch_files_forward_every_world_node_parameter():
         raise AssertionError(f"{name} not in {path}")
     root = Path(__file__).resolve().parents[2]
     package = "ros2/kinex_sim_runtime"
-    # Launch never sets randomize; every other parameter of the world node must reach it, max_steps included.
-    parameters = literal(f"{package}/kinex_sim_runtime/sim_node.py", "defaults") - {"randomize"}
+    parameters = literal(f"{package}/kinex_sim_runtime/sim_node.py", "defaults")
     assert literal(f"{package}/launch/sim.launch.py", "TYPES") == parameters
     assert literal(f"{package}/launch/demo.launch.py", "WORLD") == parameters
