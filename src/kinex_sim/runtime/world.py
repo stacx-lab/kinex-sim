@@ -112,6 +112,7 @@ class WorldRuntime:
         if self.ended:
             self.sim.end(operation, ENDED)
         self._follow([operation])
+        self._settle_wait()
 
     def _follow(self, operations, keep=None):
         """Take what the backend's goals of operations command as their groups' commands, but for the group keep,
@@ -124,11 +125,13 @@ class WorldRuntime:
             if goal["status"]:
                 del self.goals[operation]
                 complete(goal["status"], goal["result"])
-                # A goal's end ends the wait: whoever waits decides whether to go on.
                 self.finished = True
-                self.waits.interrupt(self.time_s, f"ok; {ENDED}" if self.ended else "ok", True)
             elif goal["feedback"]:
                 feedback(goal["feedback"])
+
+    def _settle_wait(self):
+        # The reply consumes every finished goal id. Settle once all ends on this step are known.
+        self.waits.settle(self.time_s, self.steps, self.ended, goal_finished=self.finished)
 
     def end(self, operation, reason, keep=None):
         """End an operation's active goal, if it has one: its groups take the commands the backend leaves them,
@@ -136,6 +139,8 @@ class WorldRuntime:
         if operation in self.goals:
             self.sim.end(operation, reason)
             self._follow([operation], keep)
+            if not self.ended:  # between steps, e.g. a cancellation. _end finishes all remaining goals together.
+                self._settle_wait()
 
     def release(self, group, reason):
         """End the goals that command a group, whose command another now gives. Owner thread."""
@@ -205,7 +210,6 @@ class WorldRuntime:
 
     def tick(self):
         self._assert_owner()
-        self.waits.settle(self.time_s, self.steps, self.ended)  # a goal ended between steps may end its wait
         if (self.ended or self.mode == "stepped" and not self.waits.pending
                 or self.held is not None and self.held()):
             return False
@@ -236,7 +240,7 @@ class WorldRuntime:
                 reason, cause = self._reason()
                 self._end(reason, cause=cause)
         # Publications precede completion, including a successful terminal tick.
-        self.waits.settle(self.time_s, self.steps, self.ended)
+        self._settle_wait()
         return True
 
     def _reason(self):

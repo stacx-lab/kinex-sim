@@ -150,6 +150,8 @@ class Goals:
 
     def __init__(self, action, node):
         self.node, self.operation, self.type = node, f'{action.device}/{action.name}', get_action(action.type)
+        # rclpy keeps the same request object from admission through execution and cancellation.
+        self._goals = {}
         self.json = action.type == JSON_ACTION
         self.server = ActionServer(node, self.type, self.operation, self.execute, goal_callback=self.accept,
                                    handle_accepted_callback=self.accepted, cancel_callback=self.cancel,
@@ -163,8 +165,6 @@ class Goals:
                            conv.message(self.type.Feedback, fields))
             if goal.handle is not None:
                 goal.handle.publish_feedback(goal.sample)
-        # Ends the goal while it is still this one.
-        goal.end = lambda reason: goal.done.done() or self.node.world.end(self.operation, reason)
         try:
             fields = json.loads(request.request) if self.json else message_to_ordereddict(request)
         except ValueError:
@@ -180,22 +180,28 @@ class Goals:
         except Exception as error:
             self.node.executor_error = error  # rclpy drops what a goal callback raises once it has awaited
             raise
-        self.node.starting[id(request)] = goal
+        self._goals[id(request)] = goal
         return GoalResponse.ACCEPT
 
-    def accepted(self, handle):
-        """Name the started goal by the id the server gave it; the server passes one request to both callbacks."""
-        goal = self.node.goals[bytes(handle.goal_id.uuid)] = self.node.starting[id(handle.request)]
-        del self.node.starting[id(handle.request)]
-        goal.handle = handle
-        if goal.done.done():
-            self.node.ended.append(bytes(handle.goal_id.uuid))
-        if goal.sample is not None:  # the feedback of its start, given before it had a handle
-            handle.publish_feedback(goal.sample)
+    async def accepted(self, handle):
+        """Attach the ID on the world thread so completion and acceptance cannot both report it."""
+        def attach():
+            goal = self._goals[id(handle.request)]
+            goal.handle = handle
+            if goal.done.done():
+                self.node.ended.append(bytes(handle.goal_id.uuid))
+            if goal.sample is not None:
+                handle.publish_feedback(goal.sample)
+
+        await self.node.request(attach)
         handle.execute()
 
     async def execute(self, handle):
-        status, result = await self.node.goals[bytes(handle.goal_id.uuid)].done
+        key = id(handle.request)
+        try:
+            status, result = await self._goals[key].done
+        finally:
+            del self._goals[key]  # rclpy retains the result for its clients
         (handle.succeed if status == 'succeeded' else handle.canceled if handle.is_cancel_requested else handle.abort)()
         if not self.json:
             return conv.message(self.type.Result, result)
@@ -204,7 +210,14 @@ class Goals:
                                 response=json.dumps(result))
 
     def cancel(self, handle):
-        self.node.world.submit(lambda: self.node.goals[bytes(handle.goal_id.uuid)].end('canceled'))
+        goal = self._goals.get(id(handle.request))
+
+        def cancel_active():
+            # A queued cancellation must never end the goal that replaced this one.
+            if goal is not None and not goal.done.done():
+                self.node.world.end(self.operation, 'canceled')
+
+        self.node.world.submit(cancel_active)
         return CancelResponse.ACCEPT
 
 

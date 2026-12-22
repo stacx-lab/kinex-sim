@@ -10,6 +10,7 @@ import rclpy
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
+from custom_interfaces.srv import Wait
 from rclpy.action import ActionClient
 from rclpy.context import Context
 from rclpy.executors import MultiThreadedExecutor
@@ -329,3 +330,59 @@ def test_commands_apply_in_order_while_stops_are_served():
         executor.shutdown()
         context.try_shutdown()
         lease.close()
+
+
+def test_completed_goals_release_their_requests_and_ignore_late_cancellation(monkeypatch):
+    import asyncio
+    from kinex_sim_runtime import devices
+
+    pending, ends, completions = [], [], []
+
+    async def request(fn):
+        fn()
+
+    def start(operation, fields, complete, feedback):
+        completions.append(complete)
+
+    monkeypatch.setattr(devices, "ActionServer", lambda *args, **kwargs: None)
+    node = SimpleNamespace(executor=None, request=request, ended=[],
+                           world=SimpleNamespace(start=start, submit=pending.append, end=lambda *args: ends.append(args)))
+    server = devices.Goals(SimpleNamespace(device="arm", name="move", type=devices.JSON_ACTION), node)
+
+    def accept(index, *, immediate=False):
+        handle = SimpleNamespace(request=goal(.5, -.5), goal_id=SimpleNamespace(uuid=bytes([index]) * 16),
+                                 execute=lambda: None, succeed=lambda: None)
+        asyncio.run(server.accept(handle.request))
+        if immediate:
+            completions[-1]("succeeded", {"message": "reached"})
+        asyncio.run(server.accepted(handle))
+        return handle
+
+    first = accept(1)
+    server.cancel(first)
+    completions[0]("succeeded", {"message": "reached"})
+    assert asyncio.run(server.execute(first)).success
+    second = accept(2)
+    pending.pop()()
+    assert not ends
+    completions[1]("succeeded", {"message": "reached"})
+    assert asyncio.run(server.execute(second)).success
+    third = accept(3, immediate=True)
+    assert asyncio.run(server.execute(third)).success
+    assert node.ended == [handle.goal_id.uuid for handle in (first, second, third)] and not server._goals
+
+
+def test_terminal_wait_reports_both_goal_ids_once(tmp_path):
+    graph = Graph(tmp_path, backend='pair_pose_toy', max_steps=1)
+    try:
+        left, right = arms(graph)
+        near = execute(graph, left, goal(.6, -.5))
+        far = execute(graph, right, goal(1., -.5))
+        reply = graph.call(graph.wait_client, Wait.Request(seconds=.1))
+        assert reply.success and reply.message == 'ok; the episode has ended'
+        assert [bytes(item.uuid) for item in reply.ended] == [bytes(h.goal_id.uuid) for h in (near, far)]
+        assert ended(graph, near) == (GoalStatus.STATUS_SUCCEEDED, True, 'reached')
+        assert ended(graph, far) == (GoalStatus.STATUS_ABORTED, False, 'the episode has ended')
+        assert not graph.call(graph.wait_client, Wait.Request(seconds=0.)).ended
+    finally:
+        graph.close()

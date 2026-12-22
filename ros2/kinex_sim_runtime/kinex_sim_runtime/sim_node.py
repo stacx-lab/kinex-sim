@@ -58,10 +58,7 @@ class SimNode(Node):
                                   early_stop=p["early_stop"],
                                   held=(lambda: self.observations.held()) if sync else None,
                                   final=(lambda: self.observations.final()) if recording else None)
-        # Action goals by id, each with the future of its end (done) and end(reason); those a server is still
-        # accepting, by the id of their request, which have no goal id yet; and the ids of those that have ended
-        # since the last wait reply, which names them (devices.Goals).
-        self.goals, self.starting, self.ended = {}, {}, []
+        self.ended = []  # goal ids since the previous wait reply
         self.devices = [device(spec, self) for spec in self.sim.devices]
         self.actions = [Goals(action, self) for action in self.sim.actions]
         self.requests = [Requests(service, self) for service in self.sim.services]
