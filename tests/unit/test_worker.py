@@ -1,13 +1,14 @@
 """A native backend served from another interpreter behaves like an in-process one."""
 import os
 from pathlib import Path
+import signal
 import sys
 
 import numpy as np
 import pytest
 
 from kinex_sim.core import ActionLayout, CommandGroup
-from kinex_sim.core.worker import WorkerBackend, WorkerError, decode, encode
+from kinex_sim.core.worker import WorkerBackend, WorkerError, WorkerLost, decode, encode
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -86,39 +87,31 @@ def test_a_backends_camera_rate_reaches_the_proxy():
         plain.close()
 
 
-def test_a_call_interrupted_awaiting_its_reply_keeps_calls_and_replies_paired():
-    """A stop's KeyboardInterrupt lands while the world awaits a step, and the worker completes the step anyway."""
+def test_an_interrupted_call_ends_the_worker():
+    """Part of the reply may have been read, so no later call could find its own."""
     sim = worker()
-    try:
-        connection = sim._connection
 
-        class Interrupted:
-            def send(self, data):
-                connection.send(data)
+    class Interrupted:
+        send, close = sim._connection.send, sim._connection.close
 
-            def recv(self):
-                sim._connection = connection
-                raise KeyboardInterrupt
-        sim._connection = Interrupted()
-        with pytest.raises(KeyboardInterrupt):
-            sim.step(np.array([.5, -.25, 1.]))
-        positions, _ = sim.state()  # its own reply, not the step's
-        np.testing.assert_array_equal(positions, [.5, -.25, 1.])
-        assert sim.steps == 1
-    finally:
-        sim.close()
-    assert sim._process.returncode == 0
+        def recv(self):
+            raise KeyboardInterrupt
+    sim._connection = Interrupted()
+    with pytest.raises(KeyboardInterrupt):
+        sim.step(np.array([.5, -.25, 1.]))
+    assert sim._process.returncode == -signal.SIGKILL
+    with pytest.raises(WorkerLost, match="closed"):
+        sim.state()
 
 
 def test_worker_death_is_reported():
     sim = worker()
-    try:
-        sim._process.kill()
-        sim._process.wait()
-        with pytest.raises(WorkerError, match="exited"):
-            sim.state()
-    finally:
-        sim.close()
+    sim._process.kill()
+    sim._process.wait()
+    with pytest.raises(WorkerLost, match=r"exited \(exit -9\)"):
+        sim.state()
+    with pytest.raises(WorkerLost, match=r"closed \(exit -9\)"):
+        sim.state()
 
 
 def test_encoding_is_numpy_version_neutral():

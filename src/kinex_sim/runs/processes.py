@@ -4,6 +4,10 @@ import errno
 import os
 import signal
 
+# How long a stopped world has to finish its step and close its episode before a second signal interrupts it. A third
+# of it later the world is killed; every other wait for a run's end is a multiple that outlasts both.
+STOP_S = 30.
+
 
 def parent_death_signal(parent_pid):
     """Called in the single-threaded supervisor's child immediately before exec."""

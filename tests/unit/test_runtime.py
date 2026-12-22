@@ -1,12 +1,13 @@
 """Backend conformance and shared timing without ROS, MuJoCo or ABC."""
 from concurrent.futures import Future, ThreadPoolExecutor
+import contextlib
 from types import SimpleNamespace
 
 import pytest
 
 from kinex_sim.core import CommandError
-from kinex_sim.core.worker import WorkerError
-from tests.toy_backend import ToyBackend
+from kinex_sim.core.worker import WorkerError, WorkerLost
+from tests.toy_backend import PairPoseToy, ToyBackend
 from kinex_sim.runtime.waits import ENDED
 from kinex_sim.runtime.world import WorldRuntime
 
@@ -412,6 +413,63 @@ def test_a_failed_step_in_a_worker_names_the_native_exception_in_the_record(tmp_
     assert pending.result().message == ENDED
     outcome, = records(tmp_path)
     assert outcome['error'] == "WorkerError: native AssertionError: the base's orientation is not a unit quaternion"
+
+
+def test_a_lost_worker_is_no_failed_step(tmp_path, monkeypatch):
+    """It stops the world, whose record names the exit, also while a goal executes."""
+    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
+    class Lost(PairPoseToy):
+        def step(self, action):
+            raise WorkerLost("native worker exited (exit -9)")
+    runtime, _ = world(backend=Lost)
+    runtime.start("left/move", {"x": .7, "y": -.5}, lambda *_: None, lambda _: None)
+    wait(runtime, .1)
+    runtime.drain()
+    with pytest.raises(WorkerLost, match="exit -9"):
+        runtime.tick()
+    assert not runtime.ended and not (tmp_path / 'episode-results.jsonl').exists()
+
+
+def test_a_worker_found_lost_by_a_request_stops_the_world():
+    runtime, _ = world()
+
+    def lost():
+        raise WorkerLost("native worker exited (exit -9)")
+    request = runtime.submit(lost)
+    with pytest.raises(WorkerLost):
+        runtime.drain()
+    assert isinstance(request.exception(), WorkerLost)
+
+
+class CheckedToy(MeasuredToy):
+    """A backend with a final check, in which, or in its measures, a second signal can arrive."""
+    finalizes = True
+    signalled = None
+
+    def finalize(self):
+        self.interrupt("finalize")
+
+    def measures(self):
+        self.interrupt("measures")
+        return super().measures()
+
+    def interrupt(self, where):
+        if where == self.signalled:
+            raise KeyboardInterrupt
+
+
+@pytest.mark.parametrize("signalled,checked", [("finalize", False), ("measures", True)])
+def test_a_second_signal_while_the_world_closes_keeps_the_record(tmp_path, monkeypatch, signalled, checked):
+    monkeypatch.setenv('KINEX_SIM_RUN_DIR', str(tmp_path))
+    runtime, _ = world(backend=CheckedToy, task="succeeds")
+    wait(runtime, .2)
+    finish(runtime)
+    runtime.sim.signalled = signalled
+    with contextlib.suppress(KeyboardInterrupt):
+        runtime.close()
+    outcome, = records(tmp_path)
+    assert (outcome['reason'], outcome['success'], outcome['final_checked']) == ('stopped', True, checked)
+    assert runtime.sim.closed
 
 
 def test_a_measure_that_fails_is_the_records_error(tmp_path, monkeypatch, capsys):

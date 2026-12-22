@@ -1,4 +1,5 @@
 """The world node: ROS callbacks queue work; the main thread owns the simulator and publishers."""
+import contextlib
 import faulthandler
 import json
 import math
@@ -148,11 +149,11 @@ class SimNode(Node):
 
     def run(self):
         ready = os.environ.get("KINEX_SIM_RECORDING_READY")
-        while ready and rclpy.ok() and not Path(ready).is_file():
+        while ready and not self.world.stops and not Path(ready).is_file():
             if self.executor_error is not None:
                 raise RuntimeError("ROS executor failed") from self.executor_error
             time.sleep(.02)
-        while rclpy.ok():
+        while not self.world.stops:
             if self.executor_error is not None:
                 raise RuntimeError("ROS executor failed") from self.executor_error
             self.world.drain()
@@ -163,13 +164,20 @@ class SimNode(Node):
 def main():
     # SIGUSR1 writes every thread's Python stack to stderr (graph.log): a world that stops answering can be located.
     faulthandler.register(signal.SIGUSR1, all_threads=True)
-    # The world, not rclpy, handles SIGINT and SIGTERM: they interrupt its main thread, which then closes the episode
-    # while ROS still runs, so a recording's final frame and its acknowledgement still travel, and shuts ROS down.
-    def interrupted(*_):
+    # The world, not rclpy, handles SIGINT and SIGTERM: it closes the episode while ROS still runs, so a recording's
+    # final frame and its acknowledgement still travel, and shuts ROS down. It finishes its step first: native code can
+    # turn an interrupt into an error of its own. Only a startup, or a step still running at the second signal, is
+    # interrupted.
+    def stop(*_):
+        if hasattr(node, 'world'):
+            node.world.stops += 1
+            if node.world.stops != 2:
+                return
         raise KeyboardInterrupt
-    signal.signal(signal.SIGTERM, interrupted)
-    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = SimNode.__new__(SimNode)
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, stop)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     executor = MultiThreadedExecutor(num_threads=4)
     spinner, error = None, None
     try:
@@ -199,10 +207,11 @@ def main():
             # The launch names why the world could not start (docs/README.md), such as a seed out of range.
             (Path(os.environ["KINEX_SIM_RUN_DIR"]) / "launch-failure.json").write_text(json.dumps({"error": error}))
     finally:
-        if hasattr(node, 'world'):
-            node.world.close(error=error)
-        elif getattr(node, 'sim', None) is not None:
-            node.sim.close()
+        with contextlib.suppress(KeyboardInterrupt):
+            if hasattr(node, 'world'):
+                node.world.close(error=error)
+            elif getattr(node, 'sim', None) is not None:
+                node.sim.close()
         executor.shutdown(timeout_sec=5.)
         if spinner is not None:
             spinner.join(timeout=5.)

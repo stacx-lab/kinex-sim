@@ -16,7 +16,6 @@ pytestmark = requires_kinex
 
 class Native(WorkerBackend):
     simulator = "handson"
-    close_timeout_s = 120.
 
 
 # The default task: both arms move freely.

@@ -1,9 +1,11 @@
 """World services and device endpoints against a synthetic backend."""
+import json
+import signal
 import time
 
+import numpy as np
 import pytest
 from custom_interfaces.srv import Wait
-import numpy as np
 from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64
 from std_srvs.srv import Trigger
@@ -128,6 +130,24 @@ def test_terminal_tick_and_runtime_unavailable(tmp_path):
         graph.close()
 
 
+@pytest.mark.parametrize("task,signals", [("succeeds", 1), ("hangs", 2)])
+def test_a_world_stopped_during_a_step_records_a_stopped_episode(tmp_path, monkeypatch, task, signals):
+    """The first signal lets the step finish; the second ends one that does not."""
+    monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
+    graph = Graph(tmp_path, mode="realtime", backend="slow_toy", task=task)
+    try:
+        graph.until(lambda: "clock" in graph.last and ticks(graph) == 2)
+        for _ in range(signals):
+            graph.spin(.3)
+            graph.owner.send_signal(signal.SIGINT)
+        assert graph.owner.wait(10.) == 0
+    finally:
+        graph.close()
+    record, = (json.loads(line) for line in (tmp_path / "episode-results.jsonl").read_text().splitlines())
+    assert (record["reason"], record["success"], "error" in record) == ("stopped", True, False)
+    assert record["step"] == (3 if task == "succeeds" else 2)
+
+
 @pytest.mark.parametrize("task", ["succeeds", "stumbles"])
 def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
     graph = Graph(tmp_path, max_steps=5, task=task, early_stop=True)
@@ -140,7 +160,6 @@ def test_an_early_stop_run_ends_without_saying_why(tmp_path, task):
 
 
 def test_scene_options_reach_load_and_the_episode_record(tmp_path, monkeypatch):
-    import json
     monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     graph = Graph(tmp_path, backend="scene_toy", max_steps=1, scene={"layout": 4})
     try:

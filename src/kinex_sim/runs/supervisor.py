@@ -15,7 +15,7 @@ from kinex_sim.storage import run_environment, write_json
 from .api import probe_command
 from .domains import DomainLease
 from .records import identity, read
-from .processes import parent_death_signal
+from .processes import STOP_S, parent_death_signal
 
 
 def terminate(process, timeout=8):
@@ -152,7 +152,7 @@ def main():
                 print(f"Cleanup failed: {error}", file=sys.stderr, flush=True)
 
         cleanup(terminate, probe)
-        cleanup(terminate, graph)
+        cleanup(terminate, graph, timeout=1.5 * STOP_S)
         cleanup(terminate, recorder, timeout=15)
         if record.get("recording_dir"):
             from kinex_sim.recording import finalize

@@ -16,7 +16,6 @@ pytestmark = requires_kinex
 
 class Native(WorkerBackend):
     simulator = "robodojo"
-    close_timeout_s = 120.
 
 
 @pytest.fixture(scope="module")

@@ -70,7 +70,10 @@ A simulator that selects scenes in its own terms names them in its manifest's
 backend, which checks them, and refuses any the simulator does not declare; the seed
 selects the rest of the scene.
 Launch remains in the foreground unless `--detach` is supplied. Ctrl-C stops the
-complete graph. Detached launch returns once the world node, its clock and wait
+complete graph. A stopped world finishes its step, makes its final checks and writes its
+record. After 30 s (`STOP_S` in `runs/processes.py`) a second signal interrupts whatever still
+runs, and the record is written without the final checks; 10 s later the world is killed.
+Detached launch returns once the world node, its clock and wait
 service are discoverable and, when recording, the recorder holds every initial
 frame. Startup failures stop the graph and retain logs.
 
@@ -137,8 +140,8 @@ whose native stack cannot share the ROS interpreter declares `native_environment
 and `native_backend` in its manifest: the world node then holds a proxy
 (`kinex_sim.core.worker`) and the backend runs on the main thread of a worker
 process in that environment. Calls are sequential over a private socket; arrays
-cross it independently of the NumPy versions on either side, and a dead worker
-terminates the graph like an executor failure. World owns
+cross it independently of the NumPy versions on either side, and the first call that finds
+the worker dead terminates the graph like an executor failure. World owns
 the backend, stepping and clock; native judging stays internal. Frame publication
 and composition are a client's, from the profiles' frames and URDFs.
 
@@ -186,8 +189,9 @@ has one, or when a simulator step fails. Launched with `--early-stop`, it also e
 its simulator's own evaluator ends one: at a success for every simulator, and at a task
 failure the evaluator reports for ABC's `ball_tray_balancing`, RoboDojo and HandsOn (see
 their pages). The record states why as its `reason`: `success`, `failure` with the native
-`cause`, `timeout`, `error` with the error, or `stopped` for a run stopped before its
-episode ended; `first_success_step` is the step of the first success either way, and
+`cause`, `timeout`, `error` with the error of a failed step, or `stopped` for a run stopped before
+its episode ended, with the `error` that stopped it, if one did; `first_success_step` is the
+step of the first success either way, and
 `early_stop` says how the run was launched. Termination completes a wait due on that tick
 and fails an unfinished one; from then on, every wait's reply and every goal's result say
 `the episode has ended`, never why: the reason is the evaluator's, kept in the record. A run stopped before its episode ended has a simulator whose evaluator makes final checks

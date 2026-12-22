@@ -11,6 +11,7 @@ import threading
 import traceback
 
 from kinex_sim.core import CommandBuffer
+from kinex_sim.core.worker import WorkerLost
 from .pacing import Pacer
 from .waits import ENDED, WaitScheduler, control_steps
 
@@ -34,11 +35,13 @@ class WorldRuntime:
     the world stops, as a recording's final frame does.
     A world stopped before its episode ended has a backend with a native final check (finalizes) make it on the
     state the episode is left in (finalize()), as upstream does at the step limit, before the record.
+    stops: the signals to stop received so far. The first is read between ticks; the second interrupts what runs.
     """
     def __init__(self, sim, mode, publish, early_stop=False, held=None, final=None, **pacer_options):
         self.sim, self.publish, self.early_stop = sim, publish, early_stop
         self.held, self.final = held, final
         self.final_checked = False
+        self.stops = 0
         self.ended = False  # whether the episode has ended; only its record says why
         self._owner = threading.get_ident()
         self._requests = queue.SimpleQueue()
@@ -186,6 +189,8 @@ class WorldRuntime:
                 future.set_result(request())
             except Exception as error:
                 future.set_exception(error)
+                if isinstance(error, WorkerLost):
+                    raise
             if index == 63:
                 return
             try:
@@ -206,6 +211,10 @@ class WorldRuntime:
             else:
                 self.sim.step(action)
         except Exception as failure:
+            if self.stops > 1:
+                raise KeyboardInterrupt from failure  # native code turned the interrupt into an error of its own
+            if isinstance(failure, WorkerLost):
+                raise
             # A step that fails, as BEHAVIOR's physics can when the robot is driven into furniture, ends the episode;
             # the world goes on answering.
             print("episode ended by an error:", file=sys.stderr, flush=True)
@@ -257,12 +266,12 @@ class WorldRuntime:
         result = self._outcome(reason)
         if cause is not None:
             result["cause"] = cause
-        if error is None and hasattr(self.sim, "measures"):
-            # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error records none, since the
-            # error may have broken the backend; a measure that fails is the record's error.
+        if error is None and self.stops < 2 and hasattr(self.sim, "measures"):
+            # The backend's own measures (BEHAVIOR: q_score). A world stopped by an error or a second signal records
+            # none, since either may have broken the backend; a measure that fails is the record's error.
             try:
                 result.update(self.sim.measures())
-            except Exception as failure:
+            except BaseException as failure:  # a second signal too: the record is still written
                 traceback.print_exc()
                 error = f"measures: {type(failure).__name__}: {failure}"[:500]
         if error:
@@ -296,12 +305,16 @@ class WorldRuntime:
                 break
             future.set_exception(RuntimeError("runtime stopped"))
         try:
-            if self.final is not None and error is None and not self.ended:
-                self.final()  # the state the stopped episode is left in
-            if getattr(self.sim, "finalizes", False) and error is None and not self.ended:
-                self.sim.finalize()
-                self.final_checked = True
-            self._record_terminal("stopped", error=error)
+            if error is None and self.stops < 2 and not self.ended:
+                if self.final is not None:
+                    self.final()  # the state the stopped episode is left in
+                if getattr(self.sim, "finalizes", False):
+                    self.sim.finalize()
+                    self.final_checked = True
+        except Exception as failure:
+            error = f"{type(failure).__name__}: {failure}"[:500]
+            raise
         finally:
+            self._record_terminal("stopped", error=error)
             self.commands.close()
             self.sim.close()

@@ -1,5 +1,6 @@
 """Synthetic position/scalar backend for shared conformance tests."""
 import threading
+import time
 import numpy as np
 from kinex_sim.core import Action, ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend, ActionExecutor, Refused, finished, running
@@ -29,7 +30,7 @@ class ToyBackend:
 
     def load(self, task, seed):
         assert threading.get_ident() == self.owner
-        if task not in ("toy", "succeeds", "fails", "stumbles"):
+        if task not in ("toy", "succeeds", "fails", "stumbles", "hangs"):
             raise ValueError("unknown task")
         self.task, self.seed = task, seed
         self.description = {"instruction": f"Move the toy's axes ({task}, seed {seed})."}
@@ -47,7 +48,7 @@ class ToyBackend:
         self.position = action.copy()
         self.steps += 1
         self.time_s = self.steps * self.period
-        self.success = self.task == "succeeds" and self.steps >= 2  # its goal holds from the second step
+        self.success = self.task in ("succeeds", "hangs") and self.steps >= 2  # its goal holds from the second step
         if self.early_stop and self.task == "stumbles" and self.steps == 2:
             self.stop = ("failure", "toy_stumbled")  # a task failure of its own at its second step
         self.done = (self.max_steps is not None and self.steps >= self.max_steps
@@ -66,6 +67,18 @@ class PositionsToy(ToyBackend):
 class SlowCameraToy(ToyBackend):
     """A backend whose cameras sample twice per simulated second, as an expensive renderer's would."""
     camera_rate_hz = 2.
+
+
+class SlowToy(ToyBackend):
+    """A backend whose steps take a second, and the third of its "hangs" task an hour, in native code that turns an
+    interrupt into an error of its own, as numba does."""
+
+    def step(self, action):
+        try:
+            time.sleep(3600. if self.task == "hangs" and self.steps == 2 else 1.)
+        except BaseException as error:
+            raise SystemError("returned a result with an exception set") from error
+        super().step(action)
 
 
 class CameraToy(ToyBackend):

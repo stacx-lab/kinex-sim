@@ -4,5 +4,3 @@ from kinex_sim.core.worker import WorkerBackend
 
 class RoboDojoWorker(WorkerBackend):
     simulator = "robodojo"
-    # Isaac Sim shutdown can take a while; the proxy kills the worker after this.
-    close_timeout_s = 120.
