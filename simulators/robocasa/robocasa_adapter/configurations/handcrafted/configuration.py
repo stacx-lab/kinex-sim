@@ -4,7 +4,7 @@ from scipy.spatial.transform import Rotation
 
 from kinex_sim import manipulation
 
-from ..geometry import matrix, normalized
+from ..geometry import FLANGE, matrix, normalized
 from ..model import Configuration, Operation
 from .descriptions import GRASP, MOVE, MOVE_STEPS, RELEASE
 
@@ -14,8 +14,7 @@ FINGER_SPAN = (.03, .96)
 
 
 def move(ctrl, goal):
-    sim = ctrl.sim
-    return manipulation.motion(goal, sim.tcp_pose(), radius=sim._tcp_radius, step_limit=MOVE_STEPS)
+    return manipulation.motion(goal, ctrl.sim.tcp_pose(), radius=ctrl.tcp_radius, step_limit=MOVE_STEPS)
 
 
 def grip(name, goal):
@@ -25,8 +24,12 @@ def grip(name, goal):
 
 
 class MotionActions(manipulation.MotionActions):
-    def bind(self, sim):
-        self.sim = sim
+    def __init__(self, sim):
+        super().__init__(sim)
+        self.tcp_radius = float(np.linalg.norm(sim._tool[:3, 3]))
+        ref = sim.robot.part_controllers['right'].ref_name
+        self.grip = np.linalg.inv(sim._in_arm_base('body', FLANGE)) @ sim._in_arm_base('site', ref)
+        self.last_site = None
 
     def prepare(self, operation, goal):
         return self.sim.control.actions[operation].handler(self, goal)
@@ -34,26 +37,23 @@ class MotionActions(manipulation.MotionActions):
     def hold(self, group):
         return list(self.sim.tip_pose(group))
 
-
-def arm_delta(sim, pose, desired):
-    """The OSC_POSE input for a flange pose target in the arm base, OSC's frame: the delta of the grip site
-    it puts, which upstream applies as a policy's. In upstream's arm mode the delta is from where the site is
-    now; in its base mode (desired), which moves the previous goal, from the previous target. Zero, upstream's
-    idle, while the arm has had no command."""
-    if pose is None:
-        return np.zeros(6)
-    osc = sim.robot.part_controllers['right']
-    site = matrix(pose) @ sim._grip
-    reference = sim._site if desired and sim._site is not None else sim._in_arm_base('site', osc.ref_name)
-    sim._site = site
-    return normalized(osc, np.r_[site[:3, 3] - reference[:3, 3],
-                                 Rotation.from_matrix(site[:3, :3] @ reference[:3, :3].T).as_rotvec()])
+    def arm_delta(self, pose, driving):
+        """OSC tracks the grip site in the arm base. While driving, the delta starts at
+        the previous target. Otherwise it starts at the measured site."""
+        if pose is None:
+            return np.zeros(6)
+        osc = self.sim.robot.part_controllers['right']
+        site = matrix(pose) @ self.grip
+        reference = (self.last_site if driving and self.last_site is not None
+                     else self.sim._in_arm_base('site', osc.ref_name))
+        self.last_site = site
+        turn = Rotation.from_matrix(site[:3, :3] @ reference[:3, :3].T).as_rotvec()
+        return normalized(osc, np.r_[site[:3, 3] - reference[:3, 3], turn])
 
 
 def commands(sim, action, poses):
-    # In base mode, the delta is relative to the previous goal in the moving arm base.
     mode = 1. if np.any(action[9:12]) else -1.
-    return {'right': arm_delta(sim, poses.get('arm'), mode > 0), 'torso': sim._torso(action[8]),
+    return {'right': sim.executor.arm_delta(poses.get('arm'), mode > 0), 'torso': sim._torso(action[8]),
             'base_mode': mode}
 
 

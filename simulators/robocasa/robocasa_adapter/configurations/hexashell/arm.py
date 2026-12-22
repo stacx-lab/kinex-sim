@@ -94,7 +94,6 @@ class Elbow:
         scratch.qpos[:] = data.qpos
         ids = [int(np.flatnonzero(model.jnt_qposadr == a)[0]) for a in qadr]
         shoulder, wrist, last = ids[SHOULDER_J], ids[WRIST_J], ids[LAST_J]
-        self.wrist_id = wrist
         mj.mj_kinematics(model, scratch)
         link0_r = scratch.xmat[link0].reshape(3, 3)
         #: the shoulder in arm/base

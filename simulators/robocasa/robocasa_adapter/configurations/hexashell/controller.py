@@ -24,6 +24,7 @@ import numpy as np
 
 from kinex_sim.core.actions import ActionExecutor, Refused, finished, running
 
+from ..geometry import FINGERS
 from .arm import Arm
 from .base import Base
 from .motion import matrix, seven
@@ -39,6 +40,8 @@ class Goals(ActionExecutor):
         super().__init__(sim)
         self.arm = Arm(sim)
         self.base = Base(sim)
+        self.fingers = [(int(sim.model.jnt_qposadr[j]), int(sim.model.jnt_dofadr[j]))
+                        for j in (sim.model.joint(name).id for name in FINGERS)]
         self.level = float(np.asarray(sim.robot.gripper['right'].current_action).reshape(-1)[-1])
         self.holding, self.hold_gap = False, None
         torso = sim.robot.part_controllers['torso']
