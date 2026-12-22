@@ -97,9 +97,11 @@ def test_invalid_graph_reports_failure_and_cleans_up():
     before = set(directory(ROOT).glob("*/run.json"))
     # A seed beyond ROS's int64 parameter range makes the world fail to start.
     result = invoke("launch", "abc", "--seed", str(2 ** 64), "--detach", "--json", expected=1)
-    assert "graph exited" in json.loads(result.stdout)["error"]
     path, = set(directory(ROOT).glob("*/run.json")) - before
+    reported = json.loads(path.with_name("launch-failure.json").read_text())["error"]
+    assert "seed" in reported and reported in json.loads(result.stdout)["error"]
     final = read(path)
+    assert reported in final["error"]
     assert final["state"] == "failed" and not alive(final)
     assert not alive({"owner": final["graph"]})
 

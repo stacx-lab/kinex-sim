@@ -6,15 +6,12 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 from kinex_sim.runs.processes import STOP_S
-
-TYPES = {"backend": str, "task": str, "seed": int, "scene": str, "configuration": str, "mode": str,
-         "max_steps": int, "spectator_rate_hz": float, "spectator_width": int, "spectator_height": int,
-         "spectator_select": str, "early_stop": lambda value: {"true": True, "false": False}[value.lower()]}
+from kinex_sim_runtime.parameters import DEFAULTS, launch_value
 
 
 def world(context):
-    values = {name: LaunchConfiguration(name).perform(context) for name in TYPES}
-    parameters = {name: convert(values[name]) for name, convert in TYPES.items() if values[name]}
+    values = {name: LaunchConfiguration(name).perform(context) for name in DEFAULTS}
+    parameters = {name: launch_value(name, value) for name, value in values.items() if value}
     node = Node(package="kinex_sim_runtime", executable="sim_node", name="world", output="screen",
                 parameters=[parameters], sigterm_timeout=str(STOP_S), sigkill_timeout=str(STOP_S / 3))
 
@@ -25,5 +22,5 @@ def world(context):
 
 
 def generate_launch_description():
-    return LaunchDescription([*(DeclareLaunchArgument(name, default_value="") for name in TYPES),
+    return LaunchDescription([*(DeclareLaunchArgument(name, default_value="") for name in DEFAULTS),
                               OpaqueFunction(function=world)])

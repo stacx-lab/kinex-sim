@@ -26,6 +26,7 @@ from kinex_sim.core import load_backend
 from kinex_sim.runtime.description import episode_record, logged, task_description
 from kinex_sim.runtime.world import WorldRuntime
 from .devices import Goals, Requests, device
+from .parameters import DEFAULTS
 from .publishing import ObservationPublisher
 
 
@@ -86,12 +87,9 @@ class SimNode(Node):
                                f"period={self.sim.period:.4f}s")
 
     def _read_parameters(self):
-        defaults = {"backend": "", "task": "", "seed": 0, "scene": "", "configuration": "",
-                    "mode": "realtime", "max_steps": 0, "early_stop": False, "spectator_rate_hz": 0.,
-                    "spectator_width": 960, "spectator_height": 720, "spectator_select": ""}
-        for name, value in defaults.items():
+        for name, value in DEFAULTS.items():
             self.declare_parameter(name, value, ParameterDescriptor(read_only=True))
-        params = {name: self.get_parameter(name).value for name in defaults}
+        params = {name: self.get_parameter(name).value for name in DEFAULTS}
         # The scene options the launch gave, as one JSON object; load receives them as keyword arguments.
         params["scene"] = json.loads(params["scene"]) if params["scene"] else {}
         if not isinstance(params["scene"], dict):
