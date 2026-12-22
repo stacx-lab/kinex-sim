@@ -193,14 +193,8 @@ class RoboCasaSim(ActionBackend, MujocoBackend):
             CommandGroup('torso', (8,), tuple(torso[:, 0]), tuple(torso[:, 1]), targets=targets("torso")),
             CommandGroup('base', (9, 10, 11), tuple(low), tuple(high), velocity=True, targets=targets("base"))))
         if tip:
-            # The grip site OSC tracks (the gripper's tcp), fixed in the flange's frame, and where the last target
-            # put it.
-            self._grip = np.linalg.inv(self._in_arm_base('body', FLANGE)) @ self._in_arm_base(
-                'site', parts['right'].ref_name)
-            self._site = None
             # The TCP that move goals steer, fixed in the flange's frame.
             self._tool = np.linalg.inv(self._in_arm_base('body', FLANGE)) @ self._in_arm_base('body', TCP)
-            self._tcp_radius = float(np.linalg.norm(self._tool[:3, 3]))
 
     def _in_arm_base(self, kind, name):
         """A body's or site's measured pose in the arm base as a float64 4x4 transform."""
@@ -242,11 +236,11 @@ class RoboCasaSim(ActionBackend, MujocoBackend):
 
     def finger_width(self):
         """The gap between the finger pads' joints (m): 0 touching, 0.08 open."""
-        (one, _), (two, _) = self._fingers
+        (one, _), (two, _) = self.executor.fingers
         return float(self.data.qpos[one] - self.data.qpos[two])
 
     def finger_speed(self):
-        (_, one), (_, two) = self._fingers
+        (_, one), (_, two) = self.executor.fingers
         return float(abs(self.data.qvel[one] - self.data.qvel[two]))
 
     @property

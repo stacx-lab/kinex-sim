@@ -109,8 +109,11 @@ def main():
                                      cwd=root, env=env, stdout=subprocess.DEVNULL, stderr=log,
                                      start_new_session=True)
             recording_ready = path.parent / "recording.ready"
+            recording_failure = path.parent / "recording-failure.json"
             deadline = time.monotonic() + record["timeout"]
             while not stop[0]:
+                if recorder is not None and recording_failure.is_file():
+                    break  # finalize also checks for a failure that arrived while stopping the graph
                 if recorder is not None and recorder.poll() is not None:
                     raise RuntimeError(f"Recorder exited unexpectedly (exit {recorder.returncode}); see recorder.log")
                 if record["state"] == "starting" and probe.poll() is not None:

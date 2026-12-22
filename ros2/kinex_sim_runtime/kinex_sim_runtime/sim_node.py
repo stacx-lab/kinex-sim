@@ -25,8 +25,10 @@ from unique_identifier_msgs.msg import UUID
 from kinex_sim.core import load_backend
 from kinex_sim.runtime.description import episode_record, logged, task_description
 from kinex_sim.runtime.world import WorldRuntime
+from kinex_sim.storage import write_json
 from .devices import Goals, Requests, device
-from .publishing import ObservationPublisher
+from .parameters import DEFAULTS
+from .publishing import FinalFrameTimeout, ObservationPublisher
 
 
 class SimNode(Node):
@@ -56,11 +58,8 @@ class SimNode(Node):
         self.world = WorldRuntime(self.sim, p["mode"], lambda: self.observations.publish(),
                                   early_stop=p["early_stop"],
                                   held=(lambda: self.observations.held()) if sync else None,
-                                  final=(lambda: self.observations.final()) if recording else None)
-        # Action goals by id, each with the future of its end (done) and end(reason); those a server is still
-        # accepting, by the id of their request, which have no goal id yet; and the ids of those that have ended
-        # since the last wait reply, which names them (devices.Goals).
-        self.goals, self.starting, self.ended = {}, {}, []
+                                  final=self._final if recording else None)
+        self.ended = []  # goal ids since the previous wait reply
         self.devices = [device(spec, self) for spec in self.sim.devices]
         self.actions = [Goals(action, self) for action in self.sim.actions]
         self.requests = [Requests(service, self) for service in self.sim.services]
@@ -85,13 +84,18 @@ class SimNode(Node):
         self.get_logger().info(f"task={self.sim.task} seed={self.sim.seed}{scene} mode={p['mode']} "
                                f"period={self.sim.period:.4f}s")
 
+    def _final(self):
+        try:
+            self.observations.final()
+        except FinalFrameTimeout as error:
+            # The supervisor also needs this failure during stop. Let the backend finish its native evaluation.
+            write_json(Path(os.environ["KINEX_SIM_RUN_DIR"]) / "recording-failure.json", {"error": str(error)})
+            self.get_logger().error(str(error))
+
     def _read_parameters(self):
-        defaults = {"backend": "", "task": "", "seed": 0, "scene": "", "configuration": "",
-                    "mode": "realtime", "max_steps": 0, "early_stop": False, "spectator_rate_hz": 0.,
-                    "spectator_width": 960, "spectator_height": 720, "spectator_select": ""}
-        for name, value in defaults.items():
+        for name, value in DEFAULTS.items():
             self.declare_parameter(name, value, ParameterDescriptor(read_only=True))
-        params = {name: self.get_parameter(name).value for name in defaults}
+        params = {name: self.get_parameter(name).value for name in DEFAULTS}
         # The scene options the launch gave, as one JSON object; load receives them as keyword arguments.
         params["scene"] = json.loads(params["scene"]) if params["scene"] else {}
         if not isinstance(params["scene"], dict):

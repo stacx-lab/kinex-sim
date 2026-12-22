@@ -15,6 +15,10 @@ ACKNOWLEDGED = 'world/spectator/acknowledged'
 ACKNOWLEDGE_TIMEOUT_S = 60.
 
 
+class FinalFrameTimeout(TimeoutError):
+    """The recorder did not confirm all views before shutdown."""
+
+
 def stamp_ns(stamp):
     return stamp.sec * 1_000_000_000 + stamp.nanosec
 
@@ -105,11 +109,14 @@ class ObservationPublisher:
         if not self.spectators:
             return
         stamp = conv.stamp(self.node.world.time_s)
-        if self.sampled_ns is not None and self.sampled_ns >= stamp_ns(stamp):
-            return
-        self._sample(stamp)
+        if self.sampled_ns is None or self.sampled_ns < stamp_ns(stamp):
+            self._sample(stamp)
+        # A frame sampled by publish() on the last step may still be queued or in transit.
         for spectator in self.spectators:
             spectator._flush()
         deadline = time.monotonic() + timeout_s
-        while self.sync and self.acknowledged_ns < self.sampled_ns and time.monotonic() < deadline:
+        while self.sync and self.acknowledged_ns < self.sampled_ns:
+            if time.monotonic() >= deadline:
+                raise FinalFrameTimeout(f'recorder did not acknowledge the final frame at {self.sampled_ns} ns '
+                                        f'within {timeout_s:g} s')
             time.sleep(.005)

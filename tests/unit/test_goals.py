@@ -143,3 +143,30 @@ def test_rejected_goal_does_not_take_another_operations_group():
     assert not home and not sim.goals["left/move"]["commands"]
     wait(runtime, home)
     assert home == [REACHED]
+
+
+@pytest.mark.parametrize("limit, right_target", [(None, .6), (1, .6), (1, 1.)])
+def test_wait_sees_all_goals_and_the_episode_end_on_its_step(limit, right_target):
+    runtime, _ = world(max_steps=limit)
+    left, _ = start(runtime, "left", .6, -.5)
+    right, _ = start(runtime, "right", right_target, -.5)
+    replies = []
+    runtime.wait(math.inf, lambda result: replies.append((result, left.copy(), right.copy())))
+    assert runtime.tick()
+    (result, left_at_reply, right_at_reply), = replies
+    assert result.success and result.time_s == pytest.approx(.1)
+    assert result.message == (f"ok; {ENDED}" if limit else "ok")
+    assert left_at_reply == [REACHED]
+    assert right_at_reply == [REACHED if right_target == .6 else aborted(ENDED)]
+    assert not runtime.finished
+
+
+def test_goal_cancellation_between_steps_ends_the_wait_immediately():
+    runtime, _ = world()
+    left, _ = start(runtime, "left", 1., -.5)
+    replies = []
+    runtime.wait(math.inf, replies.append)
+    runtime.end("left/move", "canceled")
+    assert left == [aborted("canceled")]
+    result, = replies
+    assert result.success and result.time_s == 0. and not runtime.tick()

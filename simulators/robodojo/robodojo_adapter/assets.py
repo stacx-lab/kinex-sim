@@ -18,7 +18,7 @@ from urllib.request import urlopen
 
 from kinex_sim.assets import AssetStore, file_lock, link_asset, seed_root
 from kinex_sim.assets.cache import fetch
-from kinex_sim.storage import write_json
+from kinex_sim.assets.tasks import task_registrar
 
 REPOSITORY = "RoboDojo-Benchmark/RoboDojo"
 REVISION = "7289160159f99f9a65d3dc56921b053e14676326"
@@ -182,15 +182,15 @@ def instances(directory, tasks):
     return result
 
 
-def prepare(runtime, task, store=None):
+def prepare_batch(runtime, store=None):
     runtime, store = Path(runtime), store or AssetStore()
     link_asset(depot(store), runtime / "Assets")
-    marker = runtime / ".asset_tasks.json"
-    tasks = json.loads(marker.read_text()) if marker.exists() else {}
-    tasks[task] = ["Assets"]
-    write_json(marker, tasks)
-    check_task(runtime, task)
-    print(f"[assets] {task} ready; cache: {store.root}", flush=True)
+    return task_registrar(runtime, store, ["Assets"], check_task)
+
+
+def prepare(runtime, task, store=None):
+    register = prepare_batch(runtime, store)
+    register(task)
 
 
 def check_task(runtime, task):

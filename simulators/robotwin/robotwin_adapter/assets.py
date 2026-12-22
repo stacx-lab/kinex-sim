@@ -12,7 +12,7 @@ import zlib
 
 from kinex_sim.assets import AssetStore, link_asset, seed_root
 from kinex_sim.assets.cache import sha256
-from kinex_sim.storage import write_json
+from kinex_sim.assets.tasks import task_registrar
 
 REVISION = "785feb15aa4a4f532395ad2b1d2be5f28cb561ad"
 URL = "https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/{revision}/{name}.zip"
@@ -78,19 +78,19 @@ def package(store, name):
     return store.ensure("robotwin", name, url, checksum=digest, size=size, contains=(name,))
 
 
-def prepare(runtime, task, store=None):
+def prepare_batch(runtime, store=None):
     runtime, store = Path(runtime), store or AssetStore()
     mounted = []
     for name in ARCHIVES:
         destination = runtime / "assets" / name
         link_asset(package(store, name) / name, destination)
         mounted.append(str(destination.relative_to(runtime)))
-    marker = runtime / ".asset_tasks.json"
-    tasks = json.loads(marker.read_text()) if marker.exists() else {}
-    tasks[task] = mounted
-    write_json(marker, tasks)
-    check_task(runtime, task)
-    print(f"[assets] {task} ready; cache: {store.root}", flush=True)
+    return task_registrar(runtime, store, mounted, check_task)
+
+
+def prepare(runtime, task, store=None):
+    register = prepare_batch(runtime, store)
+    register(task)
 
 
 def check_task(runtime, task):

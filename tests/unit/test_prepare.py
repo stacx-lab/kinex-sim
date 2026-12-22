@@ -83,6 +83,35 @@ def project(tmp_path):
     return tmp_path
 
 
+def test_batch_checks_read_one_fresh_catalog_in_request_order(project, monkeypatch):
+    from kinex_sim.catalog import resolve_many
+
+    original = Path.read_text
+    reads = []
+
+    def read(path, *args, **kwargs):
+        reads.append(path.name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    _, _, entries = resolve_many("fake", ["second_native", "fake/first-task", "second-task"], project)
+    assert [entry["native_task"] for entry in entries] == ["second_native", "first_native", "second_native"]
+    assert reads == ["simulator.toml", "tasks.toml"]
+    entries[0]["id"] = "changed"
+    assert preparation_tasks("fake", project)[2][1]["id"] == "fake/second-task"
+    with pytest.raises(ValueError, match="Unknown task 'missing'"):
+        resolve_many("fake", ["first_native", "missing"], project)
+
+
+def test_a_slug_and_a_native_name_can_resolve_to_the_same_first_entry(project):
+    from kinex_sim.catalog import resolve_many
+
+    catalog = project / "simulators/fake/tasks.toml"
+    catalog.write_text(catalog.read_text().replace("first_native", "second-task"))
+    _, _, entries = resolve_many("fake", ["second-task", "fake/second-task", "second_native"], project)
+    assert [task["id"] for task in entries] == ["fake/first-task", "fake/first-task", "fake/second-task"]
+
+
 @pytest.mark.parametrize("task,expected", [(None, ["first_native", "second_native"]),
                                         ("second-task", ["second_native"]),
                                         ("second_native", ["second_native"])])
@@ -103,6 +132,41 @@ def test_source_prepares_catalog_or_explicit_task_once(project, monkeypatch, tas
     prepare.main()
     assert calls == expected
     assert len(installs) == 1
+
+
+def test_shared_packs_mount_once_per_batch_and_retry_checks_every_task(project, monkeypatch):
+    from robotwin_adapter import assets
+
+    runtime, packs = project / ".runtime/fake", project / "packs"
+    (runtime / "envs").mkdir(parents=True)
+    (runtime / "envs/first_native.py").touch()
+    (packs / "objects").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex/config.yml").touch()
+    calls = []
+
+    def package(store, name):
+        calls.append(name)
+        return packs
+
+    _, config, _ = preparation_tasks("fake", project)
+    monkeypatch.setattr(assets, "package", package)
+    monkeypatch.setattr(prepare, "materialize", lambda *args: (runtime, config))
+    monkeypatch.setattr(prepare, "local_environment", lambda root: {})
+    monkeypatch.setitem(sys.modules, "fake_assets", assets)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setattr(sys, "argv", ["source", "fake", "--project", str(project), "--assets-only"])
+    with pytest.raises(RuntimeError, match="fake/second-task"):
+        prepare.main()
+    assert calls == list(assets.ARCHIVES)
+    assets.check_task(runtime, "first_native")
+    (runtime / "envs/second_native.py").touch()
+    prepare.main()
+    assert calls == list(assets.ARCHIVES) * 2
+    assets.check_task(runtime, "second_native")
+    (packs / "embodiments/aloha-agilex/config.yml").unlink()
+    with pytest.raises(RuntimeError, match="fake/first-task"):
+        prepare.main()
 
 
 @pytest.mark.parametrize("selection,task,expected", [("fake", None, None),
@@ -304,3 +368,16 @@ def test_runtime_checkout_omits_bundled_models_which_the_store_keeps_once(tmp_pa
     (runtime / "package/models").symlink_to(tmp_path)
     prepare.store_bundles(tmp_path, config, runtime)
     assert (runtime / "package/models/large.mesh").read_text() == "model"
+
+
+@pytest.mark.parametrize("output", ["", "echo truncated", "tar -cf - --files-from /dev/null"])
+def test_export_reports_git_failure_regardless_of_archive_contents(tmp_path, monkeypatch, output):
+    import os
+
+    script = tmp_path / "git"
+    script.write_text(f"#!/bin/sh\n{output}\nexit 42\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        prepare._export(tmp_path, "HEAD", tmp_path)
+    assert error.value.returncode == 42

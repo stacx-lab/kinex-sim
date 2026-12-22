@@ -2,7 +2,7 @@
 import argparse
 import importlib
 
-from kinex_sim.catalog import resolve
+from kinex_sim.catalog import resolve_many
 
 
 def main():
@@ -12,8 +12,7 @@ def main():
     parser.add_argument("--native", action="store_true",
                         help="check the native worker interpreter instead of the ROS environment")
     args = parser.parse_args()
-    selected = [resolve(args.simulator, task=task) for task in (args.task or [None])]
-    root, config, _ = selected[0]
+    root, config, selected = resolve_many(args.simulator, args.task)
     if args.native:
         module, name = config["native_backend"].split(":")
         getattr(importlib.import_module(module), name)
@@ -26,7 +25,7 @@ def main():
             return  # the native worker reads the assets, so its interpreter checks them
     module, function = config["asset_checker"].split(":")
     checker = getattr(importlib.import_module(module), function)
-    for _, _, task in selected:
+    for task in selected:
         checker(root / ".runtime" / config["name"], task["native_task"])
 
 

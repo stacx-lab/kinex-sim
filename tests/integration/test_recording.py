@@ -137,19 +137,19 @@ def test_realtime_recording_includes_initial_frame(runs, tmp_path):
         assert int(video_info(output / f'{name}.mp4')['nb_read_frames']) > 1
 
 
-def test_a_stepped_recording_keeps_every_frame_and_ends_with_the_final_state(runs, tmp_path):
-    """--record in a stepped run: the world steps once the recorder holds every spectator frame sampled so far, and
-    the recording ends with the state the stopped episode is left in, off the sampling grid."""
+@pytest.mark.parametrize("duration", [1., 1.34])
+def test_a_stepped_recording_keeps_every_frame_and_ends_with_the_final_state(runs, tmp_path, duration):
+    """Stop on a step that samples a frame, or between scheduled samples."""
     output = tmp_path / 'synchronous'
     record = start(runs, '--record', output, '--record-views', 'third_person')
     description = json.loads(invoke('describe', '--domain-id', record['domain_id'], '--json').stdout)
     assert description['episode']['recording']['sync'] is True
-    controller = '''import rclpy
+    controller = f'''import rclpy
 from rclpy.node import Node
 from kinex_sim.clients import WorldClockClient
 rclpy.init()
 n=Node('recording_test')
-r=WorldClockClient(n).wait(1.34,timeout_s=60)
+r=WorldClockClient(n).wait({duration},timeout_s=60)
 assert r.success
 print(r.time_s)
 n.destroy_node()
@@ -167,4 +167,5 @@ rclpy.shutdown()
     steps = round(reached / period)
     grid = [round(step * period * 1e9) for step in range(steps + 1) if schedule.due(step * period)]
     final = round(steps * period * 1e9)
+    assert (grid[-1] == final) == (duration == 1.)
     assert stamps == grid + ([] if grid[-1] == final else [final])

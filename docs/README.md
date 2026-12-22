@@ -165,12 +165,11 @@ Both modes retain the backend's native control period and physics decimation.
 
 The world serves the operations Kinex's world device declares, the same in both modes: `world/now`,
 `world/wait` and `world/stop`. The wait (`custom_interfaces/srv/Wait`) takes `seconds` of world time and
-replies `success`, `message` and `time_s`, the world time reached. The world has two things to advance
-for, and one request carries both: seconds of time, and the goals of its devices. So a goal's end ends
-the wait, on the step it ends at, and the reply names in `ended` the goals that have ended since the
-previous reply; a wait admitted after one has ended returns at once to say so. A client that waits for a
-goal alone sends infinite `seconds`, a wait only a goal's end ends: while no goal executes it returns at
-once, so a goal the world does not execute costs no world time. Sending a goal advances no time.
+replies `success`, `message` and `time_s`, the world time reached. The wait completes when its time
+is up or a device goal ends. The `ended` field lists each goal that ended since the previous reply
+by ID, including all goals that ended on the same control step. Each ID appears once. If a goal
+ended between waits, the next wait returns immediately. To wait for a goal alone,
+send infinite `seconds`. This returns immediately when no goal is running. Sending a goal advances no time.
 `world/now` (`custom_interfaces/srv/Now`) replies `time_s` and the episode budget,
 `used_s` and `max_s`, the seconds of world time the episode has used and is allowed
 (control steps times the control period; `max_s` inf without a step limit). Only a
@@ -192,11 +191,13 @@ their pages). The record states why as its `reason`: `success`, `failure` with t
 `cause`, `timeout`, `error` with the error of a failed step, or `stopped` for a run stopped before
 its episode ended, with the `error` that stopped it, if one did; `first_success_step` is the
 step of the first success either way, and
-`early_stop` says how the run was launched. Termination completes a wait due on that tick
-and fails an unfinished one; from then on, every wait's reply and every goal's result say
-`the episode has ended`, never why: the reason is the evaluator's, kept in the record. A run stopped before its episode ended has a simulator whose evaluator makes final checks
-at the step limit (RoboDojo's include ending poses) make them on the state the episode is
-left in; its record's `final_checked` says so. A wait admitted before a client times out stays pending until it completes
+`early_stop` says how the run was launched. On the final step, a pending wait succeeds if its
+time is up or a goal ends. Otherwise it fails. Either way the reply includes `the episode has ended`.
+Goals that finish on that step keep their own results. The world aborts any remaining goals with
+`the episode has ended`. Only the evaluator's record gives the reason. If a simulator normally
+checks the final state at the step limit, it also checks the state left by an earlier manual stop.
+RoboDojo checks ending poses, for example. The record's `final_checked` field indicates whether
+these checks ran at shutdown. A wait admitted before a client times out stays pending until it completes
 or `world/stop` cancels it; abrupt process loss may prevent a response, so use wall
 timeouts.
 
@@ -269,8 +270,11 @@ A stepped recording is synchronous: the recorder acknowledges, on
 `world/spectator/acknowledged`, the latest stamp it holds for every view, and the world
 takes no step while its latest sample is unacknowledged, so no frame is dropped; the
 encoder queue waits instead of dropping too. Stepping only waits wall time, never world
-time. A recorder that acknowledges nothing for 60 s stops the world with an error, which
-fails the run. A realtime recording never holds the world: its frames can be dropped, as a live inspection stream's are.
+time. During stepping, 60 s without an acknowledgement stops the world and fails the run.
+At episode end or shutdown, the world waits up to 10 s of wall time for confirmation of the
+final frame, even if it was already sampled on schedule. A timeout fails the recording and run
+while preserving the simulator's evaluation. Realtime recording never waits for acknowledgements
+and can drop frames.
 
 ```bash
 kinex-sim launch abc/pouring --execution-mode stepped --detach --record ./recordings/pouring
