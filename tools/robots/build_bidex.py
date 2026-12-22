@@ -19,8 +19,9 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "simulators/bidex"), str(Path(__fi
 
 import rigs  # noqa: E402
 from bidex_adapter.backend import BiDexSim  # noqa: E402
-from bidex_adapter.configurations.basic.configuration import CAMERAS, OPTICAL  # noqa: E402
+from bidex_adapter.configurations.basic.configuration import CAMERAS  # noqa: E402
 from bidex_adapter.configurations.basic.workspace import ORIENTATIONS  # noqa: E402
+from kinex_sim.core.mujoco_rendering import OPTICAL  # noqa: E402
 
 SIDES = ("right", "left")
 RIGS = {

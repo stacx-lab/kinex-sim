@@ -10,9 +10,10 @@ import numpy as np
 
 from kinex_sim.catalog import resolve
 from kinex_sim.core.devices import spectator_views
+from kinex_sim.core.gpu import values
 from kinex_sim.project import project_root
 from .assets import check_task
-from .environment import Episode, boot, rotation, values
+from .environment import Episode, boot, rotation
 from .configurations.basic.configuration import Devices
 
 OVERVIEW_FOV_Y = 65.

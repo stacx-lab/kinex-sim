@@ -14,10 +14,9 @@ from pathlib import Path
 
 os.environ.setdefault("MUJOCO_GL", "egl")
 
-
 from kinex_sim.catalog import resolve
 from kinex_sim.core.devices import spectator_views
-from kinex_sim.core.mujoco_rendering import refresh
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, refresh
 from kinex_sim.project import project_root
 from .assets import check_task
 from .episodes import CAMERAS, episode
@@ -88,7 +87,6 @@ class BiDexSim(Devices):
         if env.renderer is None:
             raise RuntimeError("BiDex-100 cannot render its cameras")
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             self._spectator = SpectatorRenderer(env.model, env.data, self.spectators,
                                                 options=env._scene_option)
         self.steps, self.done, self.success, self.reward = 0, False, False, 0.

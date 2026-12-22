@@ -1,7 +1,9 @@
-"""Independent MuJoCo spectator framebuffer and depth; capture never advances physics."""
+"""MuJoCo camera geometry and depth, and an independent spectator framebuffer; none of it advances physics."""
 from contextlib import contextmanager
 
 import numpy as np
+
+OPTICAL = np.diag([1., -1., -1.])  # MuJoCo cameras look along -z with y up; optical frames along +z with y down
 
 
 def refresh(model, data):
@@ -12,6 +14,20 @@ def refresh(model, data):
     mujoco.mj_comPos(model, data)
     mujoco.mj_comVel(model, data)
     mujoco.mj_camlight(model, data)
+
+
+def camera_pose(data, camera):
+    """A camera's optical frame in the world, from its name or id: position and wxyz quaternion."""
+    import mujoco
+    view, quaternion = data.camera(camera), np.empty(4)
+    mujoco.mju_mat2Quat(quaternion, (view.xmat.reshape(3, 3) @ OPTICAL).ravel())
+    return view.xpos.copy(), quaternion
+
+
+def intrinsics(model, camera, width, height):
+    """width, height, fx, fy, cx, cy in ROS pixel centres of a camera, from its name or id."""
+    focal = float(.5 * height / np.tan(np.deg2rad(model.camera(camera).fovy[0]) / 2))
+    return width, height, focal, focal, (width - 1) / 2., (height - 1) / 2.
 
 
 def render_depth(renderer, model):
@@ -93,9 +109,8 @@ class SpectatorRenderer:
         return frames
 
     def intrinsics(self, name):
-        view, cid = self.views[name], self.camera_ids[name]
-        focal = .5 * view.height / np.tan(np.deg2rad(self.model.cam_fovy[cid]) / 2)
-        return float(focal), float(focal), (view.width - 1) / 2., (view.height - 1) / 2.
+        view = self.views[name]
+        return intrinsics(self.model, self.camera_ids[name], view.width, view.height)[2:]
 
     def close(self):
         if self.gl is not None:

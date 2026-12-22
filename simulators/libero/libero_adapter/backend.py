@@ -12,11 +12,11 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, camera_pose, intrinsics
 from kinex_sim import manipulation
 from .assets import check_task, configure, task_files, task_spec
 from .configurations import CONFIGURATIONS, visual
 
-OPTICAL = np.diag([1., -1., -1.])
 INITIALIZATION_STEPS = 5
 CAMERAS = {'agentview': 'camera_agentview', 'robot0_eye_in_hand': 'camera_wrist'}
 GRIP_TOLERANCE = .001  # metres of finger_joint1 within which the gripper holds
@@ -105,7 +105,6 @@ class LiberoSim(ActionBackend):
         self.success = bool(self.wrapper.check_success())
         self.reward = float(self.env.reward())
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             context = self.env.sim._render_context_offscreen
             self._spectator = SpectatorRenderer(self.model, self.data, self.spectators,
                                                restore_context=context.gl_ctx, options=context.vopt)
@@ -187,21 +186,11 @@ class LiberoSim(ActionBackend):
         if self.executor is not None:
             self.executor.stepped()
 
-    @staticmethod
-    def _quat(matrix):
-        quat = np.empty(4)
-        mj.mju_mat2Quat(quat, np.asarray(matrix).reshape(9))
-        return quat
-
     def camera_pose(self, camera):
-        cid = self.model.camera(camera).id
-        return (self.data.cam_xpos[cid].copy(),
-                self._quat(self.data.cam_xmat[cid].reshape(3, 3) @ OPTICAL))
+        return camera_pose(self.data, camera)
 
     def intrinsics(self, camera):
-        focal = .5 * self.height / np.tan(np.deg2rad(self.model.camera(camera).fovy[0]) / 2)
-        w, h = self.width, self.height
-        return w, h, float(focal), float(focal), (w - 1) / 2., (h - 1) / 2.
+        return intrinsics(self.model, camera, self.width, self.height)
 
     def render(self, camera):
         if camera not in self.cameras:

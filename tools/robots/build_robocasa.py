@@ -16,7 +16,8 @@ sys.path[:0] = [str(ROOT / "simulators/robocasa"), str(Path(__file__).parent)]
 
 import rigs  # noqa: E402
 from kinex_sim.core.commands import VELOCITY_TIMEOUT_S  # noqa: E402
-from robocasa_adapter.backend import OPTICAL, RoboCasaSim  # noqa: E402
+from robocasa_adapter.backend import RoboCasaSim  # noqa: E402
+from kinex_sim.core.mujoco_rendering import OPTICAL  # noqa: E402
 from robocasa_adapter.configurations.handcrafted.profiles import profiles as handcrafted_profiles  # noqa: E402
 from robocasa_adapter.configurations.hexashell.profiles import profiles as hexashell_profiles  # noqa: E402
 

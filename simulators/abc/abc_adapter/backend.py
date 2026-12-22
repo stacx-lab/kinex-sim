@@ -8,7 +8,7 @@ os.environ.setdefault("MUJOCO_GL", "egl")
 import mujoco  # noqa: E402
 
 from kinex_sim.core.devices import spectator_views
-from kinex_sim.core.mujoco_rendering import refresh
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, refresh
 from .assets import require_assets
 from .scoring import supplemental_evaluator
 from .configurations.basic.configuration import Devices
@@ -86,7 +86,6 @@ class AbcSim(Devices):
         self._refresh()
         self._evaluate()
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             self._spectator = SpectatorRenderer(env.model, env.data, self.spectators)
 
     def measures(self):

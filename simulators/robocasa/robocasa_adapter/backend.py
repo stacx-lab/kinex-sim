@@ -19,13 +19,13 @@ from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.mujoco_rendering import SpectatorRenderer, camera_pose, intrinsics, render_depth
 from kinex_sim.project import project_root
 
 from .assets import check_task
 from .configurations import select
 from .configurations.geometry import ARM_BASE, FLANGE, TCP, matrix, normalized, placement, pose_of
 
-OPTICAL = np.diag([1., -1., -1.])
 ROBOT = 'PandaOmron'
 CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'camera_right',
            'robot0_eye_in_hand': 'camera_wrist'}
@@ -162,7 +162,6 @@ class RoboCasaSim(ActionBackend):
         # The language instruction upstream's episode metadata gives its policy.
         self.description = {'instruction': meta['lang']}
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             context = self.env.sim._render_context_offscreen
             self._spectator = SpectatorRenderer(self.model, self.data, self.spectators,
                                                restore_context=context.gl_ctx, options=context.vopt)
@@ -322,21 +321,11 @@ class RoboCasaSim(ActionBackend):
         if self.executor is not None:
             self.executor.stepped()
 
-    @staticmethod
-    def _quat(matrix):
-        quat = np.empty(4)
-        mj.mju_mat2Quat(quat, np.asarray(matrix).reshape(9))
-        return quat
-
     def camera_pose(self, camera):
-        cid = self.model.camera(camera).id
-        return (self.data.cam_xpos[cid].copy(),
-                self._quat(self.data.cam_xmat[cid].reshape(3, 3) @ OPTICAL))
+        return camera_pose(self.data, camera)
 
     def intrinsics(self, camera):
-        focal = .5 * self.height / np.tan(np.deg2rad(self.model.camera(camera).fovy[0]) / 2)
-        w, h = self.width, self.height
-        return w, h, float(focal), float(focal), (w - 1) / 2., (h - 1) / 2.
+        return intrinsics(self.model, camera, self.width, self.height)
 
     def render(self, camera):
         if camera not in self.cameras:
@@ -345,7 +334,6 @@ class RoboCasaSim(ActionBackend):
                                                         height=self.height)[::-1])
 
     def render_depth(self, camera):
-        from kinex_sim.core.mujoco_rendering import render_depth
         if camera not in self.cameras or self._depth is None:
             raise KeyError(camera)
         options = self.env.sim._render_context_offscreen.vopt

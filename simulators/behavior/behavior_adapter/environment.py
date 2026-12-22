@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
 LIGHT_TASKS = {"turning_out_all_lights_before_sleep"}  # evaluator.LIGHT_EVAL_TASKS
@@ -21,13 +22,6 @@ DOORS = ("door", "sliding_door", "garage_door")
 # A door's rooms are read on the scene's room map this far beyond its faces. A locked door's joints keep this range
 # above their closed position: OmniGibson reads equal limits as no limits.
 DOOR_SIDE_M, DOOR_LOCKED = .5, 1e-3
-
-
-def values(value):
-    """A torch tensor or sequence as a float NumPy array."""
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def rotation(quaternion_xyzw):
@@ -91,8 +85,6 @@ def data_root():
 
 def boot():
     """Configure OmniGibson before Kit starts: prepared data, headless Kit on one GPU."""
-    from kinex_sim.core.gpu import single_gpu
-
     os.environ.update(OMNIGIBSON_DATA_PATH=str(data_root()), OMNIGIBSON_HEADLESS="1",
                       OMNIGIBSON_GPU_ID="0", OMNIGIBSON_RENDER_GPU=str(single_gpu()))
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")

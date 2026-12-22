@@ -18,6 +18,7 @@ import numpy as np
 from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
 from .. import move
@@ -62,7 +63,6 @@ def boot():
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
     # EvalEnv keys resume state and temporary video directories by this ID.
     os.environ.setdefault("ROBODOJO_RUN_ID", f"kinex-sim-{secrets.token_hex(8)}")
-    from kinex_sim.core.gpu import single_gpu
     renderer = single_gpu()
     from isaaclab.app import AppLauncher
 
@@ -109,12 +109,6 @@ def violations(manager):
     found = [f"{' and '.join(checks(c) for c in query)} held on {count} step{'s' * (count != 1)}, at most {aim}"
              for query, aim, count in queries if count > aim]
     return "; ".join(found)
-
-
-def values(value):
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def nearest_turn(q, previous, lower, upper):
