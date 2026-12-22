@@ -1,8 +1,8 @@
 """Materialize a pinned upstream plus ordered patches outside the source checkout."""
 import argparse
+from functools import partial
 import hashlib
 import importlib
-import io
 import json
 import os
 import shutil
@@ -78,9 +78,22 @@ def fingerprint(root, config, revision):
 
 
 def _export(source, revision, destination, *paths):
-    archive = subprocess.check_output(["git", "archive", revision, "--", *paths], cwd=source)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as contents:
-        contents.extractall(destination, filter="data")
+    # A pinned tree can be several GiB. Extract into staging as Git writes the archive.
+    command = ["git", "archive", revision, "--", *paths]
+    with subprocess.Popen(command, cwd=source, stdout=subprocess.PIPE) as archive:
+        read_error = None
+        try:
+            with tarfile.open(fileobj=archive.stdout, mode="r|") as contents:
+                contents.extractall(destination, filter="data")
+        except tarfile.ReadError as error:
+            read_error = error  # Git may have failed before writing a complete archive.
+        # Drain any padding after the end marker before waiting on the pipe.
+        while archive.stdout.read(64 * 1024):
+            pass
+    if archive.returncode:
+        raise subprocess.CalledProcessError(archive.returncode, command)
+    if read_error:
+        raise read_error
 
 
 def _export_runtime(source, revision, destination, bundles):
@@ -185,11 +198,15 @@ def main():
         sys.path.insert(0, str(destination))
         sys.path.insert(0, str(root / config["python_path"]))
         module, function = config["asset_preparer"].split(":")
-        preparer = getattr(importlib.import_module(module), function)
+        adapter = importlib.import_module(module)
+        prepare_task = partial(getattr(adapter, function), destination)
         for index, task in enumerate(selected, 1):
             print(f"[prepare] task {index}/{len(selected)}: {task['id']}", flush=True)
             try:
-                preparer(destination, task["native_task"])
+                # Mount once, under the first task's error reporting and this invocation's lock.
+                if index == 1 and len(selected) > 1 and hasattr(adapter, "prepare_batch"):
+                    prepare_task = adapter.prepare_batch(destination)
+                prepare_task(task["native_task"])
             except Exception as error:
                 raise RuntimeError(f"Asset preparation failed for {task['id']}: {error}") from error
 

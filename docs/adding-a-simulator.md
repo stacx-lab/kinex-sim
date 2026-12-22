@@ -146,6 +146,9 @@ own: whatever upstream leaves to chance stays upstream's chance.
 
 - **Preparer:** `prepare(runtime, task)` fetches each pinned archive into the shared `AssetStore`
   (`kinex_sim.assets`), verifies it against its pin, and links it into `.runtime/<sim>`.
+  If every task uses the same packs, the same module can also define `prepare_batch(runtime)`.
+  It mounts the packs once and returns a function that registers and checks one native task.
+  The CLI uses it only for multi-task preparation, under the simulator lock. See RoboTwin.
 - **Checker:** `check_task(runtime, task)` raises before an environment is built when something
   is missing. It never downloads.
 - **Seeding:** where a verified copy already exists on the store's filesystem, adopt it with

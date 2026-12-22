@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from kinex_sim.assets import file_lock
-from kinex_sim.catalog import preparation_tasks, resolve
+from kinex_sim.catalog import preparation_tasks, resolve_many
 from kinex_sim.storage import local_environment
 from .environment import activated, native_activated, overlay_command
 
@@ -64,11 +64,7 @@ def environment_interpreter(python, env):
 
 
 def doctor(selection, *, project=None, task=None, all_tasks=False):
-    if all_tasks:
-        root, config, selected = preparation_tasks(selection, project, task)
-    else:
-        root, config, entry = resolve(selection, project, task)
-        selected = [entry]
+    root, config, selected = resolve_many(selection, task, project, all_tasks=all_tasks)
     issues = []
     source = root / config["source"]
     try:
@@ -97,23 +93,20 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
     except (OSError, ValueError, KeyError):
         issues.append("ROS build is missing")
     try:
-        python, env = activated(root, config)
-        command = [python, "-m", "kinex_sim.provisioning.check", config["name"]]
-        for entry in selected:
-            command += ["--task", entry["native_task"]]
-        command = overlay_command(root, config, command)
-        result = subprocess.run(command, env=env, cwd=root, capture_output=True, text=True, timeout=30)
-        if result.returncode:
-            issues.append((result.stderr or result.stdout).strip()[-1500:])
-        if config.get("native_environment"):
-            native_python, native_env = native_activated(root, config)
-            command = [native_python, "-m", "kinex_sim.provisioning.check", config["name"], "--native"]
-            for entry in selected:
-                command += ["--task", entry["native_task"]]
-            result = subprocess.run(command, env=native_env, cwd=root, capture_output=True, text=True,
-                                    timeout=120)
+        def check(command, environment, timeout):
+            result = subprocess.run(command, env=environment, cwd=root, capture_output=True,
+                                    text=True, timeout=timeout)
             if result.returncode:
                 issues.append((result.stderr or result.stdout).strip()[-1500:])
+
+        args = ["-m", "kinex_sim.provisioning.check", config["name"]]
+        for entry in selected:
+            args.extend(["--task", entry["native_task"]])
+        python, env = activated(root, config)
+        check(overlay_command(root, config, [python, *args]), env, 30)
+        if config.get("native_environment"):
+            native_python, native_env = native_activated(root, config)
+            check([native_python, *args, "--native"], native_env, 120)
         marker = json.loads((workspace / "interpreter.json").read_text())
         if marker != environment_interpreter(python, env):
             issues.append("Build interpreter differs from the simulator environment")
