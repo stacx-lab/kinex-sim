@@ -5,8 +5,9 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tempfile
 
-from kinex_sim.assets import asset_root, link_asset
+from kinex_sim.assets import asset_root, file_lock, link_asset
 from kinex_sim.catalog import resolve
 from kinex_sim.project import project_root
 from kinex_sim.storage import write_json
@@ -41,16 +42,18 @@ def prepare(runtime, task):
         config.write_text(PRIVATE_MACROS)
     elif config.read_text() != PRIVATE_MACROS:
         raise ValueError(f'Unexpected robosuite logging configuration: {config}')
-    # The upstream bundles these assets. Move them once into a single copy that
-    # outlives regenerated source; preparation holds the source lock.
+    # The upstream bundles these assets. Keep one copy of each revision's in the store, which outlives regenerated
+    # source and may be on another disk or shared by several checkouts.
     source = runtime / 'libero/libero/assets'
-    destination = asset_root(runtime.parent.parent) / 'libero/assets'
-    if not source.is_symlink() and source.is_dir():
-        if destination.exists():
-            shutil.rmtree(source)
-        else:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(source, destination)
+    revision = json.loads((runtime / '.prepared.json').read_text())['revision']
+    destination = asset_root(runtime.parent.parent) / f'libero/assets-{revision}'
+    if not destination.is_dir():
+        with (file_lock(destination.with_name(f'.{destination.name}.lock')),
+              tempfile.TemporaryDirectory(prefix=f'.{destination.name}-', dir=destination.parent) as temporary):
+            if not destination.is_dir():
+                shutil.copytree(source, Path(temporary) / 'assets').rename(destination)
+    if not source.is_symlink():
+        shutil.rmtree(source)
     link_asset(destination, source)
     files = task_files(runtime, task)
     marker = runtime / '.asset_tasks.json'

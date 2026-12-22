@@ -168,7 +168,10 @@ def main():
         if args.runtime_only:
             return
         for path, cached in config.get("bundled_assets", {}).items():
-            if not (asset_root(root) / args.simulator / cached).is_dir() and not (destination / path).exists():
+            bundled = destination / path
+            if not (asset_root(root) / args.simulator / f"{cached}-{config['source_revision']}").is_dir():
+                if bundled.is_symlink():
+                    bundled.unlink()  # to another revision's copy
                 _export(root / config["source"], config["source_revision"], destination, path)
         # A newly installed editable .pth is only loaded by the next interpreter.
         sys.path.insert(0, str(destination))
