@@ -206,6 +206,16 @@ packages: []
 """
 
 
+def test_an_action_definition_is_a_build_input(tmp_path):
+    for name in ("pyproject.toml", "pixi.toml", "pixi.lock", "simulators/toy/simulator.toml", "ros2/action/Json.action"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("{}")
+    config = {"name": "toy", "ros_package": "toy"}
+    built = setup.build_identity(tmp_path, config)
+    (tmp_path / "ros2/action/Json.action").write_text("string request")
+    assert setup.build_identity(tmp_path, config) != built
+
+
 def test_a_lock_whose_platforms_are_only_renamed_keeps_the_build_identity(tmp_path):
     from kinex_sim.provisioning.setup import lock_identity
     path = tmp_path / "pixi.lock"
