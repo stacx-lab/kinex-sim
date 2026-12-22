@@ -49,6 +49,16 @@ def test_project_resolution_outside_checkout(tmp_path, monkeypatch):
         project_root(tmp_path)
 
 
+def test_a_domain_lease_holds_for_every_user_of_the_host(monkeypatch):
+    first = DomainLease()
+    monkeypatch.setattr(os, "getuid", lambda: 12345)
+    try:
+        with pytest.raises(ValueError, match="already managed"):
+            DomainLease(first.domain)
+    finally:
+        first.close()
+
+
 def test_domain_leases_are_exclusive_and_released():
     first = DomainLease()
     second = DomainLease()

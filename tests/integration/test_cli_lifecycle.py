@@ -12,7 +12,8 @@ from kinex_sim.runs.records import alive, directory, read
 from tests.integration.support import CLI, ROOT, invoke, start
 
 
-def test_two_domains_exec_and_explicit_conflict(runs):
+def test_two_domains_exec_and_explicit_conflict(runs, monkeypatch):
+    monkeypatch.delenv("ROS_AUTOMATIC_DISCOVERY_RANGE", raising=False)  # `pixi run` sets ROS's own default
     first = start(runs)
     second = start(runs)
     assert first["domain_id"] != second["domain_id"]
@@ -21,9 +22,10 @@ def test_two_domains_exec_and_explicit_conflict(runs):
     # The lightweight CLI activates ROS only in the child command. Shell syntax
     # in arguments must arrive verbatim, and a controller's exit code survives.
     result = invoke("exec", first["id"], "--", "python", "-c",
-                    "import os,sys,json; print(json.dumps([os.environ['ROS_DOMAIN_ID'],sys.argv[1]])); sys.exit(7)",
+                    "import os,sys,json; print(json.dumps([os.environ['ROS_DOMAIN_ID'],"
+                    "os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'],sys.argv[1]])); sys.exit(7)",
                     "space and $(literal)", expected=7)
-    assert json.loads(result.stdout) == [str(first["domain_id"]), "space and $(literal)"]
+    assert json.loads(result.stdout) == [str(first["domain_id"]), "LOCALHOST", "space and $(literal)"]
     controller = '''import json, rclpy
 from rclpy.node import Node
 from kinex_sim.clients import WorldClockClient

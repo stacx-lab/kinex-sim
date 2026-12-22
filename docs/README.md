@@ -74,8 +74,11 @@ complete graph. Detached launch returns once the world node, its clock and wait
 service are discoverable and, when recording, the recorder holds every initial
 frame. Startup failures stop the graph and retain logs.
 
-Each run leases a separate ROS domain; `--domain-id` selects one explicitly, and
-leases coordinate this user's local Kinex-Sim runs. `exec` supplies the selected
+Each run leases a separate ROS domain, which no other user or checkout on the host can lease
+meanwhile; `--domain-id` selects one explicitly. A run sets `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`,
+so only programs on its host find it. To reach it from another host or container, set the variable
+to `SUBNET` for the launch, as a shell that has sourced ROS already does. A graph secured by
+`ROS_SECURITY_ENABLE=true` keeps ROS's default range, since its keys decide who joins. `exec` supplies the selected
 environment, ROS overlay and domain while preserving arguments and exit status.
 External controllers must enable `use_sim_time` themselves. Runs retain logs and
 metadata under `.cache/kinex-sim/runs/<id>/`, including each run's ROS logs and

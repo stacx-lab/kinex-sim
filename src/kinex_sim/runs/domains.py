@@ -1,6 +1,5 @@
-"""Per-user domain leases shared by all kinex-sim checkouts."""
+"""Domain leases shared by every kinex-sim checkout and user of the host."""
 import errno
-import os
 import socket
 
 
@@ -20,7 +19,7 @@ class DomainLease:
             # The inherited descriptor keeps the lease until the graph exits.
             handle = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
-                handle.bind(f"\0kinex-sim-{os.getuid()}-domain-{domain}")
+                handle.bind(f"\0kinex-sim-domain-{domain}")
             except OSError as error:
                 handle.close()
                 if error.errno != errno.EADDRINUSE:
