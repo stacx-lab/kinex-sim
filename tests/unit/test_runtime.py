@@ -83,25 +83,6 @@ def test_a_wait_computed_from_the_worlds_own_time_is_due_on_its_step():
         assert done.result().success and runtime.steps == tick
 
 
-def test_a_backend_that_follows_trajectories_gets_their_velocities_with_each_step():
-    from tests.toy_backend import FollowingToy
-    runtime, _ = world(backend=FollowingToy)
-    runtime.commands.set_trajectory("axes", runtime.time_s, [.2], [[1., .6]])
-    runtime.commands.set_trajectory("finger", runtime.time_s, [.2], [[1.]])
-    for expected in ([5., 3.], [5., 3.]):
-        wait(runtime, .1)
-        finish(runtime)
-        assert set(runtime.sim.rates) == {"axes"} and runtime.sim.rates["axes"] == pytest.approx(expected)
-    wait(runtime, .1)
-    finish(runtime)
-    assert runtime.sim.rates == {}  # the trajectory has ended: the target holds
-    plain, _ = world()  # a backend that does not follow trajectories steps as before
-    plain.commands.set_trajectory("axes", plain.time_s, [.2], [[1., .6]])
-    wait(plain, .1)
-    finish(plain)
-    assert plain.steps == 1
-
-
 def test_terminal_tick_completes_a_due_wait_and_fails_an_unfinished_one():
     runtime, _ = world(max_steps=2)
     early = wait(runtime, .1)

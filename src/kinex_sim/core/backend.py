@@ -127,12 +127,6 @@ class SimulatorBackend(Protocol):
     tip_pose(group) returns the measured tip pose there, which a stop holds and
     a group's first trajectory starts from.
 
-    A backend that sets follows_trajectories is also stepped with rates, as
-    step(action, rates=rates): rates maps each joint group whose trajectory
-    moved its target over the step to the target's mean velocity over it, for
-    drives that take a trajectory's velocity with its positions. A group that
-    holds a target, or took one at once, is absent.
-
     A backend with a joint group that has a tip has tip_pose(group).
 
     The device inventory, layout and observation methods determine the
@@ -207,7 +201,6 @@ class SimulatorBackend(Protocol):
     stop: tuple[str, str | None] | None
     spectators: tuple[SpectatorView, ...]
     description: dict[str, object]
-    follows_trajectories: bool
 
     def __init__(self, *, max_steps, early_stop): ...
     def load(self, task: str, seed: int, **scene) -> None: ...
@@ -233,7 +226,6 @@ class Backend:
     initialization, distortion, grasped = {}, {}, {}
     max_steps = stop = None
     finalizes = False
-    follows_trajectories = False
     joint_velocities = True
     camera_rate_hz = CAMERA_RATE_HZ
 

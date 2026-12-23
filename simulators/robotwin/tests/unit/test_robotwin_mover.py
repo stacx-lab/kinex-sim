@@ -208,7 +208,7 @@ def test_a_backend_serves_goals_in_the_goal_configuration_only():
             RoboTwinSim(configuration=name)
 
 
-def test_a_step_without_goals_commands_the_drives_as_the_standard_devices_always_have():
+def test_immediate_targets_set_the_arm_drives_once_and_the_grippers_every_substep():
     """Basic's step, and a goal step while no goal runs: each arm's drive targets once with zero velocity, then the
     native gripper setter for both grippers before each of the ten physics substeps."""
     action = np.r_[np.linspace(.1, .6, 6), .25, np.linspace(-.6, -.1, 6), .75]
@@ -223,6 +223,40 @@ def test_a_step_without_goals_commands_the_drives_as_the_standard_devices_always
     assert np.array_equal(action, np.r_[np.linspace(.1, .6, 6), .25, np.linspace(-.6, -.1, 6), .75])  # the caller's
 
 
+@pytest.mark.parametrize("configuration", ["basic", "goal"])
+def test_timed_targets_drive_each_substep_and_clear_velocity_on_hold(configuration):
+    from kinex_sim.runtime.world import WorldRuntime
+
+    sim, robot = backend(configuration)
+    sim.state = lambda: (np.zeros(14), np.zeros(14))
+    world = WorldRuntime(sim, "realtime", lambda: None)
+    world.commands.set_trajectory("left_arm", 0., [.06], [np.full(6, .06)])
+    world.commands.set_trajectory("right_arm", 0., [0.], [np.full(6, .3)])
+
+    def drives(side):
+        return [call[2:] for call in robot.calls if call[:2] == ("arm", side)]
+
+    # The last .02 s of the ramp occupies half of the second frame.
+    for start, velocity in ((0., 1.), (.04, .5)):
+        robot.calls.clear()
+        assert world.tick()
+        positions, velocities = zip(*drives("left"))
+        expected = start + np.arange(1, SUBSTEPS + 1) * sim.period / SUBSTEPS * velocity
+        assert np.array(positions) == pytest.approx(np.repeat(expected[:, None], 6, axis=1))
+        assert np.all(np.array(velocities) == velocity)
+        assert drives("right") == [((.3,) * 6, (0.,) * 6)]
+    robot.calls.clear()
+    assert world.tick()
+    assert drives("left") == [((.06,) * 6, (0.,) * 6)]
+
+    world.commands.set_trajectory("left_arm", world.time_s, [1.], [np.ones(6)])
+    assert world.tick()
+    world.hold("left_arm")
+    robot.calls.clear()
+    assert world.tick()
+    assert drives("left") == [((0.,) * 6, (0.,) * 6)]
+
+
 def test_the_goal_configuration_switches_each_device_between_goals_and_targets():
     from kinex_sim.runtime.world import WorldRuntime
 
@@ -230,27 +264,30 @@ def test_the_goal_configuration_switches_each_device_between_goals_and_targets()
     sim.state = lambda: (np.r_[np.zeros(6), 1., np.zeros(6), 1.], np.zeros(14))
     sim.executor.move = lambda group, goal: mover.JointMove(np.array([.1, 0., 0., *UPRIGHT]), True, [np.full(6, .4)],
                                                             "exact", "measured")
-    world = WorldRuntime(sim, "stepped", lambda: None)
+    world = WorldRuntime(sim, "realtime", lambda: None)
     result = []
     world.commands.set_trajectory("left_arm", 0., [.04], [np.full(6, .2)])
     for op in ("left_arm/move", "right_gripper/grasp"):
         world.start(op, {}, lambda status, fields: result.append((status, fields["stop_reason"])), lambda _: None)
-    assert np.allclose(world.commands.action(.04)[:6], .4)
-    world.commands.set_trajectory("left_arm", 0., [.04], [np.full(6, .3)])
+    world.commands.set_trajectory("right_arm", 0., [.08], [np.full(6, .08)])
+    assert world.tick()
+    assert ("arm", "left", (.4,) * 6, (0.,) * 6) in robot.calls
+    assert ("arm", "right", (.04,) * 6, (1.,) * 6) in robot.calls
+    robot.calls.clear()
+    world.commands.set_trajectory("left_arm", world.time_s, [.04], [np.full(6, .3)])
     world.release("left_arm", "replaced by a command")
     assert result == [("aborted", "ended")] and "right_gripper/grasp" in world.goals
     world.commands.set_group("right_gripper", [.7])
     world.release("right_gripper", "replaced by a command")
     assert result == [("aborted", "ended")] * 2
-    sim.step(world.commands.action(.04))
-    assert ("arm", "left", (.3,) * 6, (0.,) * 6) in robot.calls
+    assert world.tick()
+    assert ("arm", "left", (.3,) * 6, (-2.5,) * 6) in robot.calls
     assert ("grip", "right", .7) in robot.calls
 
 
 def test_a_move_runs_its_joint_path_as_joint_targets_then_settles_and_holds_its_solution():
-    """A move solves its pose once and commands its path's points one step at a time, as basic's joint targets are
-    applied, while the other arm takes the world's targets; once the arm is there it succeeds and holds the
-    solution."""
+    """A move sends one immediate target per frame while the other arm takes the world's targets.
+    Once the arm is there it succeeds and holds the solution."""
     sim, robot = backend("goal")
     sim.following = {"left_arm"}
     sim.start("left_arm/move", {"pose": [.42, 0., 0., *UPRIGHT]})

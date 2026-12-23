@@ -71,16 +71,6 @@ def test_a_backends_camera_rate_reaches_the_proxy():
         plain.close()
 
 
-def test_trajectory_rates_reach_a_worker_that_requests_them():
-    sim = worker("FollowingToy")
-    try:
-        assert sim.follows_trajectories
-        sim.step(np.zeros(3), rates={"axes": np.array([.1, .2])})
-        assert sim.steps == 1
-    finally:
-        sim.close()
-
-
 def test_an_interrupted_call_ends_the_worker():
     """Part of the reply may have been read, so no later call could find its own."""
     sim = worker()

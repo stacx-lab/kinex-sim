@@ -201,9 +201,8 @@ declarations, so adding an action requires no second list of action names in the
   - A pose group names the tip link of a joint device. Its targets arrive in `step(action, poses)`,
     and `tip_pose(group)` measures them.
   - A joint group with a tip and `joint_targets` reports its tip's pose, `tip_pose(group)`.
-  - A backend that sets `follows_trajectories` also receives `rates` in `step`: for each joint group whose
-    trajectory moved its target over the step, the target's mean velocity, for drives that take a
-    trajectory's velocity with its positions (RoboTwin's goal configuration).
+  - A simulator that needs samples within a frame can implement `step_commands(commands)`.
+    RoboTwin samples both ends of each frame to drive its arms with the trajectory's velocity.
   - A group with `targets=False` serves no target topic: only the backend's [actions](#actions)
     command it.
   - A joint group with `keep_target` stops at its applied target, as a gripper does, not at its

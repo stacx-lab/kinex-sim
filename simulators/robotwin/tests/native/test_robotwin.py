@@ -259,34 +259,26 @@ def test_a_grasp_on_nothing_closes_to_the_finger_stop_and_a_release_opens(goal):
     world.run("left_gripper/release", {})
 
 
-def test_the_goal_configuration_follows_a_joint_trajectory_with_its_velocity(goal):
-    """A rest-to-rest move of the right arm at the demonstrations' pace (1.5 s, a row every 0.06 s): frame targets
-    alone lag it by several hundredths of a radian; with the trajectory's velocity over the substeps it stays within
-    5 mrad, and it ends where it was sent."""
-    sim = goal
-    assert sim.follows_trajectories
-    start = sim.state()[0].copy()
-    end = start.copy()
-    end[7:13] += .3 * np.array([.6, 0., 0., .6, .6, .6])
+@pytest.mark.parametrize("configuration", [None, "goal"])
+def test_joint_targets_track_a_timed_trajectory(configuration):
+    """Each arm drive should stay within 5 mrad of a 1.5 s rest-to-rest motion at every control tick."""
+    from kinex_sim.runtime.world import WorldRuntime
 
-    def target(t):
-        s = min(t / 1.5, 1.)
-        return start + (end - start) * s ** 3 * (10 - 15 * s + 6 * s ** 2)
+    sim = RoboTwinSim(cameras=(), configuration=configuration)
+    try:
+        sim.load("handover_block", 3)
+        world = WorldRuntime(sim, "realtime", lambda: None)
+        start = sim.state()[0][7:13]
+        delta = np.array([.18, 0., 0., .18, .18, .18])
 
-    lag = {}
-    for rates in (False, True):
-        sim.step(start)
-        for _ in range(15):  # back at rest on the start
-            sim.step(start)
-        errors = []
-        for k in range(1, 38):
-            now, before = target(k * sim.period), target((k - 1) * sim.period)
-            rate = (now[7:13] - before[7:13]) / sim.period
-            sim.step(now, rates={"right_arm": rate} if rates and rate.any() else {})
-            errors.append(float(np.abs(sim.state()[0][7:13] - now[7:13]).max()))
-        lag[rates] = max(errors)
-        for _ in range(15):
-            sim.step(end)
-        assert np.abs(sim.state()[0][7:13] - end[7:13]).max() < .005
-        end, start = start, end  # back the other way
-    assert lag[False] > .02 and lag[True] < .005, lag
+        def target(t):
+            s = min(t / 1.5, 1.)
+            return start + delta * s ** 3 * (10 - 15 * s + 6 * s ** 2)
+
+        times = [k * sim.period for k in range(1, 39)]
+        world.commands.set_trajectory("right_arm", 0., times, [target(t) for t in times])
+        for _ in range(len(times) + 5):
+            assert world.tick() and not world.ended
+            assert sim.state()[0][7:13] == pytest.approx(target(world.time_s), abs=.005)
+    finally:
+        sim.close()

@@ -4,9 +4,8 @@ Control follows RoboEnv's absolute-joint practice protocol: every 0.04 s frame
 sets both arms' native joint drive targets, and the native normalized gripper
 setter runs on each of the ten 250 Hz physics substeps. Upstream's evaluation
 setup (expert dry run followed by evaluation setup) and success checks are kept.
-By default, the basic configuration, the devices take joint and grip targets on
-topics. The goal configuration (configurations/goal) also gives them goals and
-follows joint trajectories with their velocity.
+Both configurations track timed joint targets with their velocity. The goal
+configuration also serves arm moves and gripper goals.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -131,9 +130,6 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
         # goal: the goal configuration's module, or None for basic's standard devices.
         self.goal = select(configuration)
         self.actions = self.goal.ACTIONS if self.goal else ()
-        # The goal configuration follows joint trajectories with their velocity (step's rates); basic keeps RoboEnv's
-        # frame targets.
-        self.follows_trajectories = self.goal is not None
         self.cameras = tuple(cameras)
         # env is the native upstream task instance; task is its native name.
         self.max_steps = max_steps
@@ -204,18 +200,19 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
                                f"(expert dry run: {self.expert_error or 'no error'})")
         return instruction
 
-    def step(self, action, rates=None):
-        """rates: the goal configuration's joint trajectories' velocities over this step, by arm group, as kinex-sim's
-        world gives a backend that follows trajectories."""
+    def step_commands(self, commands):
+        """A timed trajectory moves between the two samples. Instant targets, holds and
+        goal commands already have their new value at the start of the frame."""
+        start = commands.action(self.time_s)
+        self.step(commands.action(self.time_s + self.period), start=start)
+
+    def step(self, action, *, start=None):
         if self.done:
             raise RuntimeError("episode is done")
         action = np.array(action, dtype=float)
         if self.executor is not None:
             self.executor.apply(action)
-        if self.goal:
-            self.goal.apply_targets(self, action, rates)
-        else:
-            self.apply_targets(action)
+        self.apply_targets(action, start)
         self.steps += 1
         self.env.take_action_cnt = self.steps
         self.reward = float(self.success)

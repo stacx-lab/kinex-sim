@@ -51,6 +51,11 @@ def test_robotwin_graph_serves_its_devices(tmp_path, mode):
         joint_target.publish(JointTrajectory(joint_names=list(last["arm"].name), points=[
             JointTrajectoryPoint(positions=target, time_from_start=Duration(nanosec=500_000_000))]))
         graph.spin(.1)
+        if mode == "stepped":
+            # Check tracking during the ramp, before the arm has time to settle at its endpoint.
+            assert graph.wait(.24).success
+            halfway = target[0] - .1 * (1 - .24 / .5)
+            graph.until(lambda: abs(last["arm"].position[0] - halfway) < .01)
         assert graph.wait(1.).success
         graph.spin(.1)
         assert abs(last["arm"].position[0] - target[0]) < .03

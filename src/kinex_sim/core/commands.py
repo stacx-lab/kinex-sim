@@ -75,7 +75,6 @@ class CommandBuffer:
         self._groups = {g.name: g for g in layout.groups}
         self._target = self._vector(initial, len(layout.joint_names), "initial action").copy()
         self._trajectory = dict.fromkeys(self._groups)
-        self._rates = {}
         self._expiry = {}
         self._pose = {group.name: None for group in layout.groups if group.pose_control}
         for group in layout.groups:
@@ -205,28 +204,15 @@ class CommandBuffer:
                  else self.unit_pose(measured(), f"{name} measured {group.tip} pose"))
         self._trajectory[name] = Trajectory(start_s, start, times, points, pose_blend)
 
-    def rates(self):
-        """Each joint group whose trajectory moved its target over the step the last action(t, start_s) sampled: the
-        target's mean velocity over that step, the rate a trajectory controller feeds forward. Groups holding a
-        target, or taking one at once, are absent."""
-        return {name: rate.copy() for name, rate in self._rates.items()}
-
-    def action(self, t, start_s=None):
-        """Native action for the step that ends at sim time t; poses() holds the pose groups' targets for it. With the
-        step's start start_s, rates() gives the joint trajectories' velocities over it."""
-        self._rates = {}
+    def action(self, t):
+        """Native action for the step that ends at sim time t; poses() holds the pose groups' targets for it."""
         for name, trajectory in self._trajectory.items():
             if trajectory is None:
                 continue
             if name in self._pose:
                 self._pose[name] = trajectory.sample(t)
             else:
-                end = trajectory.sample(t)
-                if start_s is not None and t > start_s and not self._groups[name].scalar:
-                    rate = (end - trajectory.sample(start_s)) / (t - start_s)
-                    if np.any(rate):
-                        self._rates[name] = rate
-                self._target[list(self._groups[name].indices)] = end
+                self._target[list(self._groups[name].indices)] = trajectory.sample(t)
             if t >= trajectory.end_s:
                 self._trajectory[name] = None
         for name, expiry in list(self._expiry.items()):

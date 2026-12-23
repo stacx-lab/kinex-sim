@@ -1,10 +1,9 @@
 """The goal configuration: the arms' move and the grippers' grasp and release goals beside basic's joint and grip
-targets (mover), and joint trajectories followed with their velocity.
+targets (mover).
 
 An arm's move solves its gripper's TCP pose once by inverse kinematics on the kinematic model of upstream's own
 planner, then runs a joint-space path there on the same drive targets; a gripper's grasp and release run its fingers
-until they stop. A device takes its latest goal or target. A joint trajectory on the topics is followed with its
-velocity: each frame's drive targets run along it over the substeps, as upstream ran its demonstrations.
+until they stop. A device takes its latest goal or target.
 """
 import hashlib
 import math
@@ -14,7 +13,7 @@ import numpy as np
 from kinex_sim.core import Action, ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionExecutor, Refused, finished, running
 
-from ..basic.configuration import SIDES, SUBSTEPS, pose_matrix, wxyz
+from ..basic.configuration import SIDES, pose_matrix, wxyz
 from . import mover
 
 # Upstream's link names of each arm: <prefix>_base_link, the arm's base, to <prefix>_link6, its flange.
@@ -59,33 +58,6 @@ def index(sim):
             sim._spans[f"{side}_gripper"] = np.clip((stops - lower) / (upper - lower), 0., 1.)
         groups.append(group)
     sim.layout = ActionLayout(sim.layout.joint_names, tuple(groups))
-
-
-def apply_targets(sim, action, rates=None):
-    """Basic's frame targets, but a joint trajectory on an arm's topic (rates: its velocity over this step, by arm
-    group, as kinex-sim's world gives a backend that follows trajectories) is followed as a trajectory controller does,
-    and as upstream ran its demonstrations: the drive targets run along it over the substeps with its velocity. A
-    frame's target alone, with zero velocity, lags a moving trajectory. An arm under a goal takes the
-    goal's targets as frames."""
-    robot = sim.env.robot
-    driven = set(sim.executor.commands()) if sim.executor is not None else set()
-    grips, paths = {}, {}
-    for side, offset in zip(SIDES, (0, 7)):
-        joints, rate = action[offset:offset + 6], (rates or {}).get(f"{side}_arm")
-        if rate is not None and f"{side}_arm" not in driven:
-            paths[side] = (joints - np.asarray(rate) * sim.period, joints, np.asarray(rate))
-        else:
-            robot.set_arm_joints(joints, np.zeros(6), side)
-        grips[side] = action[offset + 6]
-    for substep in range(1, SUBSTEPS + 1):
-        for side in SIDES:
-            if side in paths:
-                start, end, rate = paths[side]
-                robot.set_arm_joints(start + (end - start) * substep / SUBSTEPS, rate, side)
-            # Native saturation and per-call rate limit of the normalized setter.
-            robot.set_gripper(grips[side], side)
-        sim.env.scene.step()
-        sim.success = bool(sim.env.check_success()) or sim.success
 
 
 def joints(sim, group):

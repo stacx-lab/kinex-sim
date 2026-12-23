@@ -17,29 +17,6 @@ def test_trajectory_interpolates_then_holds():
     assert b.action(30.0)[0] == pytest.approx(0.1)
 
 
-def test_a_step_gives_the_velocity_of_the_joint_trajectories_it_samples():
-    layout = ActionLayout(("joint", "finger"), (
-        CommandGroup("arm", (0,), (-1.,), (1.,)),
-        CommandGroup("gripper", (1,), (0.,), (1.,), scalar=True)))
-    b = CommandBuffer(layout, [0., 0.])
-    b.set_trajectory("arm", 10., [1., 2.], [[.4], [.6]])
-    b.action(10.5, 10.)
-    assert set(b.rates()) == {"arm"} and b.rates()["arm"] == pytest.approx([.4])
-    b.action(11.25, 10.75)  # a step across the corner averages the two segment velocities
-    assert b.rates()["arm"] == pytest.approx([.3])
-    b.action(12.5, 11.5)  # held for the second half of this step
-    assert b.rates()["arm"] == pytest.approx([.1])
-    b.action(13., 12.5)
-    assert b.rates() == {}
-    b.set_trajectory("arm", 20., [0.], [[.5]])  # an immediate target has no defined rate
-    b.set_trajectory("gripper", 20., [1.], [[1.]])
-    b.action(20.04, 20.)
-    assert b.rates() == {} and b.action(21., 20.96)[1] == pytest.approx(1.)
-    b.set_trajectory("arm", 30., [1.], [[.4]])
-    b.action(30.5)  # without the step's start, no rates
-    assert b.rates() == {}
-
-
 def test_velocity_groups_start_at_rest_and_expire():
     from kinex_sim.core.devices import device_inventory
     layout = ActionLayout(("arm", "x", "y", "yaw"), (

@@ -195,8 +195,8 @@ meant to meet an object or the table (`contact`, `false` by default), as a gripp
 3. The joints run to the solution together on a rest-to-rest quintic (Kinex's `lib.motion.trajectory` profile),
    one point per 0.04 s step, as fast as the joint that travels farthest allows within 3 rad/s and 3 rad/s², the
    acceleration bound of upstream's expert planner for this embodiment (cuRobo's `max_acceleration`): a 1 rad
-   reach lasts 1.39 s. Each point is the arm's joint target, applied as basic's targets are: once a frame,
-   with zero velocity. Nothing ends the path early, contact included, and nothing checks it for collisions.
+   reach lasts 1.39 s. The move sends each point as an immediate position target with zero target velocity.
+   Nothing ends the path early, contact included, and nothing checks it for collisions.
 4. After the last point the arm settles, checked then and every second step, at most 5 times: until its joints are
    within 0.005 rad of the solution (0.03 rad with `arrive` false) or the largest joint error decreases by less
    than 0.002 rad. If progress stalls or the settling time runs out with a joint still outside the pass-through
@@ -231,23 +231,18 @@ something, the world time and what is left of the episode's budget. It never rai
 
 ## Timing and episodes
 
-Physics runs at 250 Hz. One control frame is ten substeps, 0.04 seconds: RoboEnv's
-absolute-joint practice protocol. Each frame sets both arms' native joint drive
-targets once, and calls the native normalized `set_gripper` before every substep,
-keeping its saturation and per-call rate limit. Upstream's own `take_action`
-retimes each action with TOPP over a variable number of substeps; that timing is
-not reproduced, as in RoboEnv.
+Physics runs at 250 Hz. Each 0.04 s control frame spans ten physics substeps.
+Both `basic` and `goal` track timed `<arm>/joint_target` trajectories with velocity
+feedforward. The adapter samples the commanded positions at the start and end
+of the frame, then linearly interpolates between them over the ten substeps.
+Each substep uses the frame's mean target velocity, which reduces the lag from
+joint damping. Clients supply positions and `time_from_start` as usual.
 
-In the goal configuration an arm that follows a joint trajectory on
-`<arm>/joint_target` (points with `time_from_start`) takes the trajectory's
-velocity too: kinex-sim's world gives the backend each frame's trajectory
-velocity, and the frame's drive targets run along the trajectory over its ten
-substeps with that velocity, as upstream's demonstrations were driven and as a
-trajectory controller feeds a trajectory forward. A frame target alone, with zero
-velocity, is what the drives' damping holds the arm back from: on a 1.5 s
-rest-to-rest move at the demonstrations' pace it lags the trajectory by up to
-0.065 rad (about 0.17 s); followed with its velocity, by at most 0.004 rad. A target
-taken at once, an arm under a goal and the basic configuration keep frame targets.
+Immediate targets, stops, held positions and the points from an arm's `move`
+goal use zero target velocity. The native normalized `set_gripper` runs before
+every substep, keeping its saturation and per-call rate limit. The control
+period stays fixed even though upstream's own `take_action` retimes each
+action with TOPP over a variable number of substeps.
 
 The episode starts as upstream evaluation does: `setup_demo` for the native seed in
 evaluation mode, the expert dry run (`play_once`), then `setup_demo` again. Evaluation

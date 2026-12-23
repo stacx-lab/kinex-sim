@@ -60,15 +60,6 @@ class PositionsToy(ToyBackend):
     joint_velocities = False
 
 
-class FollowingToy(ToyBackend):
-    """The toy as a backend that follows joint trajectories with their velocities: each step's rates are kept."""
-    follows_trajectories = True
-
-    def step(self, action, rates=None):
-        self.rates = rates
-        super().step(action)
-
-
 class SlowCameraToy(ToyBackend):
     """A backend whose cameras sample twice per simulated second, as an expensive renderer's would."""
     camera_rate_hz = 2.

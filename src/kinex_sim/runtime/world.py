@@ -52,6 +52,7 @@ class WorldRuntime:
         # run without early stop also records it.
         self.first_success_step = None
         self.commands = CommandBuffer(sim.layout, sim.state()[0])
+        self._step = getattr(sim, "step_commands", self._step_targets)
         self.waits = WaitScheduler()
         self.refused = {}  # (endpoint, reason) -> commands refused since the last wait reply
         self.finished = False  # whether a goal has ended since the last wait reply
@@ -208,21 +209,22 @@ class WorldRuntime:
             except queue.Empty:
                 return
 
+    def _step_targets(self, commands):
+        """Sample the end of the frame unless the simulator needs to sample within it."""
+        action = commands.action(self.time_s + self.sim.period)
+        poses = commands.poses()
+        if poses:
+            self.sim.step(action, poses)
+        else:
+            self.sim.step(action)
+
     def tick(self):
         self._assert_owner()
         if (self.ended or self.mode == "stepped" and not self.waits.pending
                 or self.held is not None and self.held()):
             return False
-        # Only trajectory-following backends need a second sample for the step's mean velocities.
-        start = self.time_s if self.sim.follows_trajectories else None
-        action = self.commands.action(self.time_s + self.sim.period, start)
-        poses = self.commands.poses()  # pose groups' tip targets for the same step
-        rates = {"rates": self.commands.rates()} if start is not None else {}
         try:
-            if poses:
-                self.sim.step(action, poses, **rates)
-            else:
-                self.sim.step(action, **rates)
+            self._step(self.commands)
         except Exception as failure:
             if self.interrupted:
                 raise KeyboardInterrupt from failure  # native code turned the interrupt into an error of its own
