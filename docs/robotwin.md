@@ -80,7 +80,7 @@ unused YAM hunks: an explicit SAPIEN render device, optional cuRobo with mplib
 planning, verified grasp candidates behind an embodiment flag, and planner effort
 and seed from `ROBOENV_PLANNER_*`.
 
-`patches/robotwin/0002-expert-plan-failures.patch` lets the expert dry run of a reset
+`patches/robotwin/0002-expert-plan-failures.patch` lets the expert dry run during load
 continue past a failed plan: a grasp that finds no pose fails the plan instead of
 raising, and later grasps return the placeholder actions of a replay without planning.
 The run then reaches the episode info upstream's evaluation draws its instruction from;
@@ -94,6 +94,20 @@ preparing Clean IDs alone does not.
 With `KINEX_SIM_ASSET_SEED=DIR` naming a depot of the extracted packs, they
 are verified against their archives (every member's size and CRC) and moved into
 the store instead of being downloaded.
+
+If an older checkout prepared RoboTwin before patch 0002, `kinex-sim prepare`
+will report stale generated source. Stop active RoboTwin runs, move
+`.runtime/robotwin` aside and rerun `kinex-sim prepare robotwin`. Keep
+`.runtime/assets` in place to reuse the downloaded packs.
+
+On a multi-GPU host, if the SAPIEN denoiser reports a CUDA memory access error,
+expose one GPU per process and select its local CUDA index. For example, to run
+on GPU 1, use
+
+```bash
+CUDA_VISIBLE_DEVICES=1 ROBOTWIN_RENDER_DEVICE=cuda:0 \
+  kinex-sim demo robotwin/adjust-bottle-aloha-agilex-hard --config goal
+```
 
 ## Devices
 
@@ -242,10 +256,10 @@ draw of the seed, so only under it does the dry run see the scene that is evalua
 The dry run plans with mplib, not the seed screen's cuRobo, so its plan may fail on a
 screened seed; it then runs on to its episode info (patch 0002), and an episode whose
 info yields no instruction refuses to start, where upstream would fall back to the task
-name. A reset takes about a minute. Success is
+name. Loading takes about a minute. Success is
 upstream's `check_success`, evaluated on every substep from the first action on, as
-upstream's `take_action` does, and latched; the episode
-stepped step limit is the catalog's `max_steps`, the native `step_lim` for Clean and 1.5 times it for
+upstream's `take_action` does, and latched. A stepped
+episode's step limit is the catalog's `max_steps`, the native `step_lim` for Clean and 1.5 times it for
 [Hard](#hard); a realtime run has none. `--early-stop` ends the
 episode at the first success, as the evaluator does; RoboTwin has no failure termination.
 
@@ -263,8 +277,8 @@ With `--record`, spectators `third_person`, `left_wrist` and `right_wrist` follo
 the head and wrist cameras at 960×720.
 
 ```bash
-pixi run --frozen -e robotwin smoke                      # native: timing, gripper, reset, rendering
-KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # every task loads and steps (~35 min)
+pixi run --frozen -e robotwin smoke                      # native: timing, gripper, episode, rendering
+KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # all 50 Clean and 50 Hard tasks load and step
 pixi run --frozen -e robotwin test-ros
 kinex-sim demo robotwin
 kinex-sim demo robotwin --config goal

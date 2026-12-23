@@ -137,7 +137,7 @@ Setup builds each export in order.
    The resulting `.kinex/` contains regular files and works independently of this checkout.
 
 Builders in `tools/robots` measure each
-rig from its simulator (`build_abc.py`, `build_robotwin.py`, `build_robodojo.py`,
+rig from its simulator (`build_abc.py`, `build_libero.py`, `build_robotwin.py`, `build_robodojo.py`,
 `build_robocasa.py`, `build_behavior.py`, `build_handson.py`, `build_bidex.py`);
 the native [Kinex checks](kinex.md#compatibility-checks) compare the exported profiles
 with the simulator.
@@ -145,8 +145,8 @@ with the simulator.
 | Robot ID | Devices | Catalog tasks |
 |---|---|---:|
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
-| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`; joint targets, and `<side>_gripper/tcp` move goals besides with `--config goal`), normalized grippers (grasp and release goals besides with `--config goal`), RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
-| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
+| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`; joint targets, and `<side>_gripper/tcp` move goals besides with `--config goal`), normalized grippers (grasp and release goals besides with `--config goal`), RGB-D `head_camera`, `left_camera`, `right_camera` | 50 Clean + 50 Hard |
+| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 54 |
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; joint targets, `gripper/tcp` move goals with `--config handcrafted`, or HexaShell's goals with `--config hexashell`), `gripper` taking its integrated command (grasp and release goals with `--config handcrafted`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
@@ -254,12 +254,12 @@ Detailed instruction:
 
 `instruction` is always there; a simulator whose evaluator gives its policy more text adds it
 under its own name, such as RoboDojo's `detailed_instruction`. Each simulator's page says where
-its instruction comes from: the backend states it as `description` after its reset.
+its instruction comes from: the backend states it as `description` once loaded.
 
 A run is one episode; the world offers no reset, so starting over is the operator's:
 stop the run and launch another. An episode ending at a step limit, a failed simulator
 step or, with `--early-stop`, where the simulator's evaluator ends it (a success, or a
-task failure with its cause) pauses physics, and wait replies from then on say which.
+task failure with its cause) pauses physics, and wait replies from then on say that it has ended, never why.
 The graph remains available for images and clock; new commands are rejected. The
 episode's native outcome is appended once, when it ends or the run stops, to
 `episode-results.jsonl` in Kinex-Sim's run directory; a simulator may add its own measures, such as BEHAVIOR's partial credit `q_score`

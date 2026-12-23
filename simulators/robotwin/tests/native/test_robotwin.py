@@ -1,6 +1,6 @@
-"""Pinned RoboTwin acceptance: timing, native gripper mapping, resets, rendering and every task.
+"""Pinned RoboTwin acceptance: timing, native gripper mapping, episodes, rendering and every task.
 
-Each reset rebuilds the scene and runs upstream's expert dry run, so the every-task
+Each load builds the scene and runs upstream's expert dry run, so the every-task
 sweep runs only with KINEX_SIM_ALL_TASKS=1.
 """
 import os
@@ -9,12 +9,15 @@ import numpy as np
 import pytest
 import yaml
 
-from kinex_sim.catalog import resolve, tasks
+from kinex_sim.catalog import tasks
 from kinex_sim.catalog.robots import setup
-from robotwin_adapter.backend import RoboTwinSim
+from robotwin_adapter.backend import RoboTwinSim, in_runtime
 
-SEEDS = {t["native_task"]: t.get("seed", 0) for t in tasks(name="robotwin").values()}
-SELECTED = list(SEEDS) if os.environ.get("KINEX_SIM_ALL_TASKS") else ["handover_block", "shake_bottle"]
+CATALOG = tasks(name="robotwin")
+SELECTED = list(CATALOG) if os.environ.get("KINEX_SIM_ALL_TASKS") else [
+    "robotwin/handover-block-aloha-agilex", "robotwin/shake-bottle-aloha-agilex",
+    "robotwin/adjust-bottle-aloha-agilex-hard",
+]
 
 
 def physics(sim):
@@ -26,12 +29,18 @@ def physics(sim):
 def sim():
     sim = RoboTwinSim(max_steps=40)
     sim.configure_spectators()
-    sim.reset("handover_block", 3)
+    sim.load("handover_block", 3)
     # Seed 3 is upstream's fourth evaluated scene, not its native seed 3.
     from robotwin_adapter.backend import native_seed
     assert sim.measures() == {"native_seed": native_seed("handover_block", 3)} and not sim.success
     yield sim
     sim.close()
+
+
+@pytest.fixture(scope="module", autouse=True)
+def start(sim):
+    """The physics the episode starts from."""
+    return physics(sim)
 
 
 def test_native_period_layout_and_gripper_mapping(sim):
@@ -79,32 +88,45 @@ def test_profile_intrinsics_and_depth_range_match_rendering(tmp_path, sim):
         assert (depth > 0).mean() > .9 and span["min"] <= depth[depth > 0].min()
 
 
-def test_reset_is_seeded_bounded_and_failures_keep_the_episode(sim, monkeypatch):
-    sim.reset("handover_block", 3)
-    first = physics(sim)
-    for _ in range(40):
+def test_a_seed_repeats_its_episode_which_ends_at_its_step_limit(sim, start):
+    while not sim.done:
         sim.step(sim.state()[0])
-    assert sim.done and sim.steps == 40
+    assert sim.steps == 40
     with pytest.raises(RuntimeError, match="done"):
         sim.step(sim.state()[0])
-    sim.reset("handover_block", 3)
-    np.testing.assert_allclose(first, physics(sim), atol=1e-6)
-    previous = sim.env
-    with monkeypatch.context() as patch:
-        patch.setattr(RoboTwinSim, "_index", lambda _: (_ for _ in ()).throw(ValueError("failure")))
-        with pytest.raises(ValueError, match="failure"):
-            sim.reset("handover_block", 4)
-    assert sim.env is previous and sim.steps == 0
-    np.testing.assert_allclose(first, physics(sim), atol=1e-6)
+    again = RoboTwinSim(cameras=())
+    try:
+        again.load("handover_block", 3)
+        np.testing.assert_allclose(start, physics(again), atol=1e-6)
+    finally:
+        again.close()
+
+
+def test_a_failed_expert_leaves_only_an_instruction_without_placeholders():
+    """handover_block has one such instruction; lift_pot has none, so its episode refuses to start."""
+    sim = RoboTwinSim()
+    sim.expert_error = "ValueError: no grasp"
+    with in_runtime() as root:
+        def drawn(task):
+            return sim._instruction(root, {"task_name": task, "eval_instruction": "seen"}, {"info": {}}, 100000)
+        assert drawn("handover_block").startswith("Grab the red block")
+        with pytest.raises(RuntimeError, match="lift_pot native seed 100000: .*ValueError: no grasp"):
+            drawn("lift_pot")
 
 
 @pytest.mark.parametrize("task", SELECTED)
 def test_catalog_task_loads_and_steps(task):
     sim = RoboTwinSim(cameras=())
     try:
-        sim.reset(task, SEEDS[task])
-        # The catalog's step limit is upstream's evaluation step_lim; without a launch's the episode has none.
-        assert resolve("robotwin", task=task)[2]["max_steps"] == int(sim.env.step_lim) and sim.max_steps is None
+        entry = CATALOG[task]
+        sim.load(task.split("/", 1)[1], entry.get("seed", 0))
+        limit = int(sim.env.step_lim)
+        if entry["task_config"] == "demo_randomized":
+            limit = 3 * limit // 2
+        assert entry["max_steps"] == limit and sim.max_steps is None
+        assert sim.task == entry["native_task"]
+        if sim.task == "adjust_bottle":
+            assert sim.description["context"]["assigned_arm"] in {"left", "right"}
         assert not sim.done and sim.description["instruction"]
         sim.step(sim.state()[0])
         assert sim.steps == 1 and np.isfinite(sim.state()[0]).all()
@@ -146,7 +168,7 @@ class World:
 @pytest.fixture(scope="module")
 def goal():
     sim = RoboTwinSim(configuration="goal")
-    sim.reset("handover_block", 3)
+    sim.load("handover_block", 3)
     yield sim
     sim.close()
 

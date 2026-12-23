@@ -12,30 +12,22 @@ import pytest
 
 from kinex_sim.catalog import simulator, tasks
 from kinex_sim.catalog.robots import catalog_profiles
-from kinex_sim.core.worker import WorkerBackend
+from robodojo_adapter.worker import RoboDojoWorker
 
 ROOT, _, MANIFEST = simulator("robodojo")
 ALL = [t["native_task"] for t in tasks(name="robodojo").values()]
 SELECTED = ALL if os.environ.get("KINEX_SIM_ALL_TASKS") else ["stack_bowls"]
 
 
-class Native(WorkerBackend):
-    simulator = "robodojo"
-    close_timeout_s = 120.
-
-    def joint_step(self, group, pose):  # joint targets for replay
-        return self._call("joint_step", group, pose)
-
-
 def native(**options):
-    return Native(python=sys.executable, env=dict(os.environ), **options)
+    return RoboDojoWorker(python=sys.executable, env=dict(os.environ), **options)
 
 
 @pytest.fixture(scope="module")
 def sim():
     sim = native(max_steps=60)
     sim.configure_spectators()
-    sim.reset("pack_objects_into_box", 0)
+    sim.load("pack_objects_into_box", 0)
     yield sim
     sim.close()
 
@@ -85,20 +77,13 @@ def test_rendering_and_spectators_leave_physics_unchanged(sim):
     np.testing.assert_array_equal(before[1], after[1])
 
 
-def test_reset_is_bounded_reloads_the_layout_and_serves_one_task(sim):
-    sim.reset("pack_objects_into_box", 0)
-    initial = sim.state()[0]
-    for _ in range(60):
-        sim.step(initial + np.r_[.1, np.zeros(13)])
-    assert sim.done and sim.steps == 60
+def test_the_step_limit_ends_the_episode(sim):
+    target = sim.state()[0] + np.r_[.1, np.zeros(13)]
+    while not sim.done:
+        sim.step(target)
+    assert sim.steps == 60
     with pytest.raises(RuntimeError, match="done"):
-        sim.step(initial)
-    sim.reset("pack_objects_into_box", 0)
-    assert not sim.done and sim.steps == 0
-    np.testing.assert_allclose(sim.state()[0], initial, atol=1e-3)
-    with pytest.raises(ValueError, match="one task"):
-        sim.reset("stack_bowls", 0)
-    assert not sim.done and sim.task == "pack_objects_into_box"
+        sim.step(target)
 
 
 def test_a_gripper_stop_keeps_a_held_object_gripped(tmp_path):
@@ -138,10 +123,10 @@ def test_curobo_solves_joint_targets_for_upstream_replay():
     import transforms3d as t3d
     sim = native(max_steps=200, configuration="basic")
     try:
-        sim.reset("stack_bowls", 0)
+        sim.load("stack_bowls", 0)
         arm = next(group for group in sim.layout.groups if group.name == "left_arm")
         assert (arm.tip, arm.joint_targets) == ("flange", True)
-        assert sim.native("__getattribute__", "_limits")["left"][2] == pytest.approx(5. * .04)  # the URDF's velocity
+        assert sim._call("__getattribute__", "_limits")["left"][2] == pytest.approx(5. * .04)  # the URDF's velocity
         joints = list(arm.indices)
         held = sim.state()[0]
         tip = np.asarray(sim.tip_pose("left_arm"))
@@ -243,7 +228,7 @@ def test_catalog_task_loads_describes_itself_and_steps(task):
             if entry["native_task"] == task] == upstream_step_limits(task)
     sim = native()
     try:
-        sim.reset(task, 0)
+        sim.load(task, 0)
         # Without a launch's step limit the episode has none.
         assert not sim.done and sim.max_steps is None
         # Upstream's instruction pair for the layout, as its policy receives it.
@@ -259,7 +244,7 @@ def test_the_depth_configuration_renders_z_depth_registered_to_each_image():
     head camera sees the table flat at the arms' mount height."""
     sim = native(configuration="depth")
     try:
-        sim.reset("pack_objects_into_box", 0)
+        sim.load("pack_objects_into_box", 0)
         assert {d.name: d.kind for d in sim.devices} == MANIFEST["devices"] | MANIFEST["configurations"]["depth"]["devices"]
         # Basic's arms and grippers: every group takes targets, and none serves a goal.
         assert all(group.targets for group in sim.layout.groups) and sim.actions == ()
@@ -270,7 +255,7 @@ def test_the_depth_configuration_renders_z_depth_registered_to_each_image():
             span = profiles[camera]["depth"]["valid_range_m"]
             assert ((depth >= span["min"]) & (depth <= span["max"])).mean() > .99
         width, height, fx, fy, cx, cy = sim.intrinsics("head_camera")
-        position, (w, x, y, z) = sim.native("camera_pose", "head_camera")
+        position, (w, x, y, z) = sim.camera_pose("head_camera")
         rotation = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
                              [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
                              [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])

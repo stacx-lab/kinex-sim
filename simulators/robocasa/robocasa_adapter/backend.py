@@ -18,18 +18,18 @@ from scipy.spatial.transform import Rotation  # noqa: E402
 from kinex_sim.catalog import resolve
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.actions import ActionBackend
-from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.mujoco_rendering import (MujocoBackend, SpectatorRenderer, camera_pose, intrinsics,
+                                             render_depth)
 from kinex_sim.project import project_root
 
 from .assets import check_task
 from .configurations import select
 from .configurations.geometry import ARM_BASE, FLANGE, TCP, matrix, normalized, placement, pose_of
 
-OPTICAL = np.diag([1., -1., -1.])
 ROBOT = 'PandaOmron'
 CAMERAS = {'robot0_agentview_left': 'camera_left', 'robot0_agentview_right': 'camera_right',
            'robot0_eye_in_hand': 'camera_wrist'}
-SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 # Upstream's create_env(split=...) presets (robocasa/utils/env_utils.py:86-104), passed to the kitchen unchanged so
 # that the seed selects the kitchen, objects and the rest exactly as upstream does. No split passes nothing, as
 # create_env(split=None) does: every kitchen and object.
@@ -74,7 +74,7 @@ def controller_config(configuration=None):
     and v10 replace the arm's with JOINT_POSITION.
 
     Both joint parts start with native delta input, so the zero actions with which a
-    kitchen settles during reset hold the initial posture; in basic, reset then makes them absolute.
+    kitchen settles in env.reset hold the initial posture; in basic, load then makes them absolute.
     """
     from robosuite.controllers import load_composite_controller_config, load_part_controller_config
     config = load_composite_controller_config(controller=None, robot=ROBOT)
@@ -85,9 +85,10 @@ def controller_config(configuration=None):
     return config
 
 
-class RoboCasaSim(ActionBackend):
+class RoboCasaSim(ActionBackend, MujocoBackend):
     default_task = 'PickPlaceCounterToCabinet'
     period = 1 / 20
+    SPECTATORS = (('third_person', 'robot0_agentview_left'), ('wrist', 'robot0_eye_in_hand'))
 
     def __init__(self, *, cameras=tuple(CAMERAS), width=256, height=256,
                  max_steps=None, early_stop=False, configuration=None):
@@ -98,7 +99,6 @@ class RoboCasaSim(ActionBackend):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = self._depth = self._spectator = None
-        self.spectators = ()
         self.arm_base = ARM_BASE
 
     @property
@@ -119,39 +119,13 @@ class RoboCasaSim(ActionBackend):
         # RGB as upstream's evaluation observes, with depth registered to each image.
         return device_inventory(self.layout, cameras, depth=tuple(cameras))
 
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
-
-    def reset(self, task, seed, randomize=True, *, split=None, layout_id=None, style_id=None):
+    def load(self, task, seed, *, split=None, layout_id=None, style_id=None):
         """Upstream's split and seed determine the episode as create_env(split=..., seed=...) does: the seed picks
         the kitchen from the split's, its objects, their placements, the base pose and the instruction. A layout or
         style id given overrides the split's."""
         spec = resolve('robocasa', task=task)[2]
-        kitchen_arguments(split, layout_id, style_id)  # checked before anything is built
-        scene = {'split': split, 'layout_id': layout_id, 'style_id': style_id}
+        kitchen = kitchen_arguments(split, layout_id, style_id)
         check_task(project_root() / '.runtime/robocasa', spec['native_task'])
-        candidate = RoboCasaSim(cameras=self.cameras, width=self.width, height=self.height,
-                                max_steps=self.max_steps,
-                                early_stop=self.early_stop, configuration=self.configuration)
-        candidate.spectators = self.spectators
-        # Kitchen generation also draws from process RNGs; a failed reset keeps the
-        # live episode's future randomness.
-        python_rng, numpy_rng = random.getstate(), np.random.get_state()
-        try:
-            candidate._initialize(spec, seed, scene)
-            if hasattr(self, 'layout') and candidate.layout != self.layout:
-                raise ValueError('reset cannot change the action layout')
-        except BaseException:
-            candidate.close()
-            random.setstate(python_rng)
-            np.random.set_state(numpy_rng)
-            raise
-        self.close()
-        self.__dict__.update(candidate.__dict__)
-        if self.executor is not None:
-            self.executor.bind(self)
-
-    def _initialize(self, spec, seed, scene):
         import robocasa  # noqa: F401  (registers the kitchen environments)
         import robosuite
 
@@ -162,11 +136,11 @@ class RoboCasaSim(ActionBackend):
             self.task, robots=ROBOT, controller_configs=controller_config(self.configuration), has_renderer=False,
             has_offscreen_renderer=True, use_camera_obs=False, camera_names=list(self.cameras),
             camera_widths=self.width, camera_heights=self.height, camera_depths=False,
-            ignore_done=True, translucent_robot=False, seed=seed, **kitchen_arguments(**scene))
+            ignore_done=True, translucent_robot=False, seed=seed, **kitchen)
         # Upstream drops the task's excluded layouts and styles from the kitchens it may build; no kitchen is built
-        # until the first reset, so an excluded one fails here at no cost.
+        # until env.reset, so an excluded one fails here at no cost.
         if not self.env.layout_and_style_ids:
-            raise ValueError(excluded(self.task, self.env, scene['layout_id'], scene['style_id']))
+            raise ValueError(excluded(self.task, self.env, layout_id, style_id))
         self.env.reset()
         # Measurements and frames describe the current state, not the last substep's start.
         self.env.sim.forward()
@@ -181,16 +155,13 @@ class RoboCasaSim(ActionBackend):
         self.steps, self.done, self.success, self.reward = 0, False, False, 0.
         meta = self.env.get_ep_meta()
         # The kitchen the seed picked, or the one the ids pinned.
-        self.scene = {'split': scene['split'], 'layout_id': meta['layout_id'], 'style_id': meta['style_id']}
-        self.initialization = dict(self.scene)
+        self.initialization = {'split': split, 'layout_id': meta['layout_id'], 'style_id': meta['style_id']}
         # The language instruction upstream's episode metadata gives its policy.
         self.description = {'instruction': meta['lang']}
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             context = self.env.sim._render_context_offscreen
             self._spectator = SpectatorRenderer(self.model, self.data, self.spectators,
                                                restore_context=context.gl_ctx, options=context.vopt)
-            self._spectator.capture()
 
     def _depth_renderer(self):
         """Pixel-center depth from a separate single-sample context; RGB keeps native antialiasing."""
@@ -222,14 +193,8 @@ class RoboCasaSim(ActionBackend):
             CommandGroup('torso', (8,), tuple(torso[:, 0]), tuple(torso[:, 1]), targets=targets("torso")),
             CommandGroup('base', (9, 10, 11), tuple(low), tuple(high), velocity=True, targets=targets("base"))))
         if tip:
-            # The grip site OSC tracks (the gripper's tcp), fixed in the flange's frame, and where the last target
-            # put it.
-            self._grip = np.linalg.inv(self._in_arm_base('body', FLANGE)) @ self._in_arm_base(
-                'site', parts['right'].ref_name)
-            self._site = None
             # The TCP that move goals steer, fixed in the flange's frame.
             self._tool = np.linalg.inv(self._in_arm_base('body', FLANGE)) @ self._in_arm_base('body', TCP)
-            self._tcp_radius = float(np.linalg.norm(self._tool[:3, 3]))
 
     def _in_arm_base(self, kind, name):
         """A body's or site's measured pose in the arm base as a float64 4x4 transform."""
@@ -271,11 +236,11 @@ class RoboCasaSim(ActionBackend):
 
     def finger_width(self):
         """The gap between the finger pads' joints (m): 0 touching, 0.08 open."""
-        (one, _), (two, _) = self._fingers
+        (one, _), (two, _) = self.executor.fingers
         return float(self.data.qpos[one] - self.data.qpos[two])
 
     def finger_speed(self):
-        (_, one), (_, two) = self._fingers
+        (_, one), (_, two) = self.executor.fingers
         return float(abs(self.data.qvel[one] - self.data.qvel[two]))
 
     @property
@@ -292,13 +257,9 @@ class RoboCasaSim(ActionBackend):
         read = self.control.grasped
         return read(self.executor) if read and self.executor is not None else {}
 
-    @property
-    def time_s(self):
-        return self.steps * self.period
-
     def measures(self):
         """The episode's split and the kitchen it built, as its record states them."""
-        return dict(self.scene)
+        return self.initialization
 
     def _odometry(self):
         """Base pose relative to its episode-start pose, and its body-frame twist."""
@@ -347,21 +308,11 @@ class RoboCasaSim(ActionBackend):
         if self.executor is not None:
             self.executor.stepped()
 
-    @staticmethod
-    def _quat(matrix):
-        quat = np.empty(4)
-        mj.mju_mat2Quat(quat, np.asarray(matrix).reshape(9))
-        return quat
-
     def camera_pose(self, camera):
-        cid = self.model.camera(camera).id
-        return (self.data.cam_xpos[cid].copy(),
-                self._quat(self.data.cam_xmat[cid].reshape(3, 3) @ OPTICAL))
+        return camera_pose(self.data, camera)
 
     def intrinsics(self, camera):
-        focal = .5 * self.height / np.tan(np.deg2rad(self.model.camera(camera).fovy[0]) / 2)
-        w, h = self.width, self.height
-        return w, h, float(focal), float(focal), (w - 1) / 2., (h - 1) / 2.
+        return intrinsics(self.model, camera, self.width, self.height)
 
     def render(self, camera):
         if camera not in self.cameras:
@@ -370,18 +321,11 @@ class RoboCasaSim(ActionBackend):
                                                         height=self.height)[::-1])
 
     def render_depth(self, camera):
-        from kinex_sim.core.mujoco_rendering import render_depth
         if camera not in self.cameras or self._depth is None:
             raise KeyError(camera)
         options = self.env.sim._render_context_offscreen.vopt
         self._depth.update_scene(self.data, camera=camera, scene_option=options)
         return render_depth(self._depth, self.model)
-
-    def render_spectators(self):
-        return self._spectator.capture()
-
-    def spectator_intrinsics(self, name):
-        return self._spectator.intrinsics(name)
 
     def close(self):
         for renderer in (self._spectator, self._depth):

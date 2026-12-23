@@ -94,7 +94,7 @@ class ActionExecutor(ABC):
 
 
 class ActionBackend:
-    """Optional mixin. Set executor to the configuration's ActionExecutor at reset."""
+    """Optional mixin. Set executor to the configuration's ActionExecutor at load."""
 
     executor: ActionExecutor | None = None
 

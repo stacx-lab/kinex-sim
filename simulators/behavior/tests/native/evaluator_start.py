@@ -2,7 +2,7 @@
 Writes to argv[1], as JSON:
   events    the seeds seed_everything received and where the environment was built, in order
   teleports the robot poses env.reset set, [[x, y, z], [qx, qy, qz, qw], frame]
-  robot     the robot's scene-frame pose after reset, [x, y, z, qx, qy, qz, qw]
+  robot     the robot's scene-frame pose after the load, [x, y, z, qx, qy, qz, qw]
   sampled   the instance's presampled robot pose 0, the one upstream's env.reset places it at
   max_steps, timeout   the episode's step limit and upstream's Timeout limit"""
 import json
@@ -49,7 +49,7 @@ def build(*args, **kwargs):
 og.Environment = build
 from kinex_sim.catalog import resolve  # noqa: E402
 sim = R1ProSim(max_steps=resolve("behavior", task="turning_on_radio")[2]["max_steps"])
-sim.reset("turning_on_radio", 0)
+sim.load("turning_on_radio", 0)
 robot, scene = sim.episode.robot, sim.episode.env.scene
 position, orientation = robot.get_position_orientation(frame="scene")
 pose = get_presampled_robot_poses(scene.get_task_metadata(key="robot_poses"), robot_model=robot.model)[0]

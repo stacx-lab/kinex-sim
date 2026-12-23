@@ -1,10 +1,12 @@
 """Cache integrity, concurrency, source-independent reuse, and ABC mounting."""
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 import shutil
 import tarfile
+import threading
 import urllib.request
 import zipfile
 
@@ -90,12 +92,88 @@ def test_unpinned_zip_records_observed_hash(tmp_path):
     assert (data / "objects/mesh.obj").read_bytes() == b"mesh"
 
 
-def test_a_file_that_is_no_archive_is_kept_whole(tmp_path):
+class Mirror(BaseHTTPRequestHandler):
+    """Serves its server's content, dropping the connection after `cut` bytes, with or without byte ranges."""
+    def do_GET(self):
+        mirror, start = self.server, 0
+        mirror.ranges.append(self.headers["Range"])
+        if mirror.resumable and self.headers["Range"]:
+            start = int(self.headers["Range"].removeprefix("bytes=").removesuffix("-"))
+        if start and start >= len(mirror.content):
+            return self.send_error(416)
+        self.send_response(206 if start else 200)
+        self.send_header("Content-Length", str(len(mirror.content) - start))
+        self.end_headers()
+        self.wfile.write(mirror.content[start:mirror.cut])
+
+    def log_message(self, *args):
+        pass
+
+
+@pytest.fixture
+def mirror():
+    """A local file server of a zip archive; url names it."""
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("objects/mesh.obj", bytes(range(256)) * 40)
+    with ThreadingHTTPServer(("127.0.0.1", 0), Mirror) as server:
+        server.content, server.cut, server.resumable, server.ranges = archive.getvalue(), None, True, []
+        server.url = f"http://127.0.0.1:{server.server_port}/objects.zip"
+        threading.Thread(target=server.serve_forever, args=(.01,), daemon=True).start()
+        yield server
+        server.shutdown()
+
+
+@pytest.mark.parametrize("resumable", [True, False])
+def test_a_cut_off_download_is_resumed_and_never_published(tmp_path, mirror, resumable):
+    store = AssetStore(tmp_path / "cache")
+    mirror.cut, mirror.resumable = 5000, resumable
+    with pytest.raises(ValueError, match="5000 of"):
+        store.ensure("robocasa", "objects", mirror.url)
+    assert not list(store.root.rglob("complete.json"))
+    mirror.cut = None
+    data = store.ensure("robocasa", "objects", mirror.url)
+    assert (data / "objects/mesh.obj").read_bytes() == bytes(range(256)) * 40
+    assert mirror.ranges == [None, "bytes=5000-"]
+    assert not list(store.root.rglob("*.download"))
+
+
+def test_a_complete_download_is_unpacked_without_another(tmp_path, mirror, monkeypatch):
+    """Preparation can be interrupted while it unpacks."""
+    store = AssetStore(tmp_path / "cache")
+    with monkeypatch.context() as patch:
+        patch.setattr(zipfile.ZipFile, "extractall", lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))
+        with pytest.raises(KeyboardInterrupt):
+            store.ensure("robocasa", "objects", mirror.url)
+    assert (store.ensure("robocasa", "objects", mirror.url) / "objects/mesh.obj").is_file()
+    assert mirror.ranges == [None, f"bytes={len(mirror.content)}-"]
+
+
+def test_a_download_that_is_no_archive_is_refused_and_not_resumed(tmp_path, mirror):
+    store, content = AssetStore(tmp_path / "cache"), mirror.content
+    mirror.content = b"<html>sign in</html>"
+    with pytest.raises(ValueError, match="neither a zip nor a tar"):
+        store.ensure("robocasa", "objects", mirror.url)
+    mirror.content = content
+    assert (store.ensure("robocasa", "objects", mirror.url) / "objects/mesh.obj").is_file()
+
+
+def test_published_packages_are_readable_by_other_users(tmp_path):
+    store = AssetStore(tmp_path / "cache")
+    seed = tmp_path / "seed"
+    seed.mkdir()
+    (seed / "a.bin").write_bytes(b"abc")
+    for data in (ensure(store, package(tmp_path)),
+                 store.adopt("sim", "pack", "rev1", seed, verify=lambda _: None)):
+        assert data.parent.stat().st_mode & 0o777 == 0o755
+
+
+def test_a_whole_file_is_kept_as_it_is(tmp_path):
     source = tmp_path / "eval_dataset.h5"
     source.write_bytes(b"\x89HDF\r\n\x1a\n" + bytes(600))
     digest = hashlib.sha256(source.read_bytes()).hexdigest()
     data = AssetStore(tmp_path / "cache").ensure("bidex", "eval_dataset", source.as_uri(),
-                                                 checksum=digest, contains=["eval_dataset.h5"])
+                                                 checksum=digest, contains=["eval_dataset.h5"], whole=True)
     assert [path.name for path in data.iterdir()] == ["eval_dataset.h5"]
     assert (data / "eval_dataset.h5").read_bytes() == source.read_bytes()
 

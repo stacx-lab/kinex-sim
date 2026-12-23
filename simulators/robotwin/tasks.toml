@@ -1,7 +1,6 @@
 # RoboTwin 2.0 evaluation tasks (env_cfg/eval/all_tasks.yml) on the ALOHA AgileX
 # embodiment with the clean-background demo_clean configuration, as cataloged by RoboEnv,
 # then Hard (`-hard` IDs) with upstream's demo_randomized configuration. Native names select Clean.
-# `seed` is the default episode seed when launch omits --seed.
 # max_steps: a stepped episode's step limit, upstream's evaluation step_lim (env_cfg/task_config/_eval_step_limit.yml).
 # Hard's max_steps is that step_lim at the demonstrations' 0.06 s row period in 0.04 s frames, 1.5 times it: the
 # world time upstream's evaluation allows a policy that plays one demonstrated row per action.

@@ -1,5 +1,4 @@
 """Real git fixture: ordered patches apply only to the generated copy."""
-import importlib.util
 import json
 import shutil
 from pathlib import Path
@@ -10,12 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from kinex_sim.catalog import preparation_tasks
-from kinex_sim.provisioning import setup
-
-spec = importlib.util.spec_from_file_location(
-    "prepare_sim", Path(__file__).resolve().parents[2] / "src/kinex_sim/provisioning/source.py")
-prepare = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(prepare)
+from kinex_sim.provisioning import setup, source as prepare
 
 
 def git(path, *args):
@@ -83,8 +77,47 @@ def project(tmp_path):
     return tmp_path
 
 
+def test_batch_checks_read_one_fresh_catalog_in_request_order(project, monkeypatch):
+    from kinex_sim.catalog import resolve_many
+
+    original = Path.read_text
+    reads = []
+
+    def read(path, *args, **kwargs):
+        reads.append(path.name)
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    _, _, entries = resolve_many("fake", ["second_native", "fake/first-task", "second-task"], project)
+    assert [entry["native_task"] for entry in entries] == ["second_native", "first_native", "second_native"]
+    assert reads.count("tasks.toml") == 1
+    entries[0]["id"] = "changed"
+    assert preparation_tasks("fake", project)[2][1]["id"] == "fake/second-task"
+    with pytest.raises(ValueError, match="Unknown task 'missing'"):
+        resolve_many("fake", ["first_native", "missing"], project)
+
+
+def test_bare_native_names_are_ambiguous_across_simulators(project):
+    from kinex_sim.catalog import resolve
+    other = project / "simulators/other"
+    other.mkdir()
+    (other / "simulator.toml").write_text('name="other"\ntask_catalog="tasks.toml"\n')
+    (other / "tasks.toml").write_text('[[tasks]]\nid="other/task"\nnative_task="first_native"\n')
+    with pytest.raises(ValueError, match="Ambiguous task"):
+        resolve("first_native", project)
+    assert resolve("fake/first_native", project)[2]["id"] == "fake/first-task"
+
+
+def test_a_slug_and_a_native_name_can_resolve_to_the_same_first_entry(project):
+    from kinex_sim.catalog import resolve_many
+
+    catalog = project / "simulators/fake/tasks.toml"
+    catalog.write_text(catalog.read_text().replace("first_native", "second-task"))
+    _, _, entries = resolve_many("fake", ["second-task", "fake/second-task", "second_native"], project)
+    assert [task["id"] for task in entries] == ["fake/first-task", "fake/first-task", "fake/second-task"]
+
+
 @pytest.mark.parametrize("task,expected", [(None, ["first_native", "second_native"]),
-                                        ("second-task", ["second_native"]),
                                         ("second_native", ["second_native"])])
 def test_source_prepares_catalog_or_explicit_task_once(project, monkeypatch, task, expected):
     _, config, entries = preparation_tasks("fake", project, task)
@@ -103,6 +136,46 @@ def test_source_prepares_catalog_or_explicit_task_once(project, monkeypatch, tas
     prepare.main()
     assert calls == expected
     assert len(installs) == 1
+
+
+def test_shared_packs_mount_once_per_batch_and_retry_checks_every_task(project, monkeypatch):
+    from robotwin_adapter import assets
+
+    runtime, packs = project / ".runtime/fake", project / "packs"
+    (runtime / "envs").mkdir(parents=True)
+    (runtime / "envs/first_native.py").touch()
+    (packs / "objects").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex/config.yml").touch()
+    calls = []
+
+    def package(store, name):
+        calls.append(name)
+        return packs
+
+    # RoboTwin uses the resolved catalog entries even when a batch contains only Clean tasks.
+    manifest = project / "simulators/fake/simulator.toml"
+    manifest.write_text(manifest.read_text() + 'task_selector="catalog"\n')
+    catalog = manifest.with_name("tasks.toml")
+    catalog.write_text(catalog.read_text().replace("[[tasks]]", '[[tasks]]\ntask_config="demo_clean"'))
+    _, config, entries = preparation_tasks("fake", project)
+    monkeypatch.setattr(assets, "package", package)
+    monkeypatch.setattr(prepare, "materialize", lambda *args: (runtime, config))
+    monkeypatch.setattr(prepare, "local_environment", lambda root: {})
+    monkeypatch.setitem(sys.modules, "fake_assets", assets)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    monkeypatch.setattr(sys, "argv", ["source", "fake", "--project", str(project), "--assets-only"])
+    with pytest.raises(RuntimeError, match="fake/second-task"):
+        prepare.main()
+    assert calls == list(assets.ARCHIVES)
+    assets.check_task(runtime, entries[0])
+    (runtime / "envs/second_native.py").touch()
+    prepare.main()
+    assert calls == list(assets.ARCHIVES) * 2
+    assets.check_task(runtime, entries[1])
+    (packs / "embodiments/aloha-agilex/config.yml").unlink()
+    with pytest.raises(RuntimeError, match="fake/first-task"):
+        prepare.main()
 
 
 @pytest.mark.parametrize("selection,task,expected", [("fake", None, None),
@@ -206,6 +279,16 @@ packages: []
 """
 
 
+def test_an_action_definition_is_a_build_input(tmp_path):
+    for name in ("pyproject.toml", "pixi.toml", "pixi.lock", "simulators/toy/simulator.toml", "ros2/action/Json.action"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("{}")
+    config = {"name": "toy", "ros_package": "toy"}
+    built = setup.build_identity(tmp_path, config)
+    (tmp_path / "ros2/action/Json.action").write_text("string request")
+    assert setup.build_identity(tmp_path, config) != built
+
+
 def test_a_lock_whose_platforms_are_only_renamed_keeps_the_build_identity(tmp_path):
     from kinex_sim.provisioning.setup import lock_identity
     path = tmp_path / "pixi.lock"
@@ -254,7 +337,7 @@ def test_separate_install_and_asset_stages(project, monkeypatch, stage):
     assert tasks == ([] if runtime else ["first_native", "second_native"])
 
 
-def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
+def test_runtime_checkout_omits_bundled_models_which_the_store_keeps_once(tmp_path, monkeypatch):
     origin = tmp_path / "origin"
     (origin / "package/models").mkdir(parents=True)
     (origin / "package/init.py").write_text("code")
@@ -265,7 +348,7 @@ def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
     git(origin, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "initial")
     revision = git(origin, "rev-parse", "HEAD")
     config = {"source": "third_party/fake", "source_url": origin.as_uri(), "source_revision": revision,
-              "bundled_assets": {"package/models": "assets"}}
+              "name": "fake", "bundled_assets": {"package/models": "assets"}}
     source = prepare.sync_source(tmp_path, config, runtime_only=True)
     assert not (source / "package/models").exists()
     runtime = tmp_path / "runtime"
@@ -275,5 +358,35 @@ def test_runtime_checkout_omits_bundled_models_and_can_restore_them(tmp_path):
     assert f"?{model}" in git(source, "rev-list", "HEAD", "--objects", "--missing=print").splitlines()
     assert (runtime / "package/init.py").read_text() == "code"
     assert not (runtime / "package/models").exists()
-    prepare._export(source, revision, runtime, "package/models")
+
+    export, stored = prepare._export, tmp_path / f".runtime/assets/fake/assets-{revision}"
+
+    def interrupted(*args):
+        export(*args)
+        raise KeyboardInterrupt
+    monkeypatch.setattr(prepare, "_export", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        prepare.store_bundles(tmp_path, config, runtime)
+    assert not stored.exists() and not (runtime / "package/models").exists()
+    monkeypatch.setattr(prepare, "_export", export)
+    prepare.store_bundles(tmp_path, config, runtime)
+    assert (runtime / "package/models").resolve() == stored
+    assert (stored / "large.mesh").read_text() == "model"
+    monkeypatch.setattr(prepare, "_export", None)  # a regenerated tree, linked to another revision's, exports nothing
+    (runtime / "package/models").unlink()
+    (runtime / "package/models").symlink_to(tmp_path)
+    prepare.store_bundles(tmp_path, config, runtime)
     assert (runtime / "package/models/large.mesh").read_text() == "model"
+
+
+@pytest.mark.parametrize("output", ["echo truncated", "tar -cf - --files-from /dev/null"])
+def test_export_reports_git_failure_regardless_of_archive_contents(tmp_path, monkeypatch, output):
+    import os
+
+    script = tmp_path / "git"
+    script.write_text(f"#!/bin/sh\n{output}\nexit 42\n")
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
+    with pytest.raises(subprocess.CalledProcessError) as error:
+        prepare._export(tmp_path, "HEAD", tmp_path)
+    assert error.value.returncode == 42

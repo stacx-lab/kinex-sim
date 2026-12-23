@@ -10,6 +10,11 @@ The [export order](devices.md#robot-catalog-and-workspace-setup) matters when a 
 camera's calibration or disables a device command. Only the selected configuration's client
 libraries, programs and skills are copied into the workspace.
 
+Setup validates any existing `.kinex/kinex.json` before exporting files. It builds a new
+workspace in a temporary directory and publishes it in one rename. When adding files to an
+existing workspace, setup replaces the settings last. If a file operation fails, setup rolls
+back the additions so you can fix the cause and retry in the same directory.
+
 ```sh
 kinex-sim setup libero/libero-spatial-01 --directory ../my-libero-workspace --domain-id 83
 kinex-sim launch libero/libero-spatial-01 --execution-mode stepped --domain-id 83

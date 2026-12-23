@@ -21,7 +21,7 @@ and CPU PyTorch 2.5.1.
 ## External assets
 
 LIBERO bundles its model assets in Git. Normal preparation stores them in
-`.runtime/assets/libero/assets` or under `KINEX_SIM_ASSET_ROOT/libero/assets`.
+`.runtime/assets/libero/assets-<revision>` or under `KINEX_SIM_ASSET_ROOT/libero`.
 On a fresh runtime-only build, sparse checkout and a filtered clone omit this
 model tree. The asset stage links the shared copy into the generated runtime.
 

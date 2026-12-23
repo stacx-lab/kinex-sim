@@ -9,33 +9,23 @@ import pytest
 
 from kinex_sim.runs.records import alive, directory, read
 
-from tests.integration.support import CLI, ROOT, invoke, start
+from tests.integration.support import CLI, ROOT, advance, invoke, start, start_pair
 
 
-def test_two_domains_exec_and_explicit_conflict(runs):
-    first = start(runs)
-    second = start(runs)
+def test_two_domains_exec_and_explicit_conflict(runs, monkeypatch):
+    monkeypatch.delenv("ROS_AUTOMATIC_DISCOVERY_RANGE", raising=False)  # `pixi run` sets ROS's own default
+    first, second = start_pair(runs, "abc", "abc")
     assert first["domain_id"] != second["domain_id"]
     result = invoke("launch", "abc", "--domain-id", first["domain_id"], "--detach", "--json", expected=1)
     assert "already managed" in json.loads(result.stdout)["error"]
     # The lightweight CLI activates ROS only in the child command. Shell syntax
     # in arguments must arrive verbatim, and a controller's exit code survives.
     result = invoke("exec", first["id"], "--", "python", "-c",
-                    "import os,sys,json; print(json.dumps([os.environ['ROS_DOMAIN_ID'],sys.argv[1]])); sys.exit(7)",
+                    "import os,sys,json; print(json.dumps([os.environ['ROS_DOMAIN_ID'],"
+                    "os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'],sys.argv[1]])); sys.exit(7)",
                     "space and $(literal)", expected=7)
-    assert json.loads(result.stdout) == [str(first["domain_id"]), "space and $(literal)"]
-    controller = '''import json, rclpy
-from rclpy.node import Node
-from kinex_sim.clients import WorldClockClient
-rclpy.init()
-node = Node("cli_control_test")
-result = WorldClockClient(node).wait(.102, timeout_s=10.)
-print(json.dumps({"success":result.success,"time_s":result.time_s}))
-node.destroy_node()
-rclpy.shutdown()
-'''
-    result = invoke("exec", first["id"], "--", "python", "-c", controller)
-    assert json.loads(result.stdout)["time_s"] == pytest.approx(.102)
+    assert json.loads(result.stdout) == [str(first["domain_id"]), "LOCALHOST", "space and $(literal)"]
+    assert advance(first, .102) == pytest.approx(.102)
     status1 = json.loads(invoke("status", first["id"], "--json").stdout)
     status2 = json.loads(invoke("status", second["id"], "--json").stdout)
     assert status1["ready"] and status2["ready"]
@@ -95,9 +85,11 @@ def test_invalid_graph_reports_failure_and_cleans_up():
     before = set(directory(ROOT).glob("*/run.json"))
     # A seed beyond ROS's int64 parameter range makes the world fail to start.
     result = invoke("launch", "abc", "--seed", str(2 ** 64), "--detach", "--json", expected=1)
-    assert "graph exited" in json.loads(result.stdout)["error"]
     path, = set(directory(ROOT).glob("*/run.json")) - before
+    reported = json.loads(path.with_name("launch-failure.json").read_text())["error"]
+    assert "seed" in reported and reported in json.loads(result.stdout)["error"]
     final = read(path)
+    assert reported in final["error"]
     assert final["state"] == "failed" and not alive(final)
     assert not alive({"owner": final["graph"]})
 

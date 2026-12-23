@@ -32,7 +32,7 @@ kinex-sim = { path = ".", editable = true }
 MUJOCO_GL = "egl"
 
 [tasks]
-test = "python -m pytest -q tests/unit simulators/abc/tests/unit simulators/libero/tests/unit simulators/robotwin/tests/unit simulators/robodojo/tests/unit simulators/robocasa/tests/unit simulators/behavior/tests/unit simulators/handson/tests/unit simulators/bidex/tests/unit"
+test = "python -m pytest -q"
 
 [feature.abc.pypi-dependencies]
 mujoco = "~=3.8.0"

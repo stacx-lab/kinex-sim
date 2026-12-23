@@ -2,7 +2,7 @@
 
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. A launch's seed i is the task's candidate i of upstream's
-handson-eval-v1 protocol, run at its public seed (handson_adapter.seeds). A reset replays the
+handson-eval-v1 protocol, run at its public seed (handson_adapter.seeds). A load replays the
 PhysX branch of upstream's official evaluator (handson/evaluation/native.py:run_episode)
 at that seed: the frozen task contract, the seeded setting, native construction,
 reset, the stable-origin settle gate and the seeded instruction, whose prompt is the task
@@ -27,13 +27,11 @@ import tempfile
 import numpy as np
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core.devices import spectator_views
+from kinex_sim.core import Backend
 from .configurations.basic.cameras import CAMERAS, camera_seed, contract, distortion, offsets
 from .seeds import native_seed
 from .configurations.basic.configuration import Devices, SIDES
 
-SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
-              ("right_wrist", "right_camera"))
 # Each path-traced pass renders every enabled render product completely; frames reach an
 # annotator a pass or more later. Upstream's capture renders six passes per view.
 RENDER_PASSES, SPECTATOR_PASSES = 6, 2
@@ -86,9 +84,11 @@ def native_stop(returned, reason, timed_out):
     return None
 
 
-class HandsOnSim(Devices):
+class HandsOnSim(Devices, Backend):
     default_task = "t24_place_ball_in_bowl"
     period = 1 / 30
+    SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
+                  ("right_wrist", "right_camera"))
     # A three-view capture costs seconds, so a subscribed camera renders twice per simulated second, not at 30 Hz.
     camera_rate_hz = 2.
     # The leaderboard's policies observe joint positions, never velocities (leaderboard/README.md, rule 5).
@@ -101,20 +101,14 @@ class HandsOnSim(Devices):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.cameras = tuple(CAMERAS)
-        self.env = self.task = self.stop = self.native_seed = self._tracker = self._frames = self._temporary = None
-        self.spectators, self._spectators = (), {}
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
+        self.env = self.task = self.native_seed = self._tracker = self._frames = self._temporary = None
+        self._spectators = {}
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """The task's candidate seed, as the official evaluator builds it; randomize has no effect. Upstream may
-        reject its reset: ResetRejected. Isaac hosts one episode per process.
-        """
-        if self.env is not None:
-            raise ValueError("a HandsOn worker serves one episode; start another run for another")
+    def load(self, task, seed):
+        """The task's candidate seed, as the official evaluator builds it. Upstream may reject its reset:
+        ResetRejected."""
         import torch  # noqa: F401  torch's libgomp needs static TLS that Kit's plugins would exhaust
         from handson.evaluation import backends, native, setting_runtime, task_contracts
         from handson.evaluation.cameras import install_launcher, install_native_camera_creation
@@ -180,17 +174,13 @@ class HandsOnSim(Devices):
         self.period = float(env._control_dt)
         env._time_limit = self.max_steps * self.period if self.max_steps else math.inf
         self.initialization = {"native_seed": int(public)}
-        env.hz = 0  # the world paces wall time; upstream would sleep to 30 Hz
+        env.hz = 0  # no sleeping to 30 Hz, upstream's viewing speed
         self._index()
         # Arm pose targets are palm poses in the arm base (link0), which Isaac places in the world here.
         self._base = {side: self._body(side, f"link0_{side}") for side in SIDES}
         self.steps, self.done, self.success, self.reward = 0, False, False, 0.
         if self.spectators:
             self._open_spectators()
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def step(self, action, poses):
         """action: the hands' joint targets; poses: each arm's palm pose target in its base, or None."""

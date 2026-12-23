@@ -45,8 +45,9 @@ For a container sharing an existing asset store, split preparation into two stag
 On a writable store the second stage can populate missing assets. Prepare the store
 on the host before mounting it read-only. Keep the runtime, workspaces, and logs
 writable and private to each container. If a simulator uses another simulator's
-asset packs, mount those subdirectories as well. `KINEX_SIM_ASSET_SEED` imports
-unpacked files by moving them and is unsuitable for a shared read-only store.
+asset packs, mount those subdirectories as well. Packages are published readable by
+every user. `KINEX_SIM_ASSET_SEED` imports unpacked files by moving them and is
+unsuitable for a shared read-only store.
 
 `launch` accepts `SIMULATOR/TASK`, an unambiguous native task name or task slug,
 or a simulator's default-task alias. It takes `--execution-mode`, `--seed`, `--config`,
@@ -70,12 +71,18 @@ A simulator that selects scenes in its own terms names them in its manifest's
 backend, which checks them, and refuses any the simulator does not declare; the seed
 selects the rest of the scene.
 Launch remains in the foreground unless `--detach` is supplied. Ctrl-C stops the
-complete graph. Detached launch returns once the world node, its clock and wait
+complete graph. A stopped world finishes its step, makes its final checks and writes its
+record. After 30 s (`STOP_S` in `runs/processes.py`) a second signal interrupts whatever still
+runs, and the record is written without the final checks; 10 s later the world is killed.
+Detached launch returns once the world node, its clock and wait
 service are discoverable and, when recording, the recorder holds every initial
 frame. Startup failures stop the graph and retain logs.
 
-Each run leases a separate ROS domain; `--domain-id` selects one explicitly, and
-leases coordinate this user's local Kinex-Sim runs. `exec` supplies the selected
+Each run leases a separate ROS domain, which no other user or checkout on the host can lease
+meanwhile; `--domain-id` selects one explicitly. A run sets `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`,
+so only programs on its host find it. To reach it from another host or container, set the variable
+to `SUBNET` for the launch, as a shell that has sourced ROS already does. A graph secured by
+`ROS_SECURITY_ENABLE=true` keeps ROS's default range, since its keys decide who joins. `exec` supplies the selected
 environment, ROS overlay and domain while preserving arguments and exit status.
 External controllers must enable `use_sim_time` themselves. Runs retain logs and
 metadata under `.cache/kinex-sim/runs/<id>/`, including each run's ROS logs and
@@ -134,8 +141,8 @@ whose native stack cannot share the ROS interpreter declares `native_environment
 and `native_backend` in its manifest: the world node then holds a proxy
 (`kinex_sim.core.worker`) and the backend runs on the main thread of a worker
 process in that environment. Calls are sequential over a private socket; arrays
-cross it independently of the NumPy versions on either side, and a dead worker
-terminates the graph like an executor failure. World owns
+cross it independently of the NumPy versions on either side, and the first call that finds
+the worker dead terminates the graph like an executor failure. World owns
 the backend, stepping and clock; native judging stays internal. Frame publication
 and composition are a client's, from the profiles' frames and URDFs.
 
@@ -151,20 +158,19 @@ the graph instead of leaving an unresponsive simulation running.
 
 ## Timing and public interfaces
 
-`--execution-mode realtime` is the default: world continually steps with monotonic
-wall-clock pacing. `stepped` advances only while an admitted wait needs more
+`--execution-mode realtime` is the default: the world keeps advancing whether or not a client
+waits, each step right after the last. The simulator alone sets its speed: world time is not matched
+to wall time, and may pass faster or slower. `stepped` advances only while an admitted wait needs more
 simulation time. Commands, zero waits, discovery, and camera reads do not step.
 Both modes retain the backend's native control period and physics decimation.
-Rendering can make realtime slower than wall time; it never changes simulated dt.
 
 The world serves the operations Kinex's world device declares, the same in both modes: `world/now`,
 `world/wait` and `world/stop`. The wait (`custom_interfaces/srv/Wait`) takes `seconds` of world time and
-replies `success`, `message` and `time_s`, the world time reached. The world has two things to advance
-for, and one request carries both: seconds of time, and the goals of its devices. So a goal's end ends
-the wait, on the step it ends at, and the reply names in `ended` the goals that have ended since the
-previous reply; a wait admitted after one has ended returns at once to say so. A client that waits for a
-goal alone sends infinite `seconds`, a wait only a goal's end ends: while no goal executes it returns at
-once, so a goal the world does not execute costs no world time. Sending a goal advances no time.
+replies `success`, `message` and `time_s`, the world time reached. The wait completes when its time
+is up or a device goal ends. The `ended` field lists each goal that ended since the previous reply
+by ID, including all goals that ended on the same control step. Each ID appears once. If a goal
+ended between waits, the next wait returns immediately. To wait for a goal alone,
+send infinite `seconds`. This returns immediately when no goal is running. Sending a goal advances no time.
 `world/now` (`custom_interfaces/srv/Now`) replies `time_s` and the episode budget,
 `used_s` and `max_s`, the seconds of world time the episode has used and is allowed
 (control steps times the control period; `max_s` inf without a step limit). Only a
@@ -176,20 +182,23 @@ rejected, and `world/stop` (`std_srvs/srv/Trigger`) cancels the pending one. A r
 is one episode, of the task, seed and scene options it was launched with. There is no reset: to
 start over, stop the run and launch another. A stepped run's step limit is its task's
 `max_steps` in the simulator's task catalog (`simulators/<sim>/tasks.toml`), upstream's
-evaluation horizon, which `kinex-sim tasks list --json` lists before any launch; a task whose
-upstream has none, such as ABC's, has no limit. A realtime run has no step limit: world time
+evaluation horizon, which `kinex-sim tasks list --json` lists before any launch; a task without
+one has no limit. A realtime run has no step limit: world time
 passes whether or not anyone spends it. An episode ends at its step limit, if it
 has one, or when a simulator step fails. Launched with `--early-stop`, it also ends where
 its simulator's own evaluator ends one: at a success for every simulator, and at a task
 failure the evaluator reports for ABC's `ball_tray_balancing`, RoboDojo and HandsOn (see
 their pages). The record states why as its `reason`: `success`, `failure` with the native
-`cause`, `timeout`, `error` with the error, or `stopped` for a run stopped before its
-episode ended; `first_success_step` is the step of the first success either way, and
-`early_stop` says how the run was launched. Termination completes a wait due on that tick
-and fails an unfinished one; from then on, every wait's reply and every goal's result say
-`the episode has ended`, never why: the reason is the evaluator's, kept in the record. A run stopped before its episode ended has a simulator whose evaluator makes final checks
-at the step limit (RoboDojo's include ending poses) make them on the state the episode is
-left in; its record's `final_checked` says so. A wait admitted before a client times out stays pending until it completes
+`cause`, `timeout`, `error` with the error of a failed step, or `stopped` for a run stopped before
+its episode ended, with the `error` that stopped it, if one did; `first_success_step` is the
+step of the first success either way, and
+`early_stop` says how the run was launched. On the final step, a pending wait succeeds if its
+time is up or a goal ends. Otherwise it fails. Either way the reply includes `the episode has ended`.
+Goals that finish on that step keep their own results. The world aborts any remaining goals with
+`the episode has ended`. Only the evaluator's record gives the reason. If a simulator normally
+checks the final state at the step limit, it also checks the state left by an earlier manual stop.
+RoboDojo checks ending poses, for example. The record's `final_checked` field indicates whether
+these checks ran at shutdown. A wait admitted before a client times out stays pending until it completes
 or `world/stop` cancels it; abrupt process loss may prevent a response, so use wall
 timeouts.
 
@@ -264,9 +273,11 @@ A stepped recording is synchronous: the recorder acknowledges, on
 `world/spectator/acknowledged`, the latest stamp it holds for every view, and the world
 takes no step while its latest sample is unacknowledged, so no frame is dropped; the
 encoder queue waits instead of dropping too. Stepping only waits wall time, never world
-time. A recorder that acknowledges nothing for 60 s stops the world with an error, which
-fails the run. A realtime recording cannot hold the world, whose pacing is the wall
-clock: its frames can be dropped, as a live inspection stream's are.
+time. During stepping, 60 s without an acknowledgement stops the world and fails the run.
+At episode end or shutdown, the world waits up to 10 s of wall time for confirmation of the
+final frame, even if it was already sampled on schedule. A timeout fails the recording and run
+while preserving the simulator's evaluation. Realtime recording never waits for acknowledgements
+and can drop frames.
 
 ```bash
 kinex-sim launch abc/pouring --execution-mode stepped --detach --record ./recordings/pouring
@@ -317,7 +328,8 @@ with tracked changes. It exports the pinned tree and applies ordered patches in
 generated source before repreparing; assets stay cached. Export/patch failures
 never publish a partial tree.
 
-Downloads use file locks, atomic extraction and upstream checksums where supplied.
+Downloads use file locks, atomic extraction and upstream checksums where supplied. A download cut
+off is an error, and the next preparation resumes it.
 `KINEX_SIM_ASSET_SEED=DIR` adopts an existing, already extracted asset depot laid
 out by simulator (`DIR/<simulator>/...`): each file is verified against its pin
 and then renamed into the store, so it must share the store's filesystem. A seeded
@@ -386,6 +398,9 @@ kinex-sim demo bidex
 
 None of the commands above needs Kinex. The checks that do are together in `tests/kinex`
 and run on their own; see [Kinex compatibility checks](kinex.md#compatibility-checks).
+
+On pushes to `main` and pull requests, `ci.yml` runs the unit tests, `ruff check` and the
+comparison of `custom_interfaces` with Kinex's.
 
 Unit tests cover the command buffer, scheduling, the robot catalog, source
 preparation and caches. Native checks compare actions and timing with upstream and

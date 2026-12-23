@@ -8,7 +8,7 @@ from abc_adapter.backend import rollout_stop  # noqa: E402
 @pytest.mark.parametrize("task_eval, expected", [
     ({"success": False, "ever_success": False}, None),
     ({"success": True, "ever_success": True}, ("success", None)),
-    # ball_tray_balancing succeeds from reset and ends only at its failure.
+    # ball_tray_balancing succeeds from the start and ends only at its failure.
     ({"success": True, "ever_success": True, "ever_failed": False}, None),
     ({"success": False, "ever_success": False, "ever_failed": True, "ball_dropped": True, "inside_tray": False},
      ("failure", "ball_dropped, ball_left_tray")),

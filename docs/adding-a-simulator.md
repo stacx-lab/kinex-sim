@@ -46,12 +46,12 @@ Keep each patch minimal and explain it at its top. A change to the source or a p
 
 1. **Feature:** add a Pixi feature `<sim>` with the dependencies upstream pins (its requirements or
    lock file), and an environment of the same name. Put the environment in the `jazzy` solve group
-   when it runs the world node itself.
+   when it only runs the world node, beside a native environment (4).
 2. **Tasks:** give the feature the three tasks every simulator has:
    - `build = "python -m kinex_sim.provisioning.workspace --simulator <sim>"`;
    - `test-ros`, which sources `.workspaces/<sim>/install` and runs `simulators/<sim>/tests/ros`;
    - `smoke`, which runs `simulators/<sim>/tests/native`.
-3. **Unit tests:** add `simulators/<sim>/tests/unit` to the default `test` task.
+3. **Unit tests:** put them in `simulators/<sim>/tests/unit`, which pytest collects by default.
 4. **Different Python:** when upstream needs a Python that ROS Jazzy lacks, as Isaac Sim's 3.11 does:
    - add a native environment `<sim>-native` with `no-default-feature = true`;
    - name it in the manifest as `native_environment`, with `native_backend = "module:Class"`;
@@ -97,13 +97,13 @@ points in sync. An ament_python package declares two entry points in `setup.py`.
 | Key | Meaning |
 |---|---|
 | `default_task`, `task_catalog`, `python_path` | the task `<sim>` alone selects, the catalog file, and the package directory |
-| `task_selector = "catalog"` | where catalog tasks share a native task (RoboTwin's Clean and Hard): `reset`, the asset preparer and checker receive the catalog ID without `<sim>/` instead of `native_task` |
+| `task_selector = "catalog"` | when tasks share a native name (RoboTwin Clean and Hard), `load` takes the catalog ID without `<sim>/` and asset hooks receive the resolved catalog entry |
 | `environment`, `ros_package` | the Pixi environment of the world node and the ROS package that holds the backend |
 | `install` | the generated tree's directories installed editable without dependencies (default `["."]`; `[]` imports it in place) |
 | `asset_preparer`, `asset_checker` | `module:function` hooks (step 7) |
 | `native_environment`, `native_backend` | a native worker (step 2) |
 | `[devices]` | the backend's device inventory by kind (step 8) |
-| `scene_options` | upstream's episode controls besides the seed, which launch takes as flags and passes to `reset` (step 6) |
+| `scene_options` | upstream's episode controls besides the seed, which launch takes as flags and passes to `load` (step 6) |
 | `workspace` | a setup hook for profile changes by task and seed ([HandsOn](handson.md), [BiDex-100](bidex.md)); it runs in the CLI's interpreter, which has PyYAML, NumPy and SciPy (`kinex-sim[cli]`) |
 | `[configurations.NAME]` | alternative device sets that `--config` selects ([Devices](devices.md#robot-catalog-and-workspace-setup)); `default` is reserved for the standard devices |
 
@@ -128,12 +128,12 @@ semantics. The controls may be a seed, a scene split, a layout, instance or tria
 randomization switch, or anything else. Don't rename them, merge them or invent controls of Kinex-Sim's
 own: whatever upstream leaves to chance stays upstream's chance.
 
-- **Seed.** When upstream takes a seed, `--seed` passes it to `reset(task, seed, randomize)`, and the
+- **Seed.** When upstream takes a seed, `--seed` passes it to `load(task, seed)`, and the
   backend seeds through upstream's own seeding. When upstream's evaluation defines which episodes it
   runs, seed k selects its k-th (see [Scoring parity](#scoring-parity)).
 - **Other controls.** Each control upstream takes besides a seed is a scene option:
   1. Declare it in the manifest's `scene_options`.
-  2. Add it as a keyword-only argument of the backend's `reset`, defaulting to upstream's default.
+  2. Add it as a keyword-only argument of the backend's `load`, defaulting to upstream's default.
   3. Add a launch flag for it to `SCENE_FLAGS` and the `launch`/`demo` parser in
      `src/kinex_sim/cli/main.py`, with help that names the simulator and upstream's meaning.
 
@@ -141,12 +141,16 @@ own: whatever upstream leaves to chance stays upstream's chance.
 - **Tests.**
   - A native test builds upstream's own environment with the same controls and compares the
     episode it builds with the backend's.
-  - A unit test checks that `scene_options` equals the backend's `reset` keywords.
+  - `tests/unit/test_backend.py` checks that `scene_options` equals the backend's `load` keywords.
 
 ## 7. Assets
 
 - **Preparer:** `prepare(runtime, task)` fetches each pinned archive into the shared `AssetStore`
   (`kinex_sim.assets`), verifies it against its pin, and links it into `.runtime/<sim>`.
+  If tasks share packs, the same module can also define `prepare_batch(runtime)`.
+  It returns a function that registers and checks one task, mounting each pack once per batch.
+  With `task_selector = "catalog"`, asset hooks take the resolved task entry with its variant settings.
+  The CLI uses it only for multi-task preparation, under the simulator lock. See RoboTwin.
 - **Checker:** `check_task(runtime, task)` raises before an environment is built when something
   is missing. It never downloads.
 - **Seeding:** where a verified copy already exists on the store's filesystem, adopt it with
@@ -159,7 +163,8 @@ schema. Kinex-Sim serves them unchanged (see [Devices](devices.md) and [Kinex](k
 upstream's robot and cameras onto that contract.
 
 - **One inventory.** The backend's `devices`, the manifest's `[devices]` table and every catalog rig
-  of the simulator must list the same devices; the export test compares them.
+  of the simulator must list the same devices. The export test compares the manifest with the rigs; compare
+  the backend's `devices` with the manifest in a native test.
 - **New types.** A device type the contract lacks needs that contract, and its endpoints in the world
   node (`ros2/kinex_sim_runtime`), before a simulator uses it.
 - **Several options.** Where upstream offers more than one way to expose a device, ask the user which
@@ -169,7 +174,9 @@ upstream's robot and cameras onto that contract.
 
 ## 9. Backend
 
-Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`). The world node creates the ROS
+Implement `SimulatorBackend` (`src/kinex_sim/core/backend.py`) in a subclass of `Backend`, which holds the
+default of everything optional; a MuJoCo backend subclasses `MujocoBackend`
+(`src/kinex_sim/core/mujoco_rendering.py`), which also serves its spectators. The world node creates the ROS
 endpoints for each device. Choose the operations the configuration needs.
 
 | Operation | What the backend supplies | Example |
@@ -207,18 +214,18 @@ declarations, so adding an action requires no second list of action names in the
   - `intrinsics(camera)` (width, height, fx, fy, cx, cy in ROS pixel centres);
   - `render(camera)`;
   - `render_depth(camera)` for RGB-D, as float32 metres along the optical axis.
-- **Episode.** One `reset(task, seed, randomize, **scene)` loads the run's one episode, and each
-  `step` advances exactly one `period`.
+- **Episode.** `load(task, seed, **scene)` loads the instance's one episode, and each `step` advances
+  exactly one `period`. Another episode is another instance.
   - The seed fully determines the episode.
-  - A reset that fails keeps the live episode: build a candidate, and adopt it only once it has loaded.
+  - A load that fails is a failed launch: its caller closes the backend.
   - Native state is touched only on the owner thread.
-- **Task description.** After the reset, `description` holds the instructions upstream's evaluator
+- **Task description.** After the load, `description` holds the instructions upstream's evaluator
   gives its policy for this episode: `{"instruction": ...}`, read from upstream as its evaluation
   reads it, plus any further text it gives under its own name (RoboDojo's `detailed_instruction`).
   The world node logs it and `kinex-sim describe` reads it back
   ([Task description](devices.md#task-description)); the backend neither prints nor writes it.
 - **Ending.** `done` at the step limit it was created with, if any; `success` and `reward` every step.
-- **Initialization.** Optionally `initialization`: what reset resolved from the task, seed and scene,
+- **Initialization.** Optionally `initialization`: what `load` resolved from the task, seed and scene,
   such as a layout or a native seed, which `kinex-sim describe` states.
   - Created with `early_stop`, the backend ends where upstream's evaluator ends an episode, and names
     that end in `stop`.
@@ -228,8 +235,9 @@ declarations, so adding an action requires no second list of action names in the
     episode is left in, as upstream makes it at the step limit; the world calls it on every stop
     before the episode ended.
 - **Optional.**
-  - spectators (`configure_spectators`, `render_spectators`, `spectator_intrinsics`): one call returns a frame
-    of every view, so a renderer that draws all its views in one pass renders once;
+  - spectators: `SPECTATORS` names the views, `load` opens those selected in `spectators`, and
+    `render_spectators` and `spectator_intrinsics` serve them. One call returns a frame of every view, so
+    a renderer that draws all its views in one pass renders once;
   - `camera_rate_hz`;
   - `distortion` for lensed cameras;
   - `configuration=NAME` for declared configurations.
@@ -251,7 +259,7 @@ implements `ActionExecutor` directly and plans moves with its own inverse kinema
   its goal, feedback and result cross as the JSON objects they carry, a result's `message` as the
   action's own, and the operation's profile description states their fields.
 - **Execute.** Use the `ActionBackend` mixin and set `self.executor` to a fresh `ActionExecutor` subclass
-  instance at reset. In `step`, call `self.executor.apply(action, poses)` on writable targets before
+  instance in `load`. In `step`, call `self.executor.apply(action, poses)` on writable targets before
   physics (omit `poses` for a backend without pose groups), then `self.executor.stepped()` after
   measurements update. Guard both calls if some configurations leave `executor` unset.
 - **Control.** Implement `prepare(operation, goal)` to return the goal's private state. Raise `Refused`
@@ -349,7 +357,6 @@ no word of the simulator, upstream or the execution mode, and nothing an agent c
   - Every task loads, describes itself (`description["instruction"]`) and steps. Guard a slow sweep
     with `KINEX_SIM_ALL_TASKS=1`.
   - Rendering and spectator isolation.
-  - A failed reset keeps the episode.
 - **ROS.** A graph test through `tests.ros.support.Graph(backend="<sim>")`: device endpoints, waits,
   stops and cameras.
 - **Geometry.** `tests/kinex/native/test_<sim>.py`: the exported rig's FK, mounts and camera frames

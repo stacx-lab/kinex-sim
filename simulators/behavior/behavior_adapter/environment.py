@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
 LIGHT_TASKS = {"turning_out_all_lights_before_sleep"}  # evaluator.LIGHT_EVAL_TASKS
@@ -21,13 +22,6 @@ DOORS = ("door", "sliding_door", "garage_door")
 # A door's rooms are read on the scene's room map this far beyond its faces. A locked door's joints keep this range
 # above their closed position: OmniGibson reads equal limits as no limits.
 DOOR_SIDE_M, DOOR_LOCKED = .5, 1e-3
-
-
-def values(value):
-    """A torch tensor or sequence as a float NumPy array."""
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def rotation(quaternion_xyzw):
@@ -91,8 +85,6 @@ def data_root():
 
 def boot():
     """Configure OmniGibson before Kit starts: prepared data, headless Kit on one GPU."""
-    from kinex_sim.core.gpu import single_gpu
-
     os.environ.update(OMNIGIBSON_DATA_PATH=str(data_root()), OMNIGIBSON_HEADLESS="1",
                       OMNIGIBSON_GPU_ID="0", OMNIGIBSON_RENDER_GPU=str(single_gpu()))
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
@@ -108,7 +100,7 @@ def boot():
 class Episode:
     """One activity's environment; Isaac hosts one per process."""
 
-    def __init__(self, task, r1pro, timeout=None):
+    def __init__(self, task, r1pro, seed, timeout=None):
         import omnigibson as og
         from omnigibson.eval.utils.eval_utils import (
             DEFAULT_EVAL_SEED, TASK_NAMES_TO_ROOMS, generate_basic_environment_config,
@@ -123,7 +115,7 @@ class Episode:
         robot["position"] = values(task_cfg["robot_start_position"]).tolist()
         robot["orientation"] = values(task_cfg["robot_start_orientation"]).tolist()
         cfg["robots"] = [robot]
-        # load() places the robot at the instance's presampled pose, and env.reset places it there again once
+        # _load places the robot at the instance's presampled pose, and env.reset places it there again once
         # the scene has settled, as the evaluator's does (the task's use_presampled_robot_pose).
         # The evaluator's Timeout, int(1.5 x the human episode length): the step limit less one (the catalog's
         # max_steps). Without a limit no Timeout ends the episode.
@@ -141,11 +133,12 @@ class Episode:
         og.sim.update_handles()
         # The robot cannot pass a door onto a room without its floor: such doors are closed and locked.
         self.rooms = cfg["scene"]["load_room_instances"]
-        self.locked_doors = [door.name for door in lock_doors_out(self.env.scene, self.rooms)]
-        print(f"doors locked out of the loaded rooms: {self.locked_doors}", flush=True)
-        self.lights = None
+        locked = [door.name for door in lock_doors_out(self.env.scene, self.rooms)]
+        print(f"doors locked out of the loaded rooms: {locked}", flush=True)
+        self._load(seed)
+        self.origin = self.base_pose()
 
-    def load(self, seed):
+    def _load(self, seed):
         """Load public test instance seed % 20, as the evaluator's load_batch does."""
         import omnigibson as og
         from omnigibson.eval.utils.eval_utils import NUM_PUBLIC_TEST_INSTANCES, TEST_INSTANCE_IDS
@@ -193,7 +186,6 @@ class Episode:
         if self.lights:
             self.lights.reset_from_current_state()
             self._show_lights()
-        self.instance = instance
 
     def base_pose(self):
         position, quaternion = self.robot.base_footprint_link.get_position_orientation()

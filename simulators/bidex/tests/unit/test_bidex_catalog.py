@@ -1,6 +1,6 @@
 from collections import Counter
 
-from kinex_sim.catalog import resolve, simulator, tasks
+from kinex_sim.catalog import resolve, tasks
 
 TABLETOP, DEXJOCO, ASTRIBOT = (f"bidex/bidex-{rig}" for rig in (
     "fr3v2-sharpa-tabletop", "fr3v2-sharpa-dexjoco", "astribot-s1-sharpa"))
@@ -14,7 +14,6 @@ def test_catalog_pairs_every_task_with_its_ood_twin_on_one_rig():
         assert task["native_task"] == f'{task["suite"]}/{task["id"][6:].replace("-", "_")}'
         assert (twin["id"], twin["native_task"]) == (task["id"] + "-ood", task["native_task"] + "__ood")
         assert (twin["robot"], twin["suite"]) == (task["robot"], task["suite"])
-        assert resolve(task["id"])[2] == task and resolve(twin["id"])[2] == twin
     assert Counter(task["suite"] for task in tasks_) == {
         "Memory": 10, "Long_Horizon": 10, "Generalization": 40, "Instruction_Following": 20,
         "Limited_Demonstrations": 26}
@@ -22,12 +21,28 @@ def test_catalog_pairs_every_task_with_its_ood_twin_on_one_rig():
     assert resolve("bidex")[2]["id"] == "bidex/put-apple-in-white-bowl"
 
 
-def test_manifest_runs_in_process_with_hands_and_rgbd_cameras():
-    _, _, config = simulator("bidex")
-    assert config["environment"] == "bidex" and "native_environment" not in config
-    assert config["devices"] == {
-        **{f"{side}_{part}": "joint" for part in ("arm", "hand") for side in ("right", "left")},
-        **{f"{camera}_camera": "rgbd" for camera in ("head", "left", "right")}}
+def test_shared_textures_need_no_robocasa_adapter(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import sys
+
+    from kinex_sim.assets import AssetStore
+    from kinex_sim.assets.robocasa import url
+
+    monkeypatch.setitem(sys.modules, "robocasa_adapter.assets", None)
+    from bidex_adapter.assets import robocasa
+
+    seed = tmp_path / "seed/robocasa"
+    (seed / "textures").mkdir(parents=True)
+    (seed / "textures/wood").write_bytes(b"wood")
+    receipt = {"url": url("textures"),
+               "files": [{"path": "textures/wood", "sha256": hashlib.sha256(b"wood").hexdigest()}]}
+    (seed / "textures.json").write_text(json.dumps(receipt))
+    monkeypatch.setenv("KINEX_SIM_ASSET_SEED", str(seed.parent))
+    store = AssetStore(tmp_path / "store")
+    textures = robocasa(store, "textures")
+    assert (textures / "wood").read_bytes() == b"wood"
+    assert robocasa(store, "textures") == textures  # seed consumed, same cache
 
 
 def test_an_out_of_domain_workspace_moves_the_cameras_its_episode_moves(tmp_path):

@@ -1,13 +1,27 @@
 """Exercise extension boundaries without importing ROS, MuJoCo, or ABC."""
+import ast
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+from kinex_sim.catalog import simulator, tasks
 from kinex_sim.core.backend import ActionLayout, CommandGroup
 from kinex_sim.core.commands import CommandBuffer, CommandError
 from kinex_sim_runtime.conversions import trajectory
 from kinex_sim.core import registry
+
+
+@pytest.mark.parametrize("name", sorted({task["simulator"] for task in tasks().values()}))
+def test_every_simulator_loads_its_one_episode_by_the_same_contract(name):
+    """Read from the source, since a backend imports its simulator."""
+    _, directory, manifest = simulator(name)
+    adapter = directory / manifest["ros_package"]
+
+    tree = ast.parse((adapter / "backend.py").read_text())
+    load, = (node.args for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "load")
+    assert [arg.arg for arg in load.args] == ["self", "task", "seed"] and not load.defaults
+    assert [arg.arg for arg in load.kwonlyargs] == manifest.get("scene_options", [])
 
 
 def test_non_abc_layout_and_atomic_rejection():
@@ -19,8 +33,9 @@ def test_non_abc_layout_and_atomic_rejection():
     commands.set_group("arm", [1, 2])
     commands.set_group("finger", [-0.5])  # no ABC-specific [0, 1] constraint
     assert commands.action(0).tolist() == [-0.5, 2., 1.]
-    with pytest.raises(CommandError):
-        commands.set_group("arm", [0, 99])
+    for group, values in [("arm", [0, 99]), ("arm", [0]), ("arm", [0, float("nan")]), ("finger", [1.5])]:
+        with pytest.raises(CommandError):
+            commands.set_group(group, values)
     assert commands.action(1).tolist() == [-0.5, 2., 1.]
     commands.set_trajectory("arm", 1, [1, 2], [[0, 0], [-1, -2]])
     assert commands.action(1.5).tolist() == [-0.5, 1., 0.5]
@@ -37,12 +52,12 @@ def test_non_abc_layout_and_atomic_rejection():
 
 def test_a_gripper_stop_keeps_its_grip_target_where_an_arm_stop_holds_the_measured_position():
     """Kinex's grip contract: a stop keeps a gripper's applied target, since holding its measured opening would
-    release a held object; it starts at the reset opening, so a stop before any command never closes it."""
+    release a held object; it starts at the initial opening, so a stop before any command never closes it."""
     layout = ActionLayout(("finger", "axis_b", "axis_a"), (
         CommandGroup("arm", (2, 1), (-2., -3.), (2., 3.)),
         CommandGroup("finger", (0,), (0.,), (1.,), scalar=True),
     ))
-    commands = CommandBuffer(layout, [.8, 0, 0])  # the reset opening
+    commands = CommandBuffer(layout, [.8, 0, 0])  # the initial opening
     commands.stop("finger", [.3])
     assert commands.action(0).tolist() == [.8, 0., 0.]
     commands.set_group("finger", [0.])  # close, and the fingers stall on an object at 0.3
@@ -57,10 +72,10 @@ def test_a_gripper_stop_keeps_its_grip_target_where_an_arm_stop_holds_the_measur
 
 def test_a_keep_target_stop_keeps_the_applied_joint_targets():
     """A hand's stop keeps the finger targets applied so far, the last its trajectory sampled, as a gripper's does:
-    holding the measured posture at a contact would loosen the grasp. Before any command it keeps the reset
+    holding the measured posture at a contact would loosen the grasp. Before any command it keeps the initial
     posture."""
     layout = ActionLayout(("f1", "f2"), (CommandGroup("hand", (0, 1), (0., 0.), (1.6, 1.6), keep_target=True),))
-    commands = CommandBuffer(layout, [.1, .1])  # the reset posture
+    commands = CommandBuffer(layout, [.1, .1])  # the initial posture
     commands.stop("hand", [.2, .3])
     assert commands.action(0).tolist() == [.1, .1]
     commands.set_group("hand", [1.4, 1.4])  # close, and the fingers stall on an object
@@ -110,7 +125,7 @@ def test_invalid_layout(indices, lower, upper):
 
 
 @pytest.mark.parametrize("start,times", [(float("nan"), [1]), (0, [float("inf")]),
-                                         (0, [-1]), (0, [2, 1]), (0, [])])
+                                         (0, [-1]), (0, [1, 1]), (0, [2, 1]), (0, [])])
 def test_invalid_trajectory_is_atomic(start, times):
     layout = ActionLayout(("q",), (CommandGroup("arm", (0,), (-1,), (1,)),))
     commands = CommandBuffer(layout, [0.5])

@@ -101,6 +101,22 @@ only at its failure, with the cause `ball_dropped` or `ball_left_tray`; the
 `count_*_into_opaque_box` tasks report `ever_failed` as always false, so they never end
 early. The four tasks judged by RoboEnv's rules end at that success.
 
+A stepped run ends after 3540 steps, 120.36 seconds of world time: the evaluator's horizon, 236
+chunks of 15 actions (`SimEvalConfig`). A realtime run has no limit.
+
+The evaluator scores a rollout by its final `ever_success`; the episode record's `success` is the
+last step's. For a run that reached the horizon, upstream's value is:
+
+| Tasks | `ever_success` | In the record |
+|---|---|---|
+| `count_*_into_opaque_box` | success at the last step | `success` |
+| `ball_tray_balancing` | the ball never dropped or left the tray | `success` |
+| the others upstream evaluates | success at any step | whether `first_success_step` is set |
+
+So without `--early-stop`, a success later lost passes upstream and has `success` false here. The
+first two rows are judged wherever a run is stopped, so stopping `ball_tray_balancing` early with
+the ball still on the tray records a success; upstream always runs these to the horizon or a failure.
+
 Seed k resets the episode as `abc_minimal`'s evaluator resets its world k: with the world
 seed `SimEvalConfig.seed + k` (20260511 + k, `eval_policy.py: rollout_worlds`), which the
 episode record names `world_seed`. Each run starts from the task's initial arm pose, as the
@@ -116,8 +132,8 @@ canned food".
 
 | Setting | Default |
 |---|---|
-| Execution, seed, randomize | realtime, 0, true |
-| Maximum steps, early stop | unlimited, false |
+| Execution, seed | realtime, 0 |
+| Maximum steps, early stop | 3540 stepped, none realtime; false |
 | Observation cameras | top, left, right; 640×480; 30 Hz while subscribed |
 | Spectators, with `--record` only | third_person, wrist, right_wrist; 960×720; 10 Hz |
 

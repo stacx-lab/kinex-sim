@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from kinex_sim.assets import file_lock
-from kinex_sim.catalog import preparation_tasks, resolve, selected_task
+from kinex_sim.catalog import preparation_tasks, resolve_many, selected_task
 from kinex_sim.storage import local_environment
 from .environment import activated, native_activated, overlay_command
 
@@ -43,13 +43,13 @@ def build_identity(root, config):
     for base in (root / "ros2", root / "simulators" / config["name"]):
         files += [(base, p) for p in base.rglob("*") if p.name in
                   ("setup.py", "setup.cfg", "package.xml", "CMakeLists.txt")
-                  or p.suffix in (".msg", ".srv")
+                  or p.suffix in (".msg", ".srv", ".action")
                   or (p.parent.name == "launch" and p.suffix == ".py")]
     digest = hashlib.sha256()
     for base, path in sorted(files):
         digest.update(str(path.relative_to(base)).encode())
         digest.update(lock_identity(path) if path.name == "pixi.lock" else path.read_bytes())
-    return {"schema": 4, "package": config["ros_package"], "build_hash": digest.hexdigest()}
+    return {"schema": 5, "package": config["ros_package"], "build_hash": digest.hexdigest()}
 
 
 def native(config):
@@ -64,11 +64,7 @@ def environment_interpreter(python, env):
 
 
 def doctor(selection, *, project=None, task=None, all_tasks=False):
-    if all_tasks:
-        root, config, selected = preparation_tasks(selection, project, task)
-    else:
-        root, config, entry = resolve(selection, project, task)
-        selected = [entry]
+    root, config, selected = resolve_many(selection, task, project, all_tasks=all_tasks)
     issues = []
     source = root / config["source"]
     try:
@@ -97,23 +93,20 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
     except (OSError, ValueError, KeyError):
         issues.append("ROS build is missing")
     try:
-        python, env = activated(root, config)
-        command = [python, "-m", "kinex_sim.provisioning.check", config["name"]]
-        for entry in selected:
-            command += ["--task", selected_task(config, entry)]
-        command = overlay_command(root, config, command)
-        result = subprocess.run(command, env=env, cwd=root, capture_output=True, text=True, timeout=30)
-        if result.returncode:
-            issues.append((result.stderr or result.stdout).strip()[-1500:])
-        if config.get("native_environment"):
-            native_python, native_env = native_activated(root, config)
-            command = [native_python, "-m", "kinex_sim.provisioning.check", config["name"], "--native"]
-            for entry in selected:
-                command += ["--task", selected_task(config, entry)]
-            result = subprocess.run(command, env=native_env, cwd=root, capture_output=True, text=True,
-                                    timeout=120)
+        def check(command, environment, timeout):
+            result = subprocess.run(command, env=environment, cwd=root, capture_output=True,
+                                    text=True, timeout=timeout)
             if result.returncode:
                 issues.append((result.stderr or result.stdout).strip()[-1500:])
+
+        args = ["-m", "kinex_sim.provisioning.check", config["name"]]
+        for entry in selected:
+            args.extend(["--task", selected_task(config, entry)])
+        python, env = activated(root, config)
+        check(overlay_command(root, config, [python, *args]), env, 30)
+        if config.get("native_environment"):
+            native_python, native_env = native_activated(root, config)
+            check([native_python, *args, "--native"], native_env, 120)
         marker = json.loads((workspace / "interpreter.json").read_text())
         if marker != environment_interpreter(python, env):
             issues.append("Build interpreter differs from the simulator environment")

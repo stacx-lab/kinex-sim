@@ -1,14 +1,9 @@
 """Selected-package builds and Python-environment isolation."""
-import importlib.util
-from pathlib import Path
 import sys
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "workspace", Path(__file__).resolve().parents[2] / "src/kinex_sim/provisioning/workspace.py")
-workspace = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(workspace)
+from kinex_sim.provisioning import workspace
 
 
 def test_build_selects_one_simulator_and_kinex_sims_own_interfaces(tmp_path, monkeypatch):
@@ -32,20 +27,14 @@ def test_build_selects_one_simulator_and_kinex_sims_own_interfaces(tmp_path, mon
     assert (tmp_path / ".workspaces/fake/interpreter.json").is_file()
 
 
-def test_the_launch_files_forward_every_world_node_parameter():
-    import ast
+def test_launch_values_keep_the_declared_world_parameter_types():
+    from kinex_sim_runtime.parameters import DEFAULTS, launch_value
 
-    def literal(path, name):
-        """The dict or tuple literal assigned to `name` anywhere in the file; a dict's keys."""
-        for node in ast.walk(ast.parse((root / path).read_text())):
-            if isinstance(node, ast.Assign) and any(getattr(t, "id", None) == name for t in node.targets):
-                value = node.value
-                return {key.value for key in value.keys} if isinstance(value, ast.Dict) else {
-                    item.value for item in value.elts}
-        raise AssertionError(f"{name} not in {path}")
-    root = Path(__file__).resolve().parents[2]
-    package = "ros2/kinex_sim_runtime"
-    # Launch never sets randomize; every other parameter of the world node must reach it, max_steps included.
-    parameters = literal(f"{package}/kinex_sim_runtime/sim_node.py", "defaults") - {"randomize"}
-    assert literal(f"{package}/launch/sim.launch.py", "TYPES") == parameters
-    assert literal(f"{package}/launch/demo.launch.py", "WORLD") == parameters
+    for name, value in DEFAULTS.items():
+        converted = launch_value(name, str(value))
+        assert type(converted) is type(value) and converted == value
+    assert launch_value("task", "001") == "001"
+    assert launch_value("early_stop", "TRUE") is True
+    assert launch_value("early_stop", "false") is False
+    with pytest.raises(KeyError):
+        launch_value("early_stop", "yes")

@@ -15,7 +15,7 @@ from libero_adapter.assets import configure, task_files
 def test_catalog_task_loads_and_steps(task):
     sim = LiberoSim(cameras=())
     try:
-        sim.reset(task, seed=17, randomize=False)
+        sim.load(task, 17)
         assert sim.description['instruction']
         # Without a launch's step limit the episode has none; the catalog's is upstream's evaluation horizon,
         # libero/configs/eval/default.yaml.
@@ -30,29 +30,26 @@ def test_catalog_task_loads_and_steps(task):
         sim.close()
 
 
-def test_reset_determinism_failure_and_budget(monkeypatch):
-    sim = LiberoSim(cameras=(), max_steps=2)
+def test_a_seed_repeats_its_episode_which_ends_at_its_step_limit():
+    sim, again = LiberoSim(cameras=(), max_steps=2), LiberoSim(cameras=())
     try:
-        sim.reset(sim.default_task, 19)
-        initial = sim.data.qpos.copy()
-        sim.step(sim.state()[0])
-        sim.reset(sim.default_task, 19)
-        np.testing.assert_array_equal(initial, sim.data.qpos)
-        previous, timestamp = sim.env, sim.time_s
-        with monkeypatch.context() as patch:
-            patch.setattr(LiberoSim, '_index', lambda _: (_ for _ in ()).throw(ValueError('failure')))
-            with pytest.raises(ValueError, match='failure'):
-                sim.reset(sim.default_task, 20)
-        assert sim.env is previous and sim.time_s == timestamp
-        np.testing.assert_array_equal(initial, sim.data.qpos)
+        for each in (sim, again):
+            each.load(each.default_task, 19)
+        np.testing.assert_array_equal(sim.data.qpos, again.data.qpos)
         for _ in range(2):
             sim.step(sim.state()[0])
         assert sim.done and sim.steps == 2 and sim.time_s == pytest.approx(.1)
         with pytest.raises(RuntimeError, match='done'):
             sim.step(sim.state()[0])
-        sim.reset(sim.default_task, 18, False)
-        assert not sim.done
-        sim.early_stop = True
+    finally:
+        sim.close()
+        again.close()
+
+
+def test_early_stop_ends_at_success(monkeypatch):
+    sim = LiberoSim(cameras=(), early_stop=True)
+    try:
+        sim.load(sim.default_task, 18)
         monkeypatch.setattr(sim.env, '_check_success', lambda: True)  # upstream's done is the BDDL goal
         sim.step(sim.state()[0])
         assert sim.done and sim.success
@@ -60,11 +57,11 @@ def test_reset_determinism_failure_and_budget(monkeypatch):
         sim.close()
 
 
-def test_rendering_calibration_and_failed_capture_preserve_world(monkeypatch):
+def test_rendering_is_calibrated_and_preserves_the_world():
     sim = LiberoSim()
     sim.configure_spectators()
     try:
-        sim.reset(sim.default_task, 0, False)
+        sim.load(sim.default_task, 0)
         state = sim.data.qpos.copy(), sim.data.qvel.copy(), sim.data.time
         images = {c: sim.render(c) for c in sim.cameras}
         vis = sim.model.vis.global_.offwidth, sim.model.vis.global_.offheight
@@ -82,20 +79,6 @@ def test_rendering_calibration_and_failed_capture_preserve_world(monkeypatch):
                 np.testing.assert_array_equal(images[camera], sim.render(camera))
                 pos, quat = sim.camera_pose(camera)
                 assert np.isfinite(pos).all() and np.linalg.norm(quat) == pytest.approx(1.)
-        from kinex_sim.core.mujoco_rendering import SpectatorRenderer
-        old = sim.env
-        with monkeypatch.context() as patch:
-            def fail(*_):
-                raise RuntimeError('capture failure')
-            patch.setattr(SpectatorRenderer, 'capture', fail)
-            with pytest.raises(RuntimeError, match='capture failure'):
-                sim.reset(sim.default_task, 1)
-        assert sim.env is old
-        np.testing.assert_array_equal(images['agentview'], sim.render('agentview'))
-        assert sim.render_spectators()['wrist'].shape == (720, 960, 3)
-        sim.reset(sim.default_task, 0, False)
-        for camera in sim.cameras:
-            np.testing.assert_array_equal(images[camera], sim.render(camera))
     finally:
         sim.close()
 
@@ -148,7 +131,7 @@ def native_joint_step(native, target, gripper):
 def test_native_joint_rollout_parity_and_gripper_steering():
     sim, native = LiberoSim(cameras=()), None
     try:
-        sim.reset(sim.default_task, 7, False)
+        sim.load(sim.default_task, 7)
         native = reference_world(7)
         def equal():
             np.testing.assert_allclose(sim.data.qpos, native.sim.data.qpos, atol=1e-12, rtol=0)
@@ -186,7 +169,7 @@ def test_osc_initialization_and_rollout_match_upstream_osc_pose():
     steps that delta, the clip included; the targets come from MuJoCo, not from the backend's frames."""
     sim, native = LiberoSim(cameras=(), configuration='osc'), None
     try:
-        sim.reset(sim.default_task, 7, False)
+        sim.load(sim.default_task, 7)
         native = reference_world(7, 'OSC_POSE')
 
         def equal(atol):
@@ -218,7 +201,7 @@ def test_osc_initialization_and_rollout_match_upstream_osc_pose():
 def test_osc_tracks_flange_poses_and_idles_as_upstream():
     sim = LiberoSim(cameras=(), configuration='osc')
     try:
-        sim.reset(sim.default_task, 0, False)
+        sim.load(sim.default_task, 0)
         assert [group.tip for group in sim.layout.groups] == ['flange', None]
         assert [(device.name, device.kind) for device in sim.devices] == [('arm', 'joint'), ('gripper', 'gripper')]
         robot = sim.robot
@@ -250,7 +233,7 @@ def test_osc_tracks_flange_poses_and_idles_as_upstream():
 def test_visual_move_tracks_absolute_grip_center_and_repeated_goal():
     sim = LiberoSim(cameras=(), configuration='visual')
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         action = sim.state()[0]
         start = sim.tip_pose('arm')
         assert sim.layout.groups[0].tip == 'tcp'
@@ -286,7 +269,7 @@ def test_visual_move_tracks_absolute_grip_center_and_repeated_goal():
 def test_visual_move_retargets_and_holds_on_stop_or_stall():
     sim = LiberoSim(cameras=(), configuration='visual')
     try:
-        sim.reset(sim.default_task, 0)
+        sim.load(sim.default_task, 0)
         origin = sim.tip_pose('arm')[:3]
         target = {'position_m': (origin + [0, .2, 0]).tolist()}
         sim.start('arm/move', target)
@@ -318,7 +301,7 @@ def test_visual_move_retargets_and_holds_on_stop_or_stall():
 def test_visual_rejects_invalid_goals_without_stepping():
     sim = LiberoSim(cameras=(), configuration='visual')
     try:
-        sim.reset(sim.default_task, 1)
+        sim.load(sim.default_task, 1)
         for goal in ({}, {'pose': [0.] * 7}, {'delta_m': [.02, 0, 0]}, {'position_m': [0, 0]},
                      {'position_m': [np.inf, 0, 0]}, {'position_m': [0, np.nan, 0]},
                      {'position_m': [True, 0, 0]}, {'position_m': [0, 0, 0], 'rotvec_rad': [0, 0, 0]},

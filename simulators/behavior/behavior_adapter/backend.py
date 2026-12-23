@@ -9,19 +9,19 @@ import secrets
 import numpy as np
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core.devices import spectator_views
+from kinex_sim.core import Backend
+from kinex_sim.core.gpu import values
 from kinex_sim.project import project_root
 from .assets import check_task
-from .environment import Episode, boot, rotation, values
+from .environment import Episode, boot, rotation
 from .configurations.basic.configuration import Devices
 
 OVERVIEW_FOV_Y = 65.
-# Spectators cut to a new pose at a reset; these renders settle the renderer's temporal history there.
+# Renders that settle the spectators' temporal history where the episode starts.
 CUT_RENDERS = 16
 # Overview spectators keep these bearings from the robot's heading (radians counterclockwise).
 OVERVIEWS = {"front_left": np.pi / 4, "rear_left": 3 * np.pi / 4}
 FOLLOW_S = 1.  # the overviews turn after the robot this slowly, so gait sway does not shake them
-FOLLOW_GAP_S = .25  # after a longer pause in the overviews, as after a cut, they face the heading
 WALL_MARGIN = .2  # an overview stays this far (m) in front of what it would otherwise stand behind
 # RoboEnv's BEHAVIOR overview: 2.6 m out horizontally from the base, the eye 2.4 m and the point it looks at 0.9 m
 # above the base's height at the episode start.
@@ -38,9 +38,11 @@ def inside(offset, contains, step):
     return 1.
 
 
-class R1ProSim(Devices):
+class R1ProSim(Devices, Backend):
     default_task = "turning_on_radio"
     period = 1 / 30  # the evaluator's action frequency (eval_utils.generate_basic_environment_config)
+    # Overviews that follow the base, and the head camera's view; only the selected ones get render products.
+    SPECTATORS = (*((name, "base") for name in OVERVIEWS), ("head", "head_camera"))
 
     def __init__(self, *, max_steps=None, early_stop=False):
         from .configurations.basic.r1pro import R1Pro
@@ -49,57 +51,37 @@ class R1ProSim(Devices):
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.episode = self.task = None
-        self.spectators, self._spectators, self._frames = (), {}, {}
-
-    def configure_spectators(self, width=960, height=720, views=None):
-        # Overviews that follow the base, and the head camera's view; only the selected ones get render products.
-        self.spectators = spectator_views((*((name, "base") for name in OVERVIEWS), ("head", "head_camera")),
-                                          width, height, views)
+        self._spectators, self._frames, self._followed = {}, {}, None
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """Load public test instance seed % 20; randomize has no effect.
-
-        Isaac hosts one environment per process, so a reset reloads the live one. A failure
-        after the reload starts leaves the episode done until a reset succeeds.
-        """
+    def load(self, task, seed):
+        """Public test instance seed % 20."""
         native = resolve("behavior", task=task)[2]["native_task"]
         check_task(project_root() / ".runtime/behavior", native)
-        if self.episode is not None and native != self.task:
-            raise ValueError("a BEHAVIOR worker serves one task; start another run for another task")
-        if self.episode is None:
-            boot()
-            self.task = native
-            # Upstream's Timeout checks the step count before counting the step, so the evaluator's episode
-            # truncates on the step after its limit: a step limit of N is a Timeout of N - 1.
-            self.episode = Episode(native, self.r1pro, self.max_steps - 1 if self.max_steps else None)
-            self.layout = self.r1pro.layout(self.episode.robot)
-        self.done = True
-        self.episode.load(seed)
+        boot()
+        self.task, self.seed = native, seed
+        # Upstream's Timeout checks the step count before counting the step, so the evaluator's episode
+        # truncates on the step after its limit: a step limit of N is a Timeout of N - 1.
+        self.episode = Episode(native, self.r1pro, seed, self.max_steps - 1 if self.max_steps else None)
+        self.layout = self.r1pro.layout(self.episode.robot)
         self.initialization = {"instance": self.episode.instance}
         # The evaluator's TaskMetric takes the goal options' satisfaction here, once the instance has loaded and
         # before the policy acts: its partial credit counts only literals the episode newly satisfies.
         self.initial_goal_options = self.episode.env.task.get_goal_option_satisfaction(0)
-        self.episode.origin = self.episode.base_pose()
-        self.seed, self.steps, self.done = seed, 0, False
+        self.steps, self.done = 0, False
         # Upstream's evaluator gives its policy no text, only the task's id (eval_utils.TASK_NAMES_TO_INDICES): the
         # agent gets the task's name.
         self.description = {"instruction": native}
         self.success = bool(self.episode.env.task.success[0])
-        self.reward, self._frames, self._followed = float(self.success), {}, None
-        if self.spectators and not self._spectators:
-            self._open_spectators()
-        if self._spectators:
+        self.reward = float(self.success)
+        if self.spectators:
             import omnigibson as og
 
-            self._place(self._spectators)
+            self._open_spectators()
+            self._place()
             for _ in range(CUT_RENDERS):
                 og.sim.render()
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def step(self, action):
         if self.done:
@@ -108,8 +90,7 @@ class R1ProSim(Devices):
         self.steps, self._frames = self.steps + 1, {}
         self.reward = float(self.success)
         self.done = bool(self.max_steps and self.steps >= self.max_steps) or (self.early_stop and self.success)
-        if self._spectators:
-            self._place(self._spectators)  # where the next step renders them
+        self._place()  # where the next step renders them
 
     def measures(self):
         """The evaluator's partial credit, TaskMetric's q_score: 1 on success, else the best grounded goal
@@ -187,20 +168,19 @@ class R1ProSim(Devices):
         """The base's yaw, smoothed while the overviews stream."""
         frame = rotation(quaternion)
         yaw = np.arctan2(frame[1, 0], frame[0, 0])
-        if self._followed is not None and self.time_s - self._followed[0] <= FOLLOW_GAP_S:
+        if self._followed is not None:
             since, previous = self._followed
             turn = (yaw - previous + np.pi) % (2 * np.pi) - np.pi
             yaw = previous + turn * (1 - np.exp((since - self.time_s) / FOLLOW_S))
         self._followed = self.time_s, yaw
         return yaw
 
-    def _place(self, names):
+    def _place(self):
         import omnigibson as og
         from pxr import Gf
 
-        for name in names:
-            view, _, transform, _ = self._spectators[name]
-            matrix = self._overview(OVERVIEWS[name]) if view.source == "base" else self._camera_frame(view.source)
+        for view, _, transform, _ in self._spectators.values():
+            matrix = self._overview(OVERVIEWS[view.name]) if view.source == "base" else self._camera_frame(view.source)
             with og.sim.editing_usd():
                 transform.Set(Gf.Matrix4d(matrix.T.tolist()))
 

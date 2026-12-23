@@ -4,7 +4,6 @@ The pair toy's move steps an arm's tip 0.1 m a 0.1 s step from (0.5, -0.5) to th
 back there; a wall stops the tips at x = 1.2.
 """
 import math
-from types import SimpleNamespace
 
 import pytest
 
@@ -34,36 +33,31 @@ def start(runtime, arm, x=None, y=None):
     return end, commanded
 
 
-def wait(runtime, *ends, seconds=None, first=False, timeout=math.inf):
-    """Wait as a client does, by the world's waits, each of which a goal's end ends: for seconds of world time, or
-    without them until the goals with these ends have ended, all of them or with first the first, at most timeout.
-    The last reply, with whether each goal had ended as done and whether the timeout ended it, and how long it took."""
-    start, limit = runtime.time_s, timeout if seconds is None else seconds
+def wait(runtime, *ends, seconds=math.inf):
+    """A goal ending wakes a wait. Resume until all requested goals finish or the deadline arrives."""
+    deadline = runtime.time_s + seconds
     while True:
         replies = []
-        runtime.wait(max(0., start + limit - runtime.time_s), replies.append)
+        runtime.wait(deadline - runtime.time_s, replies.append)
         while not replies:
-            runtime.tick()
-        done = tuple(bool(end) for end in ends)
-        met = seconds is None and (any if first else all)(done)
-        late = runtime.time_s >= start + limit - 1e-9
-        if met or late or not replies[0].success:
-            return SimpleNamespace(**vars(replies[0]), done=done, timed_out=late and not met and seconds is None), \
-                runtime.time_s - start
+            assert runtime.tick()
+        reply, = replies
+        if not reply.success or reply.time_s >= deadline - 1e-9 or (ends and all(ends)):
+            return reply
 
 
 def test_a_goal_runs_in_the_backend_and_the_wait_for_it_ends_with_it():
     runtime, sim = world()
     end, commanded = start(runtime, "left", 1., -.5)
-    result, waited = wait(runtime, end)
-    assert result.success and result.done == (True,) and waited == pytest.approx(.5)
+    result = wait(runtime, end)
+    assert result.success and result.time_s == pytest.approx(.5)
     assert end == [REACHED] and commanded == pytest.approx([.6, .7, .8, .9, 1.]) and not runtime.goals
     assert sim.position[:2] == pytest.approx([1., -.5])
     assert runtime.commands.action(9.)[:2] == pytest.approx([1., -.5])  # the arm keeps the goal's last command
     again, _ = start(runtime, "left", 1., -.5)  # already there: no step
     assert again == [REACHED] and runtime.steps == 5
     refused, _ = start(runtime, "left", 1., 1.9)  # a goal the backend cannot finish ends where it gets
-    assert wait(runtime, refused)[1] == pytest.approx(1.6)
+    assert wait(runtime, refused).time_s - result.time_s == pytest.approx(1.6)
     assert refused == [aborted("the tip pose is beyond the 1.5 m reach")] and sim.position[1] == pytest.approx(1.1)
 
 
@@ -71,20 +65,20 @@ def test_a_wait_ends_at_its_timeout_and_leaves_its_goals_running():
     runtime, sim = world()
     left, _ = start(runtime, "left", .7, -.5)
     right, _ = start(runtime, "right", 1., -.5)
-    result, waited = wait(runtime, left, right, timeout=.3)
-    assert result.success and result.timed_out and result.done == (True, False) and waited == pytest.approx(.3)
+    result = wait(runtime, left, right, seconds=.3)
+    assert result.success and result.time_s == pytest.approx(.3)
     assert left == [REACHED] and not right
     runtime.end("right/move", "too slow")  # as a client cancels a goal it gives up on
     assert right == [aborted("too slow")]
-    result, _ = wait(runtime, seconds=.5)
-    assert not result.timed_out and sim.position[2] == pytest.approx(.8)  # it stays where the backend left it
+    assert wait(runtime, seconds=.5).success
+    assert sim.position[2] == pytest.approx(.8)  # it stays where the backend left it
 
 
 def test_a_goal_the_backend_ends_leaves_its_group_where_the_backend_puts_it():
     runtime, sim = world()
     end, _ = start(runtime, "left", 1.5, -.5)  # the wall stops the tip at x = 1.2
-    _, waited = wait(runtime, end)
-    assert end == [aborted("stalled")] and waited == pytest.approx(.8)
+    result = wait(runtime, end)
+    assert end == [aborted("stalled")] and result.time_s == pytest.approx(.8)
     assert runtime.commands.action(9.)[:2] == pytest.approx([1.2, -.5])
 
 
@@ -120,11 +114,10 @@ def test_a_newer_goal_a_stop_and_the_episodes_end_end_the_active_goal():
     wait(runtime, seconds=.1)
     runtime.hold("left")
     assert second == [aborted("stopped")] and sim.position[:2] == pytest.approx([.5, -.3])
-    result, _ = wait(runtime, second)  # finished already: no step
-    assert result.done == (True,) and runtime.steps == 2
+    assert wait(runtime, second).success and runtime.steps == 2  # finished already
     last, _ = start(runtime, "right", 1., -.5)
-    result, _ = wait(runtime, last)
-    assert result.done == (True,) and runtime.steps == 3  # the end finished the goal the wait was for
+    result = wait(runtime, last)
+    assert result.success and runtime.steps == 3  # the end finished the goal the wait was for
     assert result.message == f"ok; {ENDED}"
     assert last == [aborted(ENDED)]
     late, _ = start(runtime, "right", 1., -.5)
@@ -143,3 +136,30 @@ def test_rejected_goal_does_not_take_another_operations_group():
     assert not home and not sim.goals["left/move"]["commands"]
     wait(runtime, home)
     assert home == [REACHED]
+
+
+@pytest.mark.parametrize("limit, right_target", [(None, .6), (1, .6), (1, 1.)])
+def test_wait_sees_all_goals_and_the_episode_end_on_its_step(limit, right_target):
+    runtime, _ = world(max_steps=limit)
+    left, _ = start(runtime, "left", .6, -.5)
+    right, _ = start(runtime, "right", right_target, -.5)
+    replies = []
+    runtime.wait(math.inf, lambda result: replies.append((result, left.copy(), right.copy())))
+    assert runtime.tick()
+    (result, left_at_reply, right_at_reply), = replies
+    assert result.success and result.time_s == pytest.approx(.1)
+    assert result.message == (f"ok; {ENDED}" if limit else "ok")
+    assert left_at_reply == [REACHED]
+    assert right_at_reply == [REACHED if right_target == .6 else aborted(ENDED)]
+    assert not runtime.finished
+
+
+def test_goal_cancellation_between_steps_ends_the_wait_immediately():
+    runtime, _ = world()
+    left, _ = start(runtime, "left", 1., -.5)
+    replies = []
+    runtime.wait(math.inf, replies.append)
+    runtime.end("left/move", "canceled")
+    assert left == [aborted("canceled")]
+    result, = replies
+    assert result.success and result.time_s == 0. and not runtime.tick()

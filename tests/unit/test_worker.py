@@ -7,18 +7,14 @@ import numpy as np
 import pytest
 
 from kinex_sim.core import ActionLayout, CommandGroup
-from kinex_sim.core.worker import WorkerBackend, WorkerError, decode, encode
+from kinex_sim.core.worker import WorkerBackend, WorkerError, WorkerLost, decode, encode
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-class ToyWorker(WorkerBackend):
-    target = "tests.toy_backend:ToyBackend"
-
-
-def worker(**kwargs):
-    env = dict(os.environ, PYTHONPATH=str(ROOT))
-    return ToyWorker(python=sys.executable, env=env, **kwargs)
+def worker(backend="ToyBackend", **options):
+    toy = type("ToyWorker", (WorkerBackend,), {"target": f"tests.toy_backend:{backend}"})
+    return toy(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)), **options)
 
 
 def test_round_trip_keeps_layout_state_and_errors():
@@ -34,96 +30,82 @@ def test_round_trip_keeps_layout_state_and_errors():
         np.testing.assert_array_equal(positions, [.5, -.25, 1.])
         assert positions.flags.writeable and velocities.shape == (3,)
         assert sim.steps == 1 and sim.time_s == pytest.approx(.1) and not sim.done
-        with pytest.raises(ValueError, match="unknown task"):
-            sim.reset("missing", 1, False)
-        assert sim.task == "toy" and sim.steps == 1
         sim.step(np.zeros(3))
         assert sim.done
-        sim.max_steps = None
-        sim.reset("toy", 3, False)
-        assert sim.max_steps is None and sim.seed == 3 and not sim.done
-        assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the reset's, proxied again
-        with pytest.raises(WorkerError, match="AttributeError"):
-            sim.native("missing_method")
+        with pytest.raises(AttributeError):
+            sim.missing_method
     finally:
         sim.close()
     assert sim._process.returncode == 0
-    with pytest.raises(WorkerError, match="closed"):
-        sim.state()
 
 
 def test_a_configuration_reaches_the_native_backend():
-    class DepthWorker(WorkerBackend):
-        target = "tests.toy_backend:DepthToy"
     for options, kind in (({}, "rgb"), ({"configuration": "depth"}, "rgbd")):
-        sim = DepthWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)), **options)
+        sim = worker("DepthToy", **options)
         try:
             assert [device.kind for device in sim.devices if device.name == "camera"] == [kind]
         finally:
             sim.close()
 
 
-def test_scene_options_reach_the_native_reset():
-    class SceneWorker(WorkerBackend):
-        target = "tests.toy_backend:SceneToy"
-    sim = SceneWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)))
+def test_loads_with_scene_options_and_backend_methods_reach_the_worker():
+    sim = worker("SceneToy")
     try:
-        sim.reset("toy", 3, False, layout=4)
-        assert sim.seed == 3 and sim.native("measures") == {"layout": 4}
+        with pytest.raises(ValueError, match="unknown task"):
+            sim.load("missing", 3)
         with pytest.raises(WorkerError, match="TypeError"):
-            sim.reset("toy", 3, False, style=2)  # a keyword the backend does not declare
-        assert sim.native("measures") == {"layout": 4}
+            sim.load("toy", 3, style=2)  # a keyword the backend does not declare
+        sim.load("toy", 3, layout=4)
+        assert sim.seed == 3 and sim.measures() == {"layout": 4}
+        assert sim.description == {"instruction": "Move the toy's axes (toy, seed 3)."}  # the load's
     finally:
         sim.close()
 
 
 def test_a_backends_camera_rate_reaches_the_proxy():
-    from kinex_sim.core.devices import camera_rate
-
-    class SlowCameraWorker(WorkerBackend):
-        target = "tests.toy_backend:SlowCameraToy"
-    slow = SlowCameraWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)))
-    plain = worker()
+    slow, plain = worker("SlowCameraToy"), worker()
     try:
-        assert camera_rate(slow) == 2. and camera_rate(plain) == 30.
+        assert slow.camera_rate_hz == 2. and plain.camera_rate_hz == 30.
     finally:
         slow.close()
         plain.close()
 
 
-def test_a_call_interrupted_awaiting_its_reply_keeps_calls_and_replies_paired():
-    """A stop's KeyboardInterrupt lands while the world awaits a step, and the worker completes the step anyway."""
-    sim = worker()
+def test_trajectory_rates_reach_a_worker_that_requests_them():
+    sim = worker("FollowingToy")
     try:
-        connection = sim._connection
-
-        class Interrupted:
-            def send(self, data):
-                connection.send(data)
-
-            def recv(self):
-                sim._connection = connection
-                raise KeyboardInterrupt
-        sim._connection = Interrupted()
-        with pytest.raises(KeyboardInterrupt):
-            sim.step(np.array([.5, -.25, 1.]))
-        positions, _ = sim.state()  # its own reply, not the step's
-        np.testing.assert_array_equal(positions, [.5, -.25, 1.])
+        assert sim.follows_trajectories
+        sim.step(np.zeros(3), rates={"axes": np.array([.1, .2])})
         assert sim.steps == 1
     finally:
         sim.close()
-    assert sim._process.returncode == 0
+
+
+def test_an_interrupted_call_ends_the_worker():
+    """Part of the reply may have been read, so no later call could find its own."""
+    sim = worker()
+
+    class Interrupted:
+        send, close = sim._connection.send, sim._connection.close
+
+        def recv(self):
+            raise KeyboardInterrupt
+    sim._connection = Interrupted()
+    with pytest.raises(KeyboardInterrupt):
+        sim.step(np.array([.5, -.25, 1.]))
+    assert sim._process.returncode is not None  # killed, unless it left first
+    with pytest.raises(WorkerLost, match="closed"):
+        sim.state()
 
 
 def test_worker_death_is_reported():
     sim = worker()
-    try:
-        sim._process.kill()
-        sim._process.wait()
-        with pytest.raises(WorkerError, match="exited"):
-            sim.state()
-    finally:
-        sim.close()
+    sim._process.kill()
+    sim._process.wait()
+    with pytest.raises(WorkerLost, match=r"exited \(exit -9\)"):
+        sim.state()
+    with pytest.raises(WorkerLost, match=r"closed \(exit -9\)"):
+        sim.state()
 
 
 def test_encoding_is_numpy_version_neutral():
@@ -164,11 +146,8 @@ def test_worker_dies_with_its_proxy_process():
     raise AssertionError("worker outlived its proxy process")
 
 
-def test_action_reports_cross_the_worker_boundary_and_reset_clears_them():
-    class PairWorker(WorkerBackend):
-        target = "tests.toy_backend:PairPoseToy"
-
-    sim = PairWorker(python=sys.executable, env=dict(os.environ, PYTHONPATH=str(ROOT)))
+def test_action_reports_cross_the_worker_boundary():
+    sim = worker("PairPoseToy")
     try:
         sim.start("left/move", {"x": .7, "y": -.5})
         assert sim.goals["left/move"]["feedback"]["x"] == pytest.approx(.6)
@@ -177,8 +156,5 @@ def test_action_reports_cross_the_worker_boundary_and_reset_clears_them():
         report = sim.goals["left/move"]
         assert report["status"] == "aborted" and report["result"]["message"] == "canceled"
         assert report["commands"]["left"] == pytest.approx([.6, -.5])
-        sim.start("right/move", {"x": 1., "y": -.5})
-        sim.reset("toy", 1, False)
-        assert sim.goals == {}
     finally:
         sim.close()

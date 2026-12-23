@@ -1,6 +1,6 @@
 """BiDex-100 on dual Franka FR3v2 or Astribot S1 arms with Sharpa hands; no ROS dependencies.
 
-A reset replays one episode of upstream's leaderboard evaluator (bidex/eval/run_leaderboard_eval.py
+A load replays one episode of upstream's leaderboard evaluator (bidex/eval/run_leaderboard_eval.py
 and vector_rollout.py:_start_next_episode): the ID task with a recorded working pose from the
 evaluation H5, or the __ood task with its scene, layout, distractors, object scales and camera
 extrinsics, then a 1 s settle with the robot pinned. Every control step (25 Hz) passes the 58 joint
@@ -14,17 +14,14 @@ from pathlib import Path
 
 os.environ.setdefault("MUJOCO_GL", "egl")
 
-
 from kinex_sim.catalog import resolve
-from kinex_sim.core.devices import spectator_views
-from kinex_sim.core.mujoco_rendering import refresh
+from kinex_sim.core.mujoco_rendering import MujocoBackend, SpectatorRenderer, refresh
 from kinex_sim.project import project_root
 from .assets import check_task
 from .episodes import CAMERAS, episode
 from .configurations.basic.configuration import Devices
 
 OBJECT_OFFSET_M = 0.05  # run_leaderboard_eval's --ood-object-offset default
-SPECTATORS = (("third_person", "head"), ("left_wrist", "left_wrist"), ("right_wrist", "right_wrist"))
 
 
 def instruction(task):
@@ -34,38 +31,22 @@ def instruction(task):
     return " ".join(segment["text"] for segment in schedule) if schedule else task.language
 
 
-class BiDexSim(Devices):
+class BiDexSim(Devices, MujocoBackend):
+    """BiDex ends no episode at a failure, so stop stays None: done with success names a success."""
     default_task = "Generalization/put_apple_in_white_bowl"
-    period = 1 / 25  # BiDexEnv's control_freq_hz; a reset reads the episode's own
+    period = 1 / 25  # BiDexEnv's control_freq_hz; a load reads the episode's own
+    SPECTATORS = (("third_person", "head"), ("left_wrist", "left_wrist"), ("right_wrist", "right_wrist"))
 
     def __init__(self, *, max_steps=None, early_stop=False):
         self.max_steps = max_steps
         self.early_stop = early_stop
-        self.stop = None  # BiDex ends no episode at a failure; done with success names a success
         self.cameras = tuple(CAMERAS.values())
         self.env = self._loaded = self._spectator = None
-        self.spectators = ()
 
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
-
-    def reset(self, task, seed, randomize=True):
-        """The seeded evaluator episode; randomize has no effect."""
+    def load(self, task, seed):
+        """The seeded evaluator episode."""
         native = resolve("bidex", task=task)[2]["native_task"]
         check_task(project_root() / ".runtime/bidex", native)
-        candidate = BiDexSim(max_steps=self.max_steps, early_stop=self.early_stop)
-        candidate.spectators = self.spectators
-        try:
-            candidate._initialize(native, seed)
-            if hasattr(self, "layout") and candidate.layout != self.layout:
-                raise ValueError("reset cannot change the action layout")
-        except BaseException:
-            candidate.close()
-            raise
-        self.close()
-        self.__dict__.update(candidate.__dict__)
-
-    def _initialize(self, native, seed):
         from bidex import BiDexEnv
         from bidex.eval import ood, run_leaderboard_eval as evaluator
         from bidex.eval.scoring import subtask_weights_from_task
@@ -101,16 +82,10 @@ class BiDexSim(Devices):
         if env.renderer is None:
             raise RuntimeError("BiDex-100 cannot render its cameras")
         if self.spectators:
-            from kinex_sim.core.mujoco_rendering import SpectatorRenderer
             self._spectator = SpectatorRenderer(env.model, env.data, self.spectators,
                                                 options=env._scene_option)
-            self._spectator.capture()
         self.steps, self.done, self.success, self.reward = 0, False, False, 0.
         self.description = {"instruction": instruction(self._loaded)}
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def step(self, action):
         if self.done:
@@ -128,12 +103,6 @@ class BiDexSim(Devices):
         from bidex.eval.scoring import episode_score
         return {"score": episode_score(self.env._subtask_tracker.status()["subtasks"],
                                        self._weights)["score"], **self._episode}
-
-    def render_spectators(self):
-        return self._spectator.capture()
-
-    def spectator_intrinsics(self, name):
-        return self._spectator.intrinsics(name)
 
     def close(self):
         if self._spectator is not None:

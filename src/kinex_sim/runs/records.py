@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import time
 
+from .processes import STOP_S
+
 SCHEMA = "kinex-sim/run/1"
 
 
@@ -71,7 +73,7 @@ def on_domain(root, domain):
     raise ValueError(f"No live run on ROS domain {domain}; launch one first")
 
 
-def wait_stopped(path, timeout=45.):
+def wait_stopped(path, timeout=3 * STOP_S):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         record = read(path)

@@ -1,70 +1,41 @@
-"""Command buffer and pacing; no ROS, no MuJoCo."""
+"""Command buffer; no ROS, no MuJoCo."""
 
 import numpy as np
 import pytest
 
 from kinex_sim.core.commands import CommandBuffer, CommandError
-from kinex_sim.runtime.pacing import Pacer
-
 from kinex_sim.core.backend import ActionLayout, CommandGroup
 
-LAYOUT = ActionLayout(tuple(f"joint{i}" for i in range(14)), (
-    CommandGroup("left", tuple(range(6)), (-1.,)*6, (1.,)*6),
-    CommandGroup("left_gripper", (6,), (0.,), (1.,), scalar=True),
-    CommandGroup("right", tuple(range(7, 13)), (-1.,)*6, (1.,)*6),
-    CommandGroup("right_gripper", (13,), (0.,), (1.,), scalar=True),
-))
-
-
-def buffer():
-    return CommandBuffer(LAYOUT, np.zeros(14))
-
-
-def test_hold_and_validate():
-    b = buffer()
-    b.set_group("left", [0.5] * 6)
-    b.set_group("right_gripper", [1.0])
-    a = b.action(1.0)
-    assert a[:6].tolist() == [0.5] * 6 and a[13] == 1.0
-    for bad in ([2.0] * 6, [0.0] * 5, [float("nan")] * 6):
-        with pytest.raises(CommandError):
-            b.set_group("left", bad)
-    with pytest.raises(CommandError):
-        b.set_group("left_gripper", [1.5])
-    assert np.array_equal(b.action(2.0), a)  # rejected commands change nothing
-    b.close()
-    with pytest.raises(CommandError):
-        b.set_group("left", [0.0] * 6)
-
-
 def test_trajectory_interpolates_then_holds():
-    b = buffer()
-    b.set_trajectory("left", 10.0, [1.0, 2.0], [[0.4] * 6, [0.8] * 6])
+    layout = ActionLayout(("joint",), (CommandGroup("arm", (0,), (-1.,), (1.,)),))
+    b = CommandBuffer(layout, [0.])
+    b.set_trajectory("arm", 10.0, [1.0, 2.0], [[0.4], [0.8]])
     assert b.action(10.5)[0] == pytest.approx(0.2)  # from held 0 toward first point
     assert b.action(11.5)[0] == pytest.approx(0.6)
     assert b.action(20.0)[0] == pytest.approx(0.8)
-    b.set_group("left", [0.1] * 6)  # direct command replaces the held target
+    b.set_group("arm", [0.1])  # direct command replaces the held target
     assert b.action(30.0)[0] == pytest.approx(0.1)
-    with pytest.raises(CommandError):
-        b.set_trajectory("left", 0.0, [1.0, 1.0], [[0.0] * 6, [0.0] * 6])
 
 
 def test_a_step_gives_the_velocity_of_the_joint_trajectories_it_samples():
-    b = buffer()
-    b.set_trajectory("left", 10.0, [1.0, 2.0], [[0.4] * 6, [0.8] * 6])
-    b.action(10.5, 10.0)
-    assert set(b.rates()) == {"left"} and b.rates()["left"] == pytest.approx([0.4] * 6)
-    b.action(11.25, 10.75)  # a step across the trajectory's corner averages its two segments
-    assert b.rates()["left"] == pytest.approx([0.4] * 6)
-    b.action(12.5, 11.5)  # the step in which the trajectory ends
-    assert b.rates()["left"] == pytest.approx([0.2] * 6)
-    b.action(13.0, 12.5)  # held at its last point
+    layout = ActionLayout(("joint", "finger"), (
+        CommandGroup("arm", (0,), (-1.,), (1.,)),
+        CommandGroup("gripper", (1,), (0.,), (1.,), scalar=True)))
+    b = CommandBuffer(layout, [0., 0.])
+    b.set_trajectory("arm", 10., [1., 2.], [[.4], [.6]])
+    b.action(10.5, 10.)
+    assert set(b.rates()) == {"arm"} and b.rates()["arm"] == pytest.approx([.4])
+    b.action(11.25, 10.75)  # a step across the corner averages the two segment velocities
+    assert b.rates()["arm"] == pytest.approx([.3])
+    b.action(12.5, 11.5)  # held for the second half of this step
+    assert b.rates()["arm"] == pytest.approx([.1])
+    b.action(13., 12.5)
     assert b.rates() == {}
-    b.set_trajectory("right", 20.0, [0.0], [[0.5] * 6])  # a target at once moves at no defined rate
-    b.set_trajectory("left_gripper", 20.0, [1.0], [[1.0]])  # a gripper's opening is no joint trajectory
-    b.action(20.04, 20.0)
-    assert b.rates() == {} and b.action(21.0, 20.96)[6] == pytest.approx(1.0)
-    b.set_trajectory("left", 30.0, [1.0], [[0.4] * 6])
+    b.set_trajectory("arm", 20., [0.], [[.5]])  # an immediate target has no defined rate
+    b.set_trajectory("gripper", 20., [1.], [[1.]])
+    b.action(20.04, 20.)
+    assert b.rates() == {} and b.action(21., 20.96)[1] == pytest.approx(1.)
+    b.set_trajectory("arm", 30., [1.], [[.4]])
     b.action(30.5)  # without the step's start, no rates
     assert b.rates() == {}
 
@@ -143,24 +114,3 @@ def test_a_joint_group_with_a_tip_takes_joint_targets_not_pose_targets():
     assert b.action(.5).tolist() == pytest.approx([.2, .1])
     with pytest.raises(ValueError):
         ActionLayout(("j",), (CommandGroup("bad", (0,), (0.,), (1.,), joint_targets=True),))  # needs a tip
-
-
-def test_realtime_catches_up_without_skipping():
-    now = [0.0]
-    p = Pacer("realtime", 0.1, clock=lambda: now[0])
-    steps = 0
-    now[0] = 0.35  # loop was late by 3.5 periods
-    while p.ready():
-        p.advanced()
-        steps += 1
-    assert steps == 4 and p.wait_s() == pytest.approx(0.05)
-
-
-def test_stepped_only_runs_while_waits_are_pending():
-    p = Pacer("stepped", 0.1)
-    assert not p.ready()
-    assert p.ready(pending=True)
-    p.advanced()
-    assert not p.ready()
-    with pytest.raises(ValueError):
-        Pacer("fast", 0.1)

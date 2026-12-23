@@ -19,10 +19,9 @@ def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig_clean_and_hard()
                                   max_steps=task["max_steps"] * 3 // 2)
         assert (task["robot"], task["embodiment"], task["task_config"]) == (
             "robotwin/robotwin-aloha-agilex", "aloha-agilex", "demo_clean")
-        assert resolve(task["id"])[2] == task and resolve(randomized["id"])[2] == randomized
-        # Native names keep selecting Clean.
-        assert resolve("robotwin", task=task["native_task"])[2] == task
-    assert resolve("robotwin")[2]["id"] == "robotwin/handover-block-aloha-agilex"
+    default = resolve("robotwin")[2]
+    assert default["id"] == "robotwin/handover-block-aloha-agilex"
+    assert resolve("handover_block")[2] == resolve("robotwin", task="handover_block")[2] == default
 
 
 def test_launches_and_checks_name_the_catalog_task_where_native_tasks_repeat():
@@ -30,28 +29,48 @@ def test_launches_and_checks_name_the_catalog_task_where_native_tasks_repeat():
     _, _, config = simulator("robotwin")
     hard = resolve("robotwin/handover-block-aloha-agilex-hard")[2]
     assert selected_task(config, hard) == "handover-block-aloha-agilex-hard"
-    assert "task:=handover-block-aloha-agilex-hard" in launch_arguments(config, hard, {"execution_mode": "stepped"})
+    args = launch_arguments(config, hard, {"execution_mode": "stepped"}, configuration="goal")
+    assert {"task:=handover-block-aloha-agilex-hard", "configuration:=goal",
+            f"max_steps:={hard['max_steps']}"} <= set(args)
+    realtime = launch_arguments(config, hard, {"execution_mode": "realtime"})
+    assert not any(arg.startswith("max_steps:=") for arg in realtime)
     assert resolve("robotwin", task=selected_task(config, hard))[2] == hard
 
 
-def test_hard_tasks_need_the_background_textures(tmp_path):
-    runtime = tmp_path / "robotwin"
-    for path in ("assets/embodiments/aloha-agilex", "assets/objects", "envs"):
-        (runtime / path).mkdir(parents=True)
-    (runtime / "assets/embodiments/aloha-agilex/config.yml").write_text("{}")
-    (runtime / "envs/handover_block.py").write_text("")
-    (runtime / ".asset_tasks.json").write_text('{"handover_block": ["assets/embodiments", "assets/objects"]}')
-    assert assets.packs("handover-block-aloha-agilex")[1] == assets.ARCHIVES
-    assets.check_task(runtime, "handover-block-aloha-agilex")
+def test_a_mixed_batch_mounts_textures_only_for_hard_and_keeps_clean_independent(tmp_path, monkeypatch):
+    runtime, packs = tmp_path / "robotwin", tmp_path / "packs"
+    (runtime / "envs").mkdir(parents=True)
+    (runtime / "envs/handover_block.py").touch()
+    (packs / "embodiments/aloha-agilex").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex/config.yml").touch()
+    (packs / "objects").mkdir()
+    (packs / "background_texture").mkdir()
+    calls = []
+
+    def package(store, name):
+        calls.append(name)
+        return packs
+
+    monkeypatch.setattr(assets, "package", package)
+    store = AssetStore(tmp_path / "store")
+    prepare = assets.prepare_batch(runtime, store)
+    clean = "handover-block-aloha-agilex"
+    hard = clean + "-hard"
+    prepare(clean)
+    assert calls == list(assets.ARCHIVES)
     assets.check_task(runtime, "handover_block")
-    with pytest.raises(RuntimeError, match="--task handover-block-aloha-agilex-hard"):
-        assets.check_task(runtime, "handover-block-aloha-agilex-hard")
-    (runtime / "assets/background_texture").mkdir()
-    (runtime / ".asset_tasks.json").write_text(
-        '{"handover_block": ["assets/background_texture", "assets/embodiments", "assets/objects"]}')
-    assert assets.packs("handover-block-aloha-agilex-hard") == (
-        "handover_block", {**assets.ARCHIVES, **assets.BACKGROUND})
-    assets.check_task(runtime, "handover-block-aloha-agilex-hard")
+    with pytest.raises(RuntimeError, match="--task " + hard):
+        assets.check_task(runtime, hard)
+    prepare(hard)
+    prepare(clean)
+    prepare(hard)
+    assert calls == [*assets.ARCHIVES, "background_texture"]
+    assets.prepare(runtime, clean, store)  # a later Clean-only prepare must keep Hard ready
+    assets.check_task(runtime, hard)
+    (runtime / "assets/background_texture").unlink()
+    assets.check_task(runtime, clean)
+    with pytest.raises(RuntimeError, match="--task " + hard):
+        assets.check_task(runtime, hard)
 
 
 def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
@@ -66,7 +85,7 @@ def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
     (seed / "sub").mkdir(parents=True)
     (seed / "a.txt").write_text("alpha")
     (seed / "sub/b.bin").write_bytes(b"\x00\x02")
-    digest = assets._sha256(archive)
+    digest = assets.sha256(archive)
     verify = assets.verify_seed(archive, "pack", archive.stat().st_size, digest)
     store = AssetStore(tmp_path / "store")
     with pytest.raises(ValueError, match="differs"):
@@ -183,9 +202,9 @@ def test_expert_dry_run_builds_the_evaluated_scene(tmp_path, monkeypatch):
     monkeypatch.setattr(backend.importlib, "import_module", modules.__getitem__)
     monkeypatch.setattr(backend, "in_runtime", in_runtime)
     monkeypatch.setattr(backend, "task_args", lambda *a, **k: {"task_name": "handover_block"})
-    monkeypatch.setattr(backend, "native_seed", lambda *a: 100000)
+    monkeypatch.setattr(backend, "check_task", lambda root, spec: None)
     with pytest.raises(InterruptedError):
-        backend.RoboTwinSim()._initialize({"native_task": "handover_block"}, 0)
+        backend.RoboTwinSim().load("handover-block-aloha-agilex-hard", 0)
     assert [s["eval_mode"] for s in setups] == [True, True] and setups[0] == setups[1]
 
 
