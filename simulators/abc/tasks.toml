@@ -1,168 +1,202 @@
 # Task IDs mapped to names from the pinned ABC task catalog; every task runs on the
 # abc/abc-yam rig (arm mounts unified at z=0.76 by patches/abc/0003).
-# No max_steps: upstream's environment has no step limit (abc_sim.make_env without max_episode_steps).
+# max_steps: a stepped episode's step limit, the horizon of upstream's evaluator (abc_minimal/config.py: SimEvalConfig's
+# num_chunks * execute_chunk_dim).
 
 [[tasks]]
 id = "abc/throw-plastic-bottles-in-bin"
 robot = "abc/abc-yam"
 native_task = "throw_plastic_bottles_in_bin"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/put-plastic-bottles-in-bin"
 robot = "abc/abc-yam"
 native_task = "put_plastic_bottles_in_bin"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/conveyor-pick"
 robot = "abc/abc-yam"
 native_task = "conveyor_pick"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/count-into-opaque-box"
 robot = "abc/abc-yam"
 native_task = "count_into_opaque_box"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/count-one-into-opaque-box"
 robot = "abc/abc-yam"
 native_task = "count_one_into_opaque_box"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/count-two-into-opaque-box"
 robot = "abc/abc-yam"
 native_task = "count_two_into_opaque_box"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/count-three-into-opaque-box"
 robot = "abc/abc-yam"
 native_task = "count_three_into_opaque_box"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/count-four-into-opaque-box"
 robot = "abc/abc-yam"
 native_task = "count_four_into_opaque_box"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/put-relative"
 robot = "abc/abc-yam"
 native_task = "put_relative"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/grab-specific-object-from-clutter"
 robot = "abc/abc-yam"
 native_task = "grab_specific_object_from_clutter"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/ball-tray-balancing"
 robot = "abc/abc-yam"
 native_task = "ball_tray_balancing"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/inhand-transfer-item-to-other-side"
 robot = "abc/abc-yam"
 native_task = "inhand_transfer_item_to_other_side"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/multi-drawer-search"
 robot = "abc/abc-yam"
 native_task = "multi_drawer_search"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/put-markers-in-top-drawer"
 robot = "abc/abc-yam"
 native_task = "put_markers_in_top_drawer"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/put-markers-in-middle-drawer"
 robot = "abc/abc-yam"
 native_task = "put_markers_in_middle_drawer"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/put-markers-in-bottom-drawer"
 robot = "abc/abc-yam"
 native_task = "put_markers_in_bottom_drawer"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/pouring"
 robot = "abc/abc-yam"
 native_task = "pouring"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/hang-mug-on-mug-rack"
 robot = "abc/abc-yam"
 native_task = "hang_mug_on_mug_rack"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/turn-mug-right-side-up"
 robot = "abc/abc-yam"
 native_task = "turn_mug_right_side_up"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/sweep-away-paper-scraps-from-table"
 robot = "abc/abc-yam"
 native_task = "sweep_away_paper_scraps_from_table"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/sort-nuts-and-bolts"
 robot = "abc/abc-yam"
 native_task = "sort_nuts_and_bolts"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/sort-lego-blocks"
 robot = "abc/abc-yam"
 native_task = "sort_lego_blocks"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/load-plates-into-dish-rack"
 robot = "abc/abc-yam"
 native_task = "load_plates_into_dish_rack"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/set-up-chess-pieces-on-board"
 robot = "abc/abc-yam"
 native_task = "set_up_chess_pieces_on_board"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/build-wood-block-tower"
 robot = "abc/abc-yam"
 native_task = "build_wood_block_tower"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-cat"
 robot = "abc/abc-yam"
 native_task = "spell_cat"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-dog"
 robot = "abc/abc-yam"
 native_task = "spell_dog"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-fish"
 robot = "abc/abc-yam"
 native_task = "spell_fish"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-bair"
 robot = "abc/abc-yam"
 native_task = "spell_bair"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-xdof"
 robot = "abc/abc-yam"
 native_task = "spell_xdof"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-abc"
 robot = "abc/abc-yam"
 native_task = "spell_abc"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-yam"
 robot = "abc/abc-yam"
 native_task = "spell_yam"
+max_steps = 3540
 
 [[tasks]]
 id = "abc/spell-agi"
 robot = "abc/abc-yam"
 native_task = "spell_agi"
+max_steps = 3540

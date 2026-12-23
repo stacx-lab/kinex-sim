@@ -4,7 +4,7 @@ package = "behavior_adapter"
 
 setup(
     name=package,
-    version="0.1.0",
+    version="0.2.0",
     packages=find_packages(),
     data_files=[
         ("share/ament_index/resource_index/packages", [f"resource/{package}"]),

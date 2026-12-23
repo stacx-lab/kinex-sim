@@ -13,7 +13,8 @@ import yaml
 
 from kinex_sim.catalog import tasks
 from kinex_sim.catalog.robots import setup
-from kinex_sim.core.worker import WorkerBackend, WorkerError
+from kinex_sim.core.worker import WorkerError
+from handson_adapter.worker import HandsOnWorker
 
 # The default task: both arms move freely.
 TASK, STEPS = "t24_place_ball_in_bowl", 150
@@ -26,19 +27,14 @@ CURL = [4, 6, 7, 8, 10, 11]  # index and middle finger flexion, in the hand's fi
 IDLE = {"right_arm": None, "left_arm": None}  # arms not yet commanded
 
 
-class Native(WorkerBackend):
-    simulator = "handson"
-    close_timeout_s = 120.
-
-
 def native(**options):
-    return Native(python=sys.executable, env=dict(os.environ), **options)
+    return HandsOnWorker(python=sys.executable, env=dict(os.environ), **options)
 
 
 def lifted(sim, side, height):
     """The measured palm pose in its arm base, height metres higher in the world."""
-    palm = np.asarray(sim.native("tip_pose", f"{side}_arm"), dtype=float)
-    rotation, _ = sim.native("link_pose", side, f"link0_{side}")
+    palm = np.asarray(sim.tip_pose(f"{side}_arm"), dtype=float)
+    rotation, _ = sim.link_pose(side, f"link0_{side}")
     palm[:3] += np.asarray(rotation).T @ [0., 0., height]
     return palm
 
@@ -52,7 +48,7 @@ def angle(a, b):
 def sim():
     sim = native(max_steps=STEPS)
     sim.configure_spectators()
-    sim.reset(TASK, 0)
+    sim.load(TASK, 0)
     yield sim
     sim.close()
 
@@ -71,12 +67,12 @@ def test_native_period_layout_and_devices(sim):
 
 
 def test_palms_track_pose_targets_and_hands_joint_targets(sim):
-    start = {side: np.asarray(sim.native("tip_pose", f"{side}_arm")) for side, _ in SIDES}
+    start = {side: np.asarray(sim.tip_pose(f"{side}_arm")) for side, _ in SIDES}
     action = sim.state()[0]
     for _ in range(15):
         sim.step(action, IDLE)  # upstream's idle: the arms hold
     for side, _ in SIDES:
-        np.testing.assert_allclose(sim.native("tip_pose", f"{side}_arm")[:3], start[side][:3], atol=2e-3)
+        np.testing.assert_allclose(sim.tip_pose(f"{side}_arm")[:3], start[side][:3], atol=2e-3)
     # Upstream's IK lifts both palms clear of the table; the hands curl two fingers.
     poses = {f"{side}_arm": lifted(sim, side, .05) for side, _ in SIDES}
     for _, offset in SIDES:
@@ -86,7 +82,7 @@ def test_palms_track_pose_targets_and_hands_joint_targets(sim):
     assert sim.steps == 60 and sim.time_s == pytest.approx(2.)
     measured = sim.state()[0]
     for side, offset in SIDES:
-        palm, target = np.asarray(sim.native("tip_pose", f"{side}_arm")), poses[f"{side}_arm"]
+        palm, target = np.asarray(sim.tip_pose(f"{side}_arm")), poses[f"{side}_arm"]
         np.testing.assert_allclose(palm[:3], target[:3], atol=5e-3)
         assert angle(palm[3:], target[3:]) < np.radians(2)
         hand = [offset + 7 + i for i in CURL]
@@ -163,30 +159,28 @@ def test_cameras_render_the_geometry_their_profiles_state(tmp_path, sim):
             assert np.median(np.hypot(*without[edges][:, 2:].T)) > 1.
 
 
-def test_episode_ends_at_its_step_limit_and_serves_one_episode(sim):
+def test_the_step_limit_ends_the_episode(sim):
     hold = sim.state()[0]
     while not sim.done:
         sim.step(hold, IDLE)
     assert sim.steps == STEPS and sim.time_s == pytest.approx(STEPS / 30)
     with pytest.raises(RuntimeError, match="done"):
         sim.step(hold, IDLE)
-    with pytest.raises(ValueError, match="one episode"):
-        sim.reset(TASK, 0)
     from handson_adapter.seeds import native_seed
-    assert sim.native("measures") == {"native_seed": native_seed(TASK, 0)}
+    assert sim.measures() == {"native_seed": native_seed(TASK, 0)}
 
 
 def accepted(task):
-    """A worker reset at the task's first candidate that upstream's reset accepts, and its seed: upstream's suite
+    """A worker loaded with the task's first candidate that upstream's reset accepts, and its seed: upstream's suite
     skips a candidate its settle gate rejects, and the rejections differ across GPUs."""
     for seed in range(4):
         sim = native()
         try:
-            sim.reset(task, seed)
+            sim.load(task, seed)
             return sim, seed
         except WorkerError as error:
             sim.close()
-            if getattr(error, "kind", None) != "ResetRejected":
+            if "ResetRejected" not in str(error):
                 raise
     pytest.fail(f"upstream rejects the first four candidates of {task}")
 
@@ -196,7 +190,7 @@ def test_catalog_task_loads_steps_and_commands_the_arms_upstream_drives(task, tm
     sim, seed = accepted(task)
     try:
         assert sim.description["instruction"]
-        held = sim.native("held_arms")
+        held = sim.held_arms()
         setup(ALL[task], tmp_path, seed=seed)
         operations = {name: yaml.safe_load((tmp_path / ".kinex/devices" / name / "profile.yaml").read_text())
                       ["operations"] for name in ("right_arm", "right_hand", "left_arm", "left_hand")}

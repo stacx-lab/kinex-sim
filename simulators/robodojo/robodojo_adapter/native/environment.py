@@ -3,8 +3,8 @@
 Isaac Sim 5.1 needs Python 3.11, so the world node proxies this class through
 kinex_sim.core.worker. Every 0.04 s frame passes absolute arm joints and the
 native normalized gripper value to upstream's EvalEnv.take_action, which
-interpolates the arm over its ten 250 Hz substeps. Resets load saved evaluation
-layouts. Ported from RoboEnv's RoboDojo adapter.
+interpolates the arm over its ten 250 Hz substeps. Episodes are upstream's saved
+evaluation layouts. Ported from RoboEnv's RoboDojo adapter.
 """
 import hashlib
 import math
@@ -16,8 +16,9 @@ from pathlib import Path
 import numpy as np
 
 from kinex_sim.catalog import resolve
-from kinex_sim.core import ActionLayout, CommandGroup
-from kinex_sim.core.devices import device_inventory, spectator_views
+from kinex_sim.core import ActionLayout, Backend, CommandGroup
+from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.gpu import single_gpu, values
 from kinex_sim.project import project_root
 
 from .. import move
@@ -26,8 +27,6 @@ from ..configurations.model import SIDES
 
 CAMERAS = {"head_camera": "cam_head", "left_camera": "cam_left_wrist",
            "right_camera": "cam_right_wrist"}
-SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
-              ("right_wrist", "right_camera"))
 UNSTABLE_RETRIES = 3
 # An arm's tip, which pose_state reports, is its flange, link6: upstream's ee_link and its cuRobo tool frame. Its goals
 # move the gripper's TCP (move.TCP).
@@ -62,7 +61,6 @@ def boot():
     os.environ.setdefault("OMNI_KIT_ACCEPT_EULA", "YES")
     # EvalEnv keys resume state and temporary video directories by this ID.
     os.environ.setdefault("ROBODOJO_RUN_ID", f"kinex-sim-{secrets.token_hex(8)}")
-    from kinex_sim.core.gpu import single_gpu
     renderer = single_gpu()
     from isaaclab.app import AppLauncher
 
@@ -109,12 +107,6 @@ def violations(manager):
     found = [f"{' and '.join(checks(c) for c in query)} held on {count} step{'s' * (count != 1)}, at most {aim}"
              for query, aim, count in queries if count > aim]
     return "; ".join(found)
-
-
-def values(value):
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def nearest_turn(q, previous, lower, upper):
@@ -196,8 +188,10 @@ def config(task, early_stop, env_cfg_type="arx_x5", depth=False):
     return cfg
 
 
-class Environment:
+class Environment(Backend):
     default_task = "pack_objects_into_box"
+    SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
+                  ("right_wrist", "right_camera"))
     finalizes = True  # finalize(): upstream's final check, which a run stopped before its step limit makes
     width, height = 640, 480
     # cuRobo IK seeds: upstream's 32, then 128 when none of their solutions can be taken, uni-robot-agent's budgets.
@@ -208,11 +202,10 @@ class Environment:
         self._captures = None  # each camera's annotator outputs at the current step; None until it is rendered
         self.max_steps = max_steps
         self.early_stop = early_stop
-        self.stop = None
         self.cameras = tuple(CAMERAS)
         self.env = None
         self.task = None
-        self.spectators, self._spectators = (), {}
+        self._spectators = {}
         self._wide = {}  # each arm's 128-seed IK, made when first needed
 
     @property
@@ -244,36 +237,24 @@ class Environment:
         return device_inventory(self.layout, {name: name for name in CAMERAS},
                                 depth=tuple(CAMERAS) if self.configuration.camera.depth else ())
 
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
-
     # Episode lifecycle ------------------------------------------------------------------
 
-    def reset(self, task, seed, randomize=True):
-        """Load a saved native layout, selected by the seed; randomize has no effect.
-
-        Isaac hosts one environment per process, so a reset reloads the live env. A
-        failure after the reload starts leaves the episode done until a reset succeeds.
-        """
+    def load(self, task, seed):
+        """The saved native layout the seed selects."""
         spec = resolve("robodojo", task=task)[2]
         native = spec["native_task"]
         check_task(runtime(), native)
-        if self.env is not None and native != self.task:
-            raise ValueError("a RoboDojo worker serves one task; start another run for another task")
-        if self.env is None:
-            boot()
-            import src.eval_client.eval_env as eval_env
-            self.task = native
-            cfg = config(native, self.early_stop, depth=self.configuration.camera.depth)
-            self.env = eval_env.create_eval_env(cfg, _APP, model_client=NoModelClient())
-            self.interval = int(self.env.obs_manager.collect_interval)
-            self.physics_dt = float(self.env.dt)
-            self.period = self.interval * self.physics_dt
+        boot()
+        import src.eval_client.eval_env as eval_env
+        self.task = native
+        cfg = config(native, self.early_stop, depth=self.configuration.camera.depth)
+        self.env = eval_env.create_eval_env(cfg, _APP, model_client=NoModelClient())
+        physics_dt = float(self.env.dt)
+        self.period = int(self.env.obs_manager.collect_interval) * physics_dt
         layouts = list(getattr(self.env.seed_manager, "seed_list", None)
                        or sorted(getattr(self.env.seed_manager, "seed_info", {})))
         if not layouts:
             raise ValueError(f"{native} has no saved evaluation layouts")
-        self.done, self._captures = True, None
         layout = int(layouts[int(seed) % len(layouts)])
         from utils.cluttered_generator import UnStableError
         for attempt in range(UNSTABLE_RETRIES):
@@ -282,11 +263,11 @@ class Environment:
                 self.env.reset(seed=[layout])
                 break
             except UnStableError:
-                # Reloading a layout after another one occasionally fails the native settle
-                # check; the same layout settles on a retry, so the seed keeps its layout.
+                # A layout can fail the native settle check when first loaded and settle on a retry
+                # (docs/robodojo.md), so the seed keeps its layout.
                 if attempt == UNSTABLE_RETRIES - 1:
                     raise
-        if not np.isclose(self.env.sim.physics_dt, self.physics_dt, rtol=0, atol=1e-12):
+        if not np.isclose(self.env.sim.physics_dt, physics_dt, rtol=0, atol=1e-12):
             raise ValueError("native physics timestep differs from the control clock")
         # What EvalEnv.run_eval does before its policy acts: the task's reward and score checks and, for a task whose
         # support arm acts first, its trajectory, so that arm starts in the episode's first frame.
@@ -295,7 +276,7 @@ class Environment:
             self.env.get_score()
         if getattr(self.env, "interact", False) and hasattr(self.env, "query_support_arm_traj"):
             self.env.query_support_arm_traj(env_idx=0)
-        self.seed, self.layout_id = seed, layout
+        self.seed = seed
         # The layout's instruction pair as upstream's policy receives it: the observation's instruction and its
         # extra_info's detailed instruction, a description of the task and its scoring.
         manager = self.env.obs_manager
@@ -310,9 +291,9 @@ class Environment:
                                "layout_file": path.name,
                                "layout_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
         self._index()
-        self.steps, self.done, self.stop = 0, False, None
+        self.steps, self.done = 0, False
         self._score()
-        if self.spectators and not self._spectators:
+        if self.spectators:
             self._open_spectators()
 
     def _index(self):
@@ -337,10 +318,6 @@ class Environment:
             groups.append(CommandGroup(f"{side}_gripper", (offset + len(arm),), (0.,), (1.,), scalar=True,
                                        targets=self.configuration.gripper.targets))
         self.layout = ActionLayout(tuple(names), tuple(groups))
-
-    @property
-    def time_s(self):
-        return self.steps * self.period
 
     def _fraction(self, robot, primary):
         low, high = robot.gripper_scale

@@ -1,5 +1,5 @@
 """Both arms and grippers through tool poses in world:base in one call, by the arms' move goals and the grippers'
-grasp and release goals: the Programmable System 1 study's tool-point mover, on the arms of this configuration.
+grasp and release goals.
 
 A pose is of <arm>_gripper/tcp, the middle between the finger pads, [x, y, z, qx, qy, qz, qw] in world:base (metres
 and a unit quaternion): the table's frame, x to the robot's right, y away from it, z up; the arms' bases stand at

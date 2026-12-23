@@ -33,5 +33,5 @@ description = "The standard devices, by name: the arms take joint targets and th
 devices = {}  # [devices] above, unchanged
 
 [configurations.goal]
-description = "Goals for the arms and grippers beside basic's joint trajectories and normalized gripper targets: an arm's move solves its gripper's TCP pose once for the arm's joints and moves them there in joint space, the Programmable System 1 study's tool-point mover, and a gripper's grasp and release run its fingers until they stop. Each device takes its latest goal or target. RGB-D cameras. Ships kinex.lib.mover"
+description = "Goals for the arms and grippers beside basic's joint trajectories and normalized gripper targets: an arm's move solves its gripper's TCP pose once for the arm's joints and moves them there in joint space, and a gripper's grasp and release run its fingers until they stop. Each device takes its latest goal or target. RGB-D cameras. Ships kinex.lib.mover"
 devices = {}  # the same devices, with goals beside their targets

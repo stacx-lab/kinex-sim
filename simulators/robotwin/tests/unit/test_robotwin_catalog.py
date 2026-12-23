@@ -19,10 +19,11 @@ def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig_clean_and_hard()
                                   max_steps=task["max_steps"] * 3 // 2)
         assert (task["robot"], task["embodiment"], task["task_config"]) == (
             "robotwin/robotwin-aloha-agilex", "aloha-agilex", "demo_clean")
-        assert resolve(task["id"])[2] == task and resolve(randomized["id"])[2] == randomized
-        # Native names keep selecting Clean.
-        assert resolve("robotwin", task=task["native_task"])[2] == task
-    assert resolve("robotwin")[2]["id"] == "robotwin/handover-block-aloha-agilex"
+    default = resolve("robotwin")[2]
+    assert default["id"] == "robotwin/handover-block-aloha-agilex"
+    assert resolve("robotwin", task="handover_block")[2] == default
+    with pytest.raises(ValueError, match="Ambiguous"):  # RoboTwin 2.0-Plus runs the same native tasks
+        resolve("handover_block")
 
 
 def test_launches_and_checks_name_the_catalog_task_where_native_tasks_repeat():
@@ -30,28 +31,48 @@ def test_launches_and_checks_name_the_catalog_task_where_native_tasks_repeat():
     _, _, config = simulator("robotwin")
     hard = resolve("robotwin/handover-block-aloha-agilex-hard")[2]
     assert selected_task(config, hard) == "handover-block-aloha-agilex-hard"
-    assert "task:=handover-block-aloha-agilex-hard" in launch_arguments(config, hard, {"execution_mode": "stepped"})
+    args = launch_arguments(config, hard, {"execution_mode": "stepped"}, configuration="goal")
+    assert {"task:=handover-block-aloha-agilex-hard", "configuration:=goal",
+            f"max_steps:={hard['max_steps']}"} <= set(args)
+    realtime = launch_arguments(config, hard, {"execution_mode": "realtime"})
+    assert not any(arg.startswith("max_steps:=") for arg in realtime)
     assert resolve("robotwin", task=selected_task(config, hard))[2] == hard
 
 
-def test_hard_tasks_need_the_background_textures(tmp_path):
-    runtime = tmp_path / "robotwin"
-    for path in ("assets/embodiments/aloha-agilex", "assets/objects", "envs"):
-        (runtime / path).mkdir(parents=True)
-    (runtime / "assets/embodiments/aloha-agilex/config.yml").write_text("{}")
-    (runtime / "envs/handover_block.py").write_text("")
-    (runtime / ".asset_tasks.json").write_text('{"handover_block": ["assets/embodiments", "assets/objects"]}')
-    assert assets.packs("handover-block-aloha-agilex")[1] == assets.ARCHIVES
-    assets.check_task(runtime, "handover-block-aloha-agilex")
+def test_a_mixed_batch_mounts_textures_only_for_hard_and_keeps_clean_independent(tmp_path, monkeypatch):
+    runtime, packs = tmp_path / "robotwin", tmp_path / "packs"
+    (runtime / "envs").mkdir(parents=True)
+    (runtime / "envs/handover_block.py").touch()
+    (packs / "embodiments/aloha-agilex").mkdir(parents=True)
+    (packs / "embodiments/aloha-agilex/config.yml").touch()
+    (packs / "objects").mkdir()
+    (packs / "background_texture").mkdir()
+    calls = []
+
+    def package(store, name):
+        calls.append(name)
+        return packs
+
+    monkeypatch.setattr(assets, "package", package)
+    store = AssetStore(tmp_path / "store")
+    prepare = assets.prepare_batch(runtime, store)
+    clean = "handover-block-aloha-agilex"
+    hard = clean + "-hard"
+    prepare(clean)
+    assert calls == list(assets.ARCHIVES)
     assets.check_task(runtime, "handover_block")
-    with pytest.raises(RuntimeError, match="--task handover-block-aloha-agilex-hard"):
-        assets.check_task(runtime, "handover-block-aloha-agilex-hard")
-    (runtime / "assets/background_texture").mkdir()
-    (runtime / ".asset_tasks.json").write_text(
-        '{"handover_block": ["assets/background_texture", "assets/embodiments", "assets/objects"]}')
-    assert assets.packs("handover-block-aloha-agilex-hard") == (
-        "handover_block", {**assets.ARCHIVES, **assets.BACKGROUND})
-    assets.check_task(runtime, "handover-block-aloha-agilex-hard")
+    with pytest.raises(RuntimeError, match="--task " + hard):
+        assets.check_task(runtime, hard)
+    prepare(hard)
+    prepare(clean)
+    prepare(hard)
+    assert calls == [*assets.ARCHIVES, "background_texture"]
+    assets.prepare(runtime, clean, store)  # a later Clean-only prepare must keep Hard ready
+    assets.check_task(runtime, hard)
+    (runtime / "assets/background_texture").unlink()
+    assets.check_task(runtime, clean)
+    with pytest.raises(RuntimeError, match="--task " + hard):
+        assets.check_task(runtime, hard)
 
 
 def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
@@ -66,7 +87,7 @@ def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
     (seed / "sub").mkdir(parents=True)
     (seed / "a.txt").write_text("alpha")
     (seed / "sub/b.bin").write_bytes(b"\x00\x02")
-    digest = assets._sha256(archive)
+    digest = assets.sha256(archive)
     verify = assets.verify_seed(archive, "pack", archive.stat().st_size, digest)
     store = AssetStore(tmp_path / "store")
     with pytest.raises(ValueError, match="differs"):
@@ -82,29 +103,32 @@ def test_seed_adoption_verifies_archive_and_every_extracted_file(tmp_path):
         assets.verify_seed(archive, "pack", 1, digest)(data / "pack")
 
 
-def test_every_task_has_the_seeds_upstream_evaluates():
-    """simulators/robotwin/seeds.json, from tools/robotwin_seeds.py: per task, the seeds upstream's evaluation runs
-    for eval seed 0, in order, from its first candidate 100000; a launch's seed k is the k-th."""
+@pytest.mark.parametrize("task_config", ["demo_clean", "demo_randomized"])
+def test_every_task_has_the_seeds_upstream_evaluates(task_config):
+    """simulators/robotwin/seeds.json for Clean and seeds-demo_randomized.json for Hard, from tools/robotwin_seeds.py:
+    per task, the seeds upstream's evaluation runs under the configuration for eval seed 0, in order, from its first
+    candidate 100000; a launch's seed k is the k-th."""
     import json
-    from kinex_sim.catalog import simulator
-    from robotwin_adapter.backend import SEEDS, native_seed
-    table = json.loads(SEEDS.read_text())
+    from robotwin_adapter.backend import SEEDS, native_seed, seed_table
+    assert seed_table() == SEEDS and SEEDS.name == "seeds.json"
+    table = json.loads(seed_table(task_config).read_text())
     assert (table["eval_seed"], table["planner"]) == (0, "curobo v0.7.8")
     assert table["source_revision"] == simulator("robotwin")[2]["source_revision"]
-    for task in {entry["native_task"] for entry in tasks(name="robotwin").values()}:
+    assert table.get("task_config", "demo_clean") == task_config
+    for task in {entry["native_task"] for entry in tasks(name="robotwin").values()
+                 if entry["task_config"] == task_config}:
         entry = table["tasks"][task]
         seeds = entry["seeds"]
         assert len(seeds) >= 10 and seeds == sorted(set(seeds)) and seeds[0] >= 100000 and entry["next"] > seeds[-1]
-        assert native_seed(task, 3) == seeds[3]
+        assert native_seed(task, 3, task_config) == seeds[3]
     with pytest.raises(ValueError, match="needs tools/robotwin_seeds.py --count"):
-        native_seed("handover_block", len(table["tasks"]["handover_block"]["seeds"]))
+        native_seed("handover_block", len(table["tasks"]["handover_block"]["seeds"]), task_config)
 
 
 def test_hard_reads_the_seeds_screened_under_its_own_configuration(tmp_path, monkeypatch):
     from robotwin_adapter import backend
     assert backend.seed_table("demo_randomized").name == "seeds-demo_randomized.json"
-    monkeypatch.setattr(backend, "seed_table",
-                        lambda task_config="demo_clean", simulator="robotwin": tmp_path / f"{task_config}.json")
+    monkeypatch.setattr(backend, "seed_table", lambda task_config, simulator: tmp_path / f"{task_config}.json")
     with pytest.raises(ValueError, match="needs tools/robotwin_seeds.py --count 1 --task-config demo_randomized"):
         backend.native_seed("handover_block", 0, "demo_randomized")
     (tmp_path / "demo_randomized.json").write_text('{"tasks": {"handover_block": {"seeds": [100003]}}}')
@@ -136,10 +160,59 @@ def test_scene_context_names_the_objects_and_arm_a_goal_refers_to(tmp_path):
     assert scene_context("handover_block", SimpleNamespace(), tmp_path) == {}
 
 
+def test_robotwin_refuses_upstream_task_name_fallback(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from robotwin_adapter import backend
+    # Upstream's build_instruction: an episode info without placeholders yields the task name.
+    evaluation = SimpleNamespace(
+        resolve_eval_instruction=lambda overrides, args: "unseen",
+        build_instruction=lambda args, info, kind, count, seed: (
+            f"Open {info['info']['{A}']}." if info["info"] else args["task_name"]))
+    monkeypatch.setitem(sys.modules, "eval_policy_xpolicylab", evaluation)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    sim = backend.RoboTwinSim()
+    sim.expert_error = "AssertionError: target_pose cannot be None for move action."
+    args = {"task_name": "open_laptop"}
+    assert sim._instruction(tmp_path, args, {"info": {"{A}": "the laptop"}}, 100000) == "Open the laptop."
+    with pytest.raises(RuntimeError, match="open_laptop native seed 100000.*target_pose cannot be None"):
+        sim._instruction(tmp_path, args, {"info": {}}, 100000)
+
+
+def test_expert_dry_run_builds_the_evaluated_scene(tmp_path, monkeypatch):
+    """Upstream sets eval_mode before its expert check: the mode's texture pool shifts the seed's later draws,
+    so a dry run without it plans, and words its instruction for, another scene."""
+    from contextlib import contextmanager
+    from types import SimpleNamespace
+    from robotwin_adapter import backend
+    setups = []
+
+    class Task:
+        def setup_demo(self, **arguments):
+            setups.append(arguments)
+            if len(setups) == 2:
+                raise InterruptedError  # the evaluation setup: nothing later is under test
+
+        def play_once(self):
+            return {"info": {}}
+
+    @contextmanager
+    def in_runtime(simulator):
+        yield tmp_path
+
+    modules = {"envs.utils.action": None, "envs.handover_block": SimpleNamespace(handover_block=Task)}
+    monkeypatch.setattr(backend.importlib, "import_module", modules.__getitem__)
+    monkeypatch.setattr(backend, "in_runtime", in_runtime)
+    monkeypatch.setattr(backend, "task_args", lambda *a, **k: {"task_name": "handover_block"})
+    monkeypatch.setattr(backend, "check_task", lambda root, spec: None)
+    with pytest.raises(InterruptedError):
+        backend.RoboTwinSim().load("handover-block-aloha-agilex-hard", 0)
+    assert [s["eval_mode"] for s in setups] == [True, True] and setups[0] == setups[1]
+
+
 def test_the_goal_configuration_gives_the_arms_and_grippers_goals_beside_their_targets():
     """basic changes no profile: the standard devices, by name. goal keeps every target topic and gives each arm its
-    move and its flange's pose_state and each gripper its grasp and release, and ships kinex.lib.mover alone. RoboTwin
-    Plus, on the same rig and backend, declares the same configurations."""
+    move and its flange's pose_state and each gripper its grasp and release, and ships kinex.lib.mover alone."""
     import ast
     import yaml
     from kinex_sim.catalog.robots import catalog_profiles, configuration_directory
@@ -147,7 +220,6 @@ def test_the_goal_configuration_gives_the_arms_and_grippers_goals_beside_their_t
     from robotwin_adapter.configurations import CONFIGURATIONS
     from robotwin_adapter.configurations.goal.configuration import JSON
     root, _, manifest = simulator("robotwin")
-    assert manifest["configurations"] == simulator("robotwin-plus")[2]["configurations"]
     assert set(manifest["configurations"]) == set(CONFIGURATIONS) == {"basic", "goal"}
     assert all(entry["devices"] == {} for entry in manifest["configurations"].values())
     robot = "robotwin/robotwin-aloha-agilex"

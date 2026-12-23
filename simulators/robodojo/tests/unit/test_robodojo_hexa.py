@@ -263,6 +263,10 @@ def test_two_arms_move_in_the_same_steps_and_are_told_when_they_would_meet():
     crossed = station.arms.call("left_arm/plan", {"pose": station.pose("left", (.0, -.2, .85), 90, 0),
                                                  "other": {"pose": station.pose("right", (.0, -.2, .85), 90, 0)}})
     assert "come within" in crossed["clash"]
+    # Only a plan takes the other arm's goal.
+    station.arms.start("left_arm/move", {"pose": left, "other": {"pose": right}})
+    refused = station.arms.goals["left_arm/move"]["result"]
+    assert refused["stop_reason"] == "invalid" and "not ['other', 'pose']" in refused["message"]
     # One arm stopping early stops the other that moves together with it.
     station = Station()
     for side, x in (("left", -.2), ("right", .2)):
@@ -318,21 +322,20 @@ def test_replacing_an_arm_goal_preserves_the_first_command(replacement):
     assert arms.commands()["left_arm"] == pytest.approx(first)
 
 
-def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkeypatch):
+def test_backend_binds_plan_grasp_and_grasped_to_one_controller(monkeypatch):
     from robodojo_adapter.backend import RoboDojoSim
     from robodojo_adapter.native.environment import Environment
 
     # Supply the native measurements, leaving the real configuration, URDF loader and dispatch in place.
     sim = RoboDojoSim(configuration="hexashell")
-    monkeypatch.setattr(Environment, "reset", lambda *args: None)
+    monkeypatch.setattr(Environment, "load", lambda *args: None)
     monkeypatch.setattr(Environment, "urdf", URDF)
     monkeypatch.setattr(sim, "joint_names", lambda side: [f"joint{i}" for i in range(1, 7)])
     monkeypatch.setattr(sim, "arm_base", lambda side: chain(side).base)
     monkeypatch.setattr(sim, "joints", lambda side: np.zeros(6))
     readings = {"left": 1., "right": 1.}
     monkeypatch.setattr(sim, "reading", readings.get)
-    sim.reset(sim.default_task, 0)
-    initial = sim.executor
+    sim.load(sim.default_task, 0)
     goal = {"pose": Station().pose("left", (-.2, -.2, .85), 90, 0)}
     assert sim.call("left_arm/plan", goal)["reachable"] and not sim.goals
     sim.start("left_gripper/grasp", {})
@@ -341,7 +344,3 @@ def test_backend_binds_plan_grasp_and_grasped_to_one_controller_per_reset(monkey
         sim.executor.stepped()
     assert sim.goals["left_gripper/grasp"]["result"]["holding"]
     assert sim.grasped == {"left_gripper": True, "right_gripper": False}
-
-    sim.reset(sim.default_task, 1)
-    assert sim.executor is not initial and not sim.goals
-    assert sim.grasped == {"left_gripper": False, "right_gripper": False}

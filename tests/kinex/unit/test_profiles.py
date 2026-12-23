@@ -29,9 +29,10 @@ def test_kinex_schema_accepts_every_rig(tmp_path):
     exports = [(robot, configuration) for robot in list_robots(PROJECT)
                for configuration in (None, *simulator(robot.split("/")[0], PROJECT)[2].get("configurations", {}))]
     workspaces = [tmp_path / f"{robot.replace('/', '-')}-{configuration}" for robot, configuration in exports]
+    catalog = tasks(PROJECT).values()
     for (robot, configuration), workspace in zip(exports, workspaces):
         with patch("kinex_sim.catalog.robots.changes", lambda *args: {}):  # the rig, without a task's changes
-            setup(next(task["id"] for task in tasks(PROJECT).values() if task["robot"] == robot), workspace,
+            setup(next(task["id"] for task in catalog if task["robot"] == robot), workspace,
                   project=PROJECT, configuration=configuration)
         (workspace / ".kinex/python").symlink_to(Path(python).resolve(), target_is_directory=True)
     result = subprocess.run(["node", str(Path(__file__).with_name("profiles.mjs")), str(dist), *map(str, workspaces)],

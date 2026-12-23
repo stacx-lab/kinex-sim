@@ -10,8 +10,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-WORLD = ("backend", "task", "seed", "scene", "configuration", "mode", "max_steps", "spectator_rate_hz",
-         "spectator_width", "spectator_height", "spectator_select", "early_stop")
+from kinex_sim_runtime.parameters import DEFAULTS
 
 
 def generate_launch_description():
@@ -25,9 +24,9 @@ def generate_launch_description():
         return [EmitEvent(event=Shutdown(reason="control demo passed"))]
 
     return LaunchDescription([
-        *(DeclareLaunchArgument(name, default_value="") for name in (*WORLD, "demo")),
+        *(DeclareLaunchArgument(name, default_value="") for name in (*DEFAULTS, "demo")),
         IncludeLaunchDescription(PythonLaunchDescriptionSource(str(world)),
-                                 launch_arguments={name: LaunchConfiguration(name) for name in WORLD}.items()),
+                                 launch_arguments={name: LaunchConfiguration(name) for name in DEFAULTS}.items()),
         RegisterEventHandler(OnProcessExit(target_action=controller, on_exit=finish)),
         controller,
     ])

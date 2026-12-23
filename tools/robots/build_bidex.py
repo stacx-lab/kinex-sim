@@ -19,8 +19,9 @@ sys.path[:0] = [str(ROOT / "src"), str(ROOT / "simulators/bidex"), str(Path(__fi
 
 import rigs  # noqa: E402
 from bidex_adapter.backend import BiDexSim  # noqa: E402
-from bidex_adapter.configurations.basic.configuration import CAMERAS, OPTICAL  # noqa: E402
+from bidex_adapter.configurations.basic.configuration import CAMERAS  # noqa: E402
 from bidex_adapter.configurations.basic.workspace import ORIENTATIONS  # noqa: E402
+from kinex_sim.core.mujoco_rendering import OPTICAL  # noqa: E402
 
 SIDES = ("right", "left")
 RIGS = {
@@ -35,7 +36,7 @@ def build(rig, task, place, orientations):
     from bidex.robots.registry import resolve_init_qpos
 
     sim = BiDexSim()
-    sim.reset(task, 0)
+    sim.load(task, 0)
     env, model, data = sim.env, sim.env.model, sim.env.data
     franka = env.robot_type == "dual_fr3v2_sharpa"
     robot = "dual Franka FR3v2" if franka else "Astribot S1"

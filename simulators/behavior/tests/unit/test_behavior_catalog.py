@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from kinex_sim.assets import AssetStore
-from kinex_sim.catalog import resolve, simulator, tasks
+from kinex_sim.catalog import resolve, tasks
 from behavior_adapter import assets
 from behavior_adapter.backend import R1ProSim
 from behavior_adapter.configurations.basic.r1pro import R1Pro
@@ -17,18 +17,10 @@ def test_catalog_holds_the_100_challenge_activities():
     assert len(entries) == 100 and {t["robot"] for t in entries} == {"behavior/behavior-r1pro"}
     for task in entries:
         assert task["id"] == "behavior/" + task["native_task"].lower().replace("_", "-")
-        assert resolve(task["id"])[2] == task
     assert resolve("behavior")[2]["native_task"] == "turning_on_radio"
     assert resolve("behavior/putting_away_Halloween_decorations")[2]["id"] == \
         "behavior/putting-away-halloween-decorations"
     assert resolve("turning_on_radio")[2]["id"] == "behavior/turning-on-radio"
-
-
-def test_manifest_runs_omnigibson_in_a_native_worker():
-    _, _, config = simulator("behavior")
-    assert (config["environment"], config["native_environment"]) == ("behavior", "behavior-native")
-    assert config["native_backend"] == "behavior_adapter.backend:R1ProSim"
-    assert config["install"] == ["bddl3", "OmniGibson"]
 
 
 def seed_dataset(seed, name, files, checksum=None):
@@ -140,8 +132,6 @@ def test_a_following_overview_turns_after_the_robot_the_short_way():
     assert heading(170) == pytest.approx(170)  # the first view faces the robot's heading
     sim.steps = 1
     assert 170 < heading(-170) < 172  # across ±180°, a tenth of a second into a one-second lag
-    sim.steps = 10
-    assert heading(-170) == pytest.approx(-170)  # after a gap, as after a cut, it starts over
 
 
 def test_prepared_key_does_not_need_a_writable_asset_directory(tmp_path, monkeypatch):

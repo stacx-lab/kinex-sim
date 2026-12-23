@@ -10,7 +10,6 @@ import json
 from pathlib import Path, PurePosixPath
 import shlex
 import shutil
-import tempfile
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -18,7 +17,8 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 from kinex_sim.assets import AssetStore, file_lock, link_asset, seed_root
-from kinex_sim.storage import write_json
+from kinex_sim.assets.cache import fetch
+from kinex_sim.assets.tasks import task_registrar
 
 REPOSITORY = "RoboDojo-Benchmark/RoboDojo"
 REVISION = "7289160159f99f9a65d3dc56921b053e14676326"
@@ -113,13 +113,11 @@ class Pacer:
 def download(directory, entry, pacer):
     path = directory / relative(entry["rfilename"])
     path.parent.mkdir(parents=True, exist_ok=True)
+    pending = path.with_name(f".download-{path.name}")
     for attempt in range(6):
         pacer.wait()
         try:
-            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".download-", delete=False) as out:
-                pending = Path(out.name)
-                with urlopen(FILE.format(name=quote(entry["rfilename"])), timeout=90) as response:
-                    shutil.copyfileobj(response, out, length=1 << 20)
+            fetch(FILE.format(name=quote(entry["rfilename"])), pending)
             if not verified(pending, entry):
                 pending.unlink()
                 raise ValueError(f"downloaded asset failed verification: {entry['rfilename']}")
@@ -184,19 +182,19 @@ def instances(directory, tasks):
     return result
 
 
-def prepare(runtime, task, store=None):
+def prepare_batch(runtime, store=None):
     runtime, store = Path(runtime), store or AssetStore()
     link_asset(depot(store), runtime / "Assets")
-    marker = runtime / ".asset_tasks.json"
-    tasks = json.loads(marker.read_text()) if marker.exists() else {}
-    tasks[task] = ["Assets"]
-    write_json(marker, tasks)
-    check_task(runtime, task)
-    print(f"[assets] {task} ready; cache: {store.root}", flush=True)
+    return task_registrar(runtime, store, ["Assets"], check_task)
+
+
+def prepare(runtime, task, store=None):
+    register = prepare_batch(runtime, store)
+    register(task)
 
 
 def check_task(runtime, task):
-    """Fail before booting Isaac Sim; never download during a reset."""
+    """Fail before booting Isaac Sim; never download during a load."""
     runtime = Path(runtime)
     try:
         json.loads((runtime / ".asset_tasks.json").read_text())[task]

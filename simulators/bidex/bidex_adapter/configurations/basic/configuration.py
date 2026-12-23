@@ -1,21 +1,14 @@
 """Standard devices, command mapping and observations for bidex."""
-import os
-
-os.environ.setdefault("MUJOCO_GL", "egl")
-
-import mujoco  # noqa: E402
-import numpy as np  # noqa: E402
+import numpy as np
 
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory
-from kinex_sim.core.mujoco_rendering import render_depth
+from kinex_sim.core.mujoco_rendering import camera_pose, intrinsics, render_depth
 from ...episodes import CAMERAS
 
 # BiDexEnv's right-first packing: arm_joint_position (14), then dex_joint_position (44).
 GROUPS = {"right_arm": "right_franka_jnt_ids", "left_arm": "left_franka_jnt_ids",
           "right_hand": "right_sharpa_jnt_ids", "left_hand": "left_sharpa_jnt_ids"}
-# MuJoCo cameras look along -z with y up; ROS optical frames look along +z with y down.
-OPTICAL = np.diag([1., -1., -1.])
 
 
 class Devices:
@@ -56,17 +49,10 @@ class Devices:
         return render_depth(self._scene(camera), self.env.model)
 
     def intrinsics(self, camera):
-        env = self.env
-        w, h = env.img_width, env.img_height
-        focal = (h / 2) / np.tan(np.deg2rad(env.model.cam_fovy[env.camera_ids[camera]]) / 2)
-        return w, h, float(focal), float(focal), (w - 1) / 2, (h - 1) / 2
+        return intrinsics(self.env.model, self.env.camera_ids[camera], self.env.img_width, self.env.img_height)
 
     def camera_pose(self, camera):
-        """Optical-frame pose (pos, quat_wxyz) in the world frame."""
-        cid, data = self.env.camera_ids[camera], self.env.data
-        quat = np.zeros(4)
-        mujoco.mju_mat2Quat(quat, (data.cam_xmat[cid].reshape(3, 3) @ OPTICAL).flatten())
-        return data.cam_xpos[cid].copy(), quat
+        return camera_pose(self.env.data, self.env.camera_ids[camera])
 
     def apply_targets(self, action):
         action = np.asarray(action, dtype=float)

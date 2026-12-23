@@ -43,7 +43,7 @@ class World:
 def world():
     sim = RoboCasaSim(cameras=('robot0_eye_in_hand',), configuration='hexashell')
     try:
-        sim.reset('PickPlaceCounterToCabinet', 3)
+        sim.load('PickPlaceCounterToCabinet', 3)
         yield World(sim)
     finally:
         sim.close()

@@ -142,7 +142,7 @@ def prepare(runtime, task, store=None):
 
 
 def check_task(runtime, task):
-    """Fail before booting Isaac Sim; never download during a reset."""
+    """Fail before booting Isaac Sim; never download during a load."""
     root = Path(runtime) / "datasets"
     try:
         if json.loads((Path(runtime) / MARKER).read_text()) != pins():

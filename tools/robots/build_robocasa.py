@@ -16,7 +16,8 @@ sys.path[:0] = [str(ROOT / "simulators/robocasa"), str(Path(__file__).parent)]
 
 import rigs  # noqa: E402
 from kinex_sim.core.commands import VELOCITY_TIMEOUT_S  # noqa: E402
-from robocasa_adapter.backend import OPTICAL, RoboCasaSim  # noqa: E402
+from robocasa_adapter.backend import RoboCasaSim  # noqa: E402
+from kinex_sim.core.mujoco_rendering import OPTICAL  # noqa: E402
 from robocasa_adapter.configurations.handcrafted.profiles import profiles as handcrafted_profiles  # noqa: E402
 from robocasa_adapter.configurations.hexashell.profiles import profiles as hexashell_profiles  # noqa: E402
 
@@ -44,7 +45,7 @@ def gripper_urdf(model, controller, fingers):
 
 def main():
     sim = RoboCasaSim(configuration="handcrafted")  # upstream's own controllers, whose OSC clip the goals' texts state
-    sim.reset(sim.default_task, 0)
+    sim.load(sim.default_task, 0)
     model, data, robot = sim.model, sim.data, sim.robot
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)
     body = {name: model.body(name).id for name in (

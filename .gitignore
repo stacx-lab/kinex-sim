@@ -19,10 +19,7 @@ third_party/
 
 recordings/
 
-# RoboTwin's and RoboTwin Plus's seed screens: per-run detail and the table while it is rewritten
-simulators/robotwin/seeds*.json.log.jsonl
-simulators/robotwin/seeds*.json.partial
-simulators/robotwin/seeds*.json.*.stderr
-simulators/robotwin-plus/seeds-*.json.log.jsonl
-simulators/robotwin-plus/seeds-*.json.partial
-simulators/robotwin-plus/seeds-*.json.*.stderr
+# RoboTwin's and RoboTwin 2.0-Plus's seed screens: per-run detail and the table while it is rewritten
+simulators/robotwin*/seeds*.json.log.jsonl
+simulators/robotwin*/seeds*.json.partial
+simulators/robotwin*/seeds*.json.*.stderr

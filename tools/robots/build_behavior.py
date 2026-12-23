@@ -71,7 +71,7 @@ def body(sim, source):
 
 def main():
     sim = R1ProSim()
-    sim.reset(sim.default_task, 0)
+    sim.load(sim.default_task, 0)
     source = rigs.urdf_joints(sim.episode.robot.urdf_path)
     link = sim.link_pose
     devices, files = body(sim, source)

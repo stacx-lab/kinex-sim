@@ -24,11 +24,8 @@ class RoboTwinPlusSim(RoboTwinSim):
     simulator = "robotwin-plus"
     config_directory = "task_config"
     default_task = "handover-block-aloha-agilex-clean"
-
-    def _initialize(self, spec, seed):
-        # All cameras of a control step share one native observation.
-        self._observation_step, self._observation = None, None
-        super()._initialize(spec, seed)
+    # All cameras of a control step share one native observation.
+    _observation_step = _observation = None
 
     def _instruction(self, root, args, episode_info, native):
         """The instruction upstream Plus's evaluation gives its policy after the evaluation setup: drawn from the

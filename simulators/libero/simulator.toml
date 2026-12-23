@@ -25,3 +25,7 @@ camera_wrist = "rgb"
 [configurations.osc]
 description = "The arm takes flange pose targets that upstream's OSC_POSE controller executes, as LIBERO's policies are trained"
 devices = {}  # the arm stays a joint device; it takes pose targets instead of joint targets
+
+[configurations.visual]
+description = "Absolute gripper/tcp targets, grasp and release, and two calibrated RGB views"
+devices = {}

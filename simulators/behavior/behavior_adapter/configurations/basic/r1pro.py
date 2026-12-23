@@ -11,7 +11,7 @@ import numpy as np
 import yaml
 
 from kinex_sim.core import ActionLayout, CommandGroup
-from ...environment import values
+from kinex_sim.core.gpu import values
 
 # Device name: OmniGibson controller group, in the robot's controller order.
 PARTS = {"base": "base", "torso": "trunk", "left_arm": "arm_left", "left_gripper": "gripper_left",

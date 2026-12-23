@@ -1,75 +1,14 @@
-"""RoboCasa's kitchen asset archives, cached once and overlaid onto the generated tree.
-
-Every task samples kitchens from the fixture, texture and generative-texture archives and
-objects from the objaverse, lightwheel and aigen registries, so all six archives are
-prepared together. Upstream publishes stable Box URLs without checksums; ABC mounts two of
-the same packs from this cache. With KINEX_SIM_ASSET_SEED, extracted archives
-(<seed>/robocasa/<root>/) are verified against their per-file sha256 receipts
-(<seed>/robocasa/<name>.json, as RoboEnv records them) and adopted instead of downloading.
-"""
-from concurrent.futures import ThreadPoolExecutor
-import hashlib
+"""Overlay the six kitchen asset packs on the generated RoboCasa tree."""
 import json
 from pathlib import Path
 import shlex
 
-from kinex_sim.assets import AssetStore, link_asset, seed_root
-from kinex_sim.assets.cache import sha256
+from kinex_sim.assets import AssetStore, link_asset
+from kinex_sim.assets.robocasa import ARCHIVES, URL, package, url, verify_receipt
 from kinex_sim.storage import write_json
 
-URL = "https://utexas.box.com/shared/static/{pack}.zip"
-# name: (Box pack ID, archive root directory, its parent below robocasa/models/assets)
-ARCHIVES = {
-    "textures": ("4i85ileasdvstmlln5sbvzptz7keuoy1", "textures", "."),
-    "generative_textures": ("ebaad09k82tmfmlq6ohdkmrh8izl9vn5", "generative_textures", "."),
-    "fixtures_lightwheel": ("idbncsadpnaz1jfl4i6m8qejawk7p9pi", "fixtures", "."),
-    "objaverse": ("03eionyo8fk3a9dsksq9jb8du5lqfw8h", "objaverse", "objects"),
-    "aigen_objs": ("nwi1vrn5pgbo95kushkasa3nx1i012ff", "aigen_objs", "objects"),
-    "objects_lightwheel": ("vckqvvkh1z8t69k8qcpcmee6k66stii4", "lightwheel", "objects"),
-}
+__all__ = ["ARCHIVES", "URL", "package", "url", "verify_receipt", "overlay", "prepare", "check_task", "MARKER"]
 MARKER = ".asset_links.json"
-
-
-def url(name):
-    return URL.format(pack=ARCHIVES[name][0])
-
-
-def verify_receipt(files, root):
-    """Require exactly the receipt's files below root, each with its recorded sha256."""
-    expected = {entry["path"]: entry["sha256"] for entry in files}
-
-    def verify(directory):
-        found = {f"{root}/{path.relative_to(directory)}" for path in directory.rglob("*")
-                 if path.is_file()}
-        if found != set(expected):
-            raise ValueError(f"{directory} does not contain exactly the receipt's {root} files")
-        paths = list(expected)
-        with ThreadPoolExecutor(8) as pool:
-            digests = pool.map(lambda path: sha256(directory.parent / path), paths)
-            for path, digest in zip(paths, digests):
-                if digest != expected[path]:
-                    raise ValueError(f"{directory.parent / path} differs from its receipt")
-    return verify
-
-
-def package(store, name):
-    """The archive's data directory, adopting a seed or downloading as needed."""
-    root, address = ARCHIVES[name][1], url(name)
-    key = "url-" + hashlib.sha256(address.encode()).hexdigest()  # AssetStore.ensure's key
-    data = store.cached("robocasa", name, key)
-    if data is not None:
-        return data
-    seed = seed_root()
-    if seed is not None:
-        receipt = seed / "robocasa" / f"{name}.json"
-        if not receipt.is_file():
-            raise ValueError(f"asset seed lacks {receipt}; seeded preparation never downloads")
-        receipt = json.loads(receipt.read_text())
-        if receipt["url"] != address:
-            raise ValueError(f"seed receipt for {name} names another archive: {receipt['url']}")
-        return store.adopt("robocasa", name, key, seed / "robocasa" / root, subdirectory=root,
-                           url=address, verify=verify_receipt(receipt["files"], root))
-    return store.ensure("robocasa", name, address)
 
 
 def overlay(source, destination, mounted):
@@ -104,7 +43,7 @@ def prepare(runtime, task, store=None):
 
 
 def check_task(runtime, task):
-    """Fail before constructing an environment; never download during a reset."""
+    """Fail before constructing an environment; never download during a load."""
     runtime = Path(runtime)
     try:
         mounted = json.loads((runtime / MARKER).read_text())

@@ -41,6 +41,12 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `rgb` (camera) | `image` (`/<camera>/image`), `camera_info`, in frame `<camera>/base` |
 | `rgbd` (camera) | `image`, `depth` (`/<camera>/depth`, 16UC1 mm, same stamp as its image), `camera_info` |
 
+LIBERO's [`visual` configuration](libero.md#visual-configuration) publishes the arm's `pose_state`
+and accepts `move` goals of `gripper/tcp` in absolute arm-base coordinates. Only the gripper
+declares `joint_state`; it takes `grasp` and `release` goals. All actuators retain `stop`.
+Each RGB camera declares only `image`. The workspace keeps the rig's calibration and the
+gripper's URDF; the arm has no URDF.
+
 A gripper's `target` is the URDF position of its `grip` joint, in the simulator's
 native command units. LIBERO's grip joint is `finger_joint1` in metres. ABC,
 RoboTwin and RoboDojo keep their policies' normalized opening (0 closed, 1 open):
@@ -120,17 +126,18 @@ Setup builds each export in order.
 
 1. Resolve the task's robot ID and read fresh base profiles and URDFs from its rig.
 2. Merge the selected configuration's optional `profiles.yaml`, a patch per device. The
-   standard devices use `basic/` internally. Only names listed by the manifest and the
-   reserved `default` alias are CLI choices.
+   standard devices use `basic/`. Every simulator accepts `--config basic` and
+   `--config default`. Other names require a manifest entry.
 3. Pass the resulting profiles, native task and launch seed to the manifest's optional
    `workspace` hook. Merge its changes last. [HandsOn](handson.md#devices) adjusts camera
    geometry and removes commands for held limbs. [BiDex](bidex.md#episodes) moves cameras
    on out-of-domain episodes. The hook leaves the saved rig and other exports unchanged.
 4. Set the domain and loaded flag, and copy the selected configuration's workspace files.
+   Devices whose final profiles omit `model` export no URDF files.
    The resulting `.kinex/` contains regular files and works independently of this checkout.
 
 Builders in `tools/robots` measure each
-rig from its simulator (`build_abc.py`, `build_robotwin.py`, `build_robodojo.py`,
+rig from its simulator (`build_abc.py`, `build_libero.py`, `build_robotwin.py`, `build_robodojo.py`,
 `build_robocasa.py`, `build_behavior.py`, `build_handson.py`, `build_bidex.py`);
 the native [Kinex checks](kinex.md#compatibility-checks) compare the exported profiles
 with the simulator.
@@ -138,8 +145,8 @@ with the simulator.
 | Robot ID | Devices | Catalog tasks |
 |---|---|---:|
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
-| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`; joint targets, and `<side>_gripper/tcp` move goals besides with `--config goal`), normalized grippers (grasp and release goals besides with `--config goal`), RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
-| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 42 |
+| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`; joint targets, and `<side>_gripper/tcp` move goals besides with `--config goal`), normalized grippers (grasp and release goals besides with `--config goal`), RGB-D `head_camera`, `left_camera`, `right_camera` | 50 Clean + 50 Hard |
+| `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 54 |
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; joint targets, `gripper/tcp` move goals with `--config handcrafted`, or HexaShell's goals with `--config hexashell`), `gripper` taking its integrated command (grasp and release goals with `--config handcrafted`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
@@ -190,10 +197,9 @@ A simulator that serves alternative device sets declares each one in its manifes
 RoboDojo's `depth` makes its cameras RGB-D. Its `hexashell` configuration gives the arms and grippers actions
 ([HexaShell configuration](robodojo.md#hexashell-configuration)); RoboCasa's `handcrafted` gives its arm and gripper goals
 through upstream's own controllers, and its `hexashell` gives every actuator HexaShell's goals and ships two
-function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)); RoboTwin's `goal`, which
-RoboTwin 2.0-Plus shares with its rig, gives its arms and grippers goals beside basic's `joint_target` and gripper
-`target` topics, an arm's move solving the pose once and running the joints there
-([Goal configuration](robotwin.md#goal-configuration)). They name their standard
+function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)); RoboTwin's `goal` gives its arms
+and grippers goals beside basic's `joint_target` and gripper `target` topics, an arm's move solving the pose once and
+running the joints there ([Goal configuration](robotwin.md#goal-configuration)). They name their standard
 devices `basic`, a configuration that changes nothing, so `--config basic` selects them as `--config default` and
 no `--config` do.
 
@@ -248,12 +254,12 @@ Detailed instruction:
 
 `instruction` is always there; a simulator whose evaluator gives its policy more text adds it
 under its own name, such as RoboDojo's `detailed_instruction`. Each simulator's page says where
-its instruction comes from: the backend states it as `description` after its reset.
+its instruction comes from: the backend states it as `description` once loaded.
 
 A run is one episode; the world offers no reset, so starting over is the operator's:
 stop the run and launch another. An episode ending at a step limit, a failed simulator
 step or, with `--early-stop`, where the simulator's evaluator ends it (a success, or a
-task failure with its cause) pauses physics, and wait replies from then on say which.
+task failure with its cause) pauses physics, and wait replies from then on say that it has ended, never why.
 The graph remains available for images and clock; new commands are rejected. The
 episode's native outcome is appended once, when it ends or the run stops, to
 `episode-results.jsonl` in Kinex-Sim's run directory; a simulator may add its own measures, such as BEHAVIOR's partial credit `q_score`

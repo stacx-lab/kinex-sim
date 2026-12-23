@@ -7,7 +7,6 @@ from std_msgs.msg import Header
 from trajectory_msgs.msg import MultiDOFJointTrajectory, MultiDOFJointTrajectoryPoint
 
 from kinex_sim_runtime import dual_arm_demo
-from kinex_sim_runtime.devices import STREAM_QOS
 
 # Index-finger MCP flexion, PIP and DIP (finger2 joints 1, 3 and 4) in the hand's finger-major order.
 CURL = {4: .6, 6: .6, 7: .6}
@@ -21,8 +20,7 @@ class PalmDemo(dual_arm_demo.ControlDemo):
 
     def arms(self):
         for side in ("left", "right"):
-            self.create_subscription(MultiDOFJointState, f"{side}_arm/pose_state",
-                                     lambda msg, d=f"{side}_arm": self.last.update({d: msg}), STREAM_QOS)
+            self.watch(f"{side}_arm", f"{side}_arm/pose_state", MultiDOFJointState)
         self.targets = {side: self.create_publisher(MultiDOFJointTrajectory, f"{side}_arm/pose_target", 1)
                         for side in ("left", "right")}
 

@@ -1,7 +1,7 @@
 """HexaShell commands for the four actuators of one kitchen."""
 import numpy as np
 
-from ..geometry import FINGERS, FLANGE, TCP, placement
+from ..geometry import FLANGE, TCP, placement
 from ..model import Configuration, Operation
 from . import arm, base, gripper, torso
 from .controller import Goals
@@ -23,8 +23,6 @@ def initialize(sim):
     # The grip site OSC tracks, in gripper/tcp and in the flange: both fixed.
     sim.tcp_in_site = np.linalg.inv(placement(sim.data.body(TCP))) @ site
     sim.flange_in_site = np.linalg.inv(placement(sim.data.body(FLANGE))) @ site
-    sim._fingers = [(int(sim.model.jnt_qposadr[j]), int(sim.model.jnt_dofadr[j]))
-                     for j in (sim.model.joint(name).id for name in FINGERS)]
     return Goals(sim)
 
 

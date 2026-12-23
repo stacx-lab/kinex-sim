@@ -1,4 +1,5 @@
 """Shared helpers for end-to-end CLI tests."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -18,3 +19,21 @@ def start(runs, *args, selection="abc"):
     runs.append(record)
     return record
 
+
+def start_pair(runs, first, second):
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        return tuple(pool.map(lambda sim: start(runs, selection=sim), (first, second)))
+
+
+def advance(record, seconds):
+    controller = '''import sys, rclpy
+from kinex_sim.clients import WorldClockClient
+rclpy.init()
+node = rclpy.create_node('integration_controller')
+reply = WorldClockClient(node).wait(float(sys.argv[1]), timeout_s=60.)
+assert reply.success, reply.message
+print(reply.time_s)
+node.destroy_node()
+rclpy.shutdown()
+'''
+    return float(invoke('exec', record['id'], '--', 'python', '-c', controller, seconds).stdout.split()[-1])

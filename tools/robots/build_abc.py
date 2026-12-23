@@ -12,7 +12,8 @@ sys.path[:0] = [str(ROOT / "simulators/abc"), str(ROOT / ".runtime/abc"), str(Pa
 import mujoco  # noqa: E402
 import rigs  # noqa: E402
 from abc_adapter.backend import AbcSim  # noqa: E402
-from abc_adapter.configurations.basic.configuration import GRIPPER_SCALE, OPTICAL  # noqa: E402
+from abc_adapter.configurations.basic.configuration import GRIPPER_SCALE  # noqa: E402
+from kinex_sim.core.mujoco_rendering import OPTICAL  # noqa: E402
 
 HOME = {"left": [-0.20656902, 0.47283894, 0.99431604, -0.7043946, -0.30842298, -0.32864118],
         "right": [0.20160982, 0.39005876, 1.1182956, -0.8726253, 0.13332571, 0.42629892]}
@@ -46,7 +47,7 @@ def gripper_urdf(model, side):
 
 def main():
     sim = AbcSim()
-    sim.reset(sim.default_task, 0, False)
+    sim.load(sim.default_task, 0)
     model, data = sim.env.model, sim.env.data
     mujoco.mj_forward(model, data)
     near, far = (model.vis.map.znear * model.stat.extent, model.vis.map.zfar * model.stat.extent)

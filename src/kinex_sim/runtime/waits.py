@@ -50,11 +50,11 @@ class WaitScheduler:
         else:
             self._pending = end, complete
 
-    def settle(self, time_s, step, ended=False):
-        """ended: as for admit; the end completes the pending wait."""
+    def settle(self, time_s, step, ended=False, *, goal_finished=False):
+        """A goal or the deadline satisfies a wait, even on the episode's last step."""
         if not self._pending:
             return
-        if step >= self._pending[0]:
+        if goal_finished or step >= self._pending[0]:
             self.interrupt(time_s, f"ok; {ENDED}" if ended else "ok", True)
         elif ended:
             self.interrupt(time_s, ENDED)

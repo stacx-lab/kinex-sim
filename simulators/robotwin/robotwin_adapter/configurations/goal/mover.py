@@ -1,5 +1,5 @@
-"""The goal configuration's goals: the tool-point mover of the Programmable System 1 study (kinex-sys1's
-kinex_sys1.kinex.executor) as the arms' own move, and grippers that run until their fingers stop.
+"""The goal configuration's goals: an arm's move, which takes its gripper's TCP to a pose through the arm's joints,
+and a gripper's grasp and release, which run until its fingers stop.
 
 A move goal is a pose of the gripper's TCP. The arm solves it once for its joints, by inverse kinematics on its model
 from the joints it has, its usual posture and its home, preferring a posture within the joint ranges it usually works
@@ -34,9 +34,9 @@ SETTLE_STEPS, SETTLE_TRIES, ARRIVED_RAD, PASSING_RAD, GAIN_RAD = 2, 5, .005, .03
 # A solution must put the TCP within REACH_M of the pose's position. The kinds of solve, tried in turn.
 REACH_M = .015
 KINDS = ("exact", "free roll", "position")
-# The joint ranges each arm usually works in (rad, joint1..joint6): those of upstream's RoboTwin 2.0 Clean expert
-# demonstrations, as the released VLAct OFT Clean checkpoint's dataset statistics tabulate them (their min, max and
-# mean). The arm URDFs' limits are placeholders (+/-10 rad), so an IK solution can be a posture the arm cannot take,
+# The joint ranges each arm usually works in (rad, joint1..joint6): each joint's min, max and mean over upstream's
+# RoboTwin 2.0 Clean expert demonstrations (that dataset's joint-state statistics). The arm URDFs' limits are
+# placeholders (+/-10 rad), so an IK solution can be a posture the arm cannot take,
 # the elbow folded the other way. A solution with a joint more than RANGE_MARGIN outside its range is unusual, on a joint
 # whose range spans less than a turn.
 USUAL = {
@@ -49,7 +49,7 @@ USUAL = {
 }
 RANGE_MARGIN = .15
 FIELDS = ("pose", "arrive", "contact")
-# A gripper's goal has GRIP_STEPS steps for fingers that neither arrive nor stall: the mover waited up to 1.2 s.
+# A gripper's goal has GRIP_STEPS steps, 1.2 s, for fingers that neither arrive nor stall.
 GRIP_STEPS = 30
 
 
@@ -86,7 +86,7 @@ def usual(joints, side):
 
 
 def choose(solve, measured, home, side):
-    """The mover's solve: for each kind in turn, from the measured joints and, when that gives no usual posture, from
+    """A move's solve: for each kind in turn, from the measured joints and, when that gives no usual posture, from
     the usual posture's mean and from home; the first kind with a usual solution wins, its one nearest the measured
     joints; with none usual, the first solution found. solve(kind, start) -> joints or None. Returns (joints, kind,
     start) or (None, None, None)."""
@@ -184,7 +184,8 @@ class JointMove:
 
 
 class Grip(goals.Grip):
-    """A gripper's goal as the mover ran it: up to GRIP_STEPS steps for fingers that neither arrive nor stall."""
+    """A gripper's goal with this configuration's patience: up to GRIP_STEPS steps for fingers that neither arrive
+    nor stall."""
 
     def observe(self, opening):
         self.opening, self.steps = float(opening), self.steps + 1

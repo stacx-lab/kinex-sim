@@ -1,0 +1,56 @@
+# The rig's devices and calibration, with gripper/tcp goals in place of the arm's model and joint interfaces.
+arm:
+  model: null
+  home: null
+  limits: null
+  runtime:
+    observation: pose_state
+  frames:
+    # The wrist camera and gripper mount on this frame; pose_state gives its orientation.
+    flange: {parent: arm:base}
+  description: Franka Panda arm moving gripper/tcp in arm/base, whose +x points horizontally toward camera_agentview, +y right in its image and +z up.
+  operations:
+    joint_state: null
+    joint_target: null
+    stop:
+      description: Stop motion and hold the measured pose.
+    pose_state:
+      description: 'Measured pose in arm/base, stamped at acquisition: transforms[0].translation is the gripper/tcp position in metres, transforms[0].rotation the arm/flange orientation as a quaternion xyzw.'
+      transport: topic
+      direction: output
+      endpoint: /arm/pose_state
+      type: sensor_msgs/msg/MultiDOFJointState
+      qos: {depth: 1, reliability: reliable, durability: transient_local}
+      timeout_s: 10
+    move:
+      description: 'Move gripper/tcp to position_m=[x,y,z] in arm/base, in metres, along a straight line; allow clearance. orientation_xyzw [x,y,z,w] is an absolute arm/flange orientation in arm/base; omitted, the current one is kept. Feedback every 0.05 s reports position_error_m, orientation_error_rad and steps. Result adds stop_reason and the measured pose [x,y,z,qx,qy,qz,qw] as pose_state reports it. Succeeds within 2 mm and 0.035 rad (reached). Holds on stalled, diverging, max_steps (80) or ended. A newer move or stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /arm/move
+      type: custom_interfaces/action/Json
+      qos: &qos {depth: 1, reliability: reliable, durability: volatile}
+      timeout_s: 10
+gripper:
+  description: Panda parallel two-finger gripper. Fingers close along the x axis of gripper/base. The URDF pad links mark the 16 by 16 mm inner pad faces; the inner pad gap is 2 * finger_joint1 - 1 mm.
+  operations:
+    target: null
+    grasp:
+      description: 'Close and keep squeezing. Takes {}. Feedback gives measured opening (0 closed, 1 open) and steps. Result adds stop_reason. Succeeds when closed (reached) or blocked (stalled). Check the images after lifting to verify a grasp. Aborts after 24 steps (late) or on replacement or stop (ended).'
+      transport: action
+      direction: input
+      endpoint: /gripper/grasp
+      type: custom_interfaces/action/Json
+      qos: *qos
+      timeout_s: 10
+    release:
+      description: 'Open fully. Takes {}. Feedback and result as for grasp. Succeeds when open (reached), aborts if blocked (stalled), late or ended.'
+      transport: action
+      direction: input
+      endpoint: /gripper/release
+      type: custom_interfaces/action/Json
+      qos: *qos
+      timeout_s: 10
+camera_agentview: &camera
+  operations:
+    camera_info: null
+camera_wrist: *camera

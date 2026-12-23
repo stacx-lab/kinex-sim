@@ -12,7 +12,6 @@ from sensor_msgs.msg import MultiDOFJointState
 
 from robodojo_adapter import move
 from kinex_sim_runtime import dual_arm_demo
-from kinex_sim_runtime.devices import STREAM_QOS
 
 LIFTS = (.05, .04)  # the left and right TCPs' lifts in metres, clear of the scene
 SIDES = ("left", "right")
@@ -24,8 +23,7 @@ class GoalDemo(dual_arm_demo.ControlDemo):
     def arms(self):
         super().arms()  # joint states, and the joint targets of basic, the default
         for side in SIDES:
-            self.create_subscription(MultiDOFJointState, f"{side}_arm/pose_state",
-                                     lambda msg, d=f"{side}_flange": self.last.update({d: msg}), STREAM_QOS)
+            self.watch(f"{side}_flange", f"{side}_arm/pose_state", MultiDOFJointState)
         self.moves = {side: ActionClient(self, Json, f"{side}_arm/move") for side in SIDES}
         self.grips = {name: ActionClient(self, Json, f"right_gripper/{name}") for name in ("grasp", "release")}
         self.goals = None  # whether the world serves goals rather than targets; None until it serves either
@@ -39,14 +37,6 @@ class GoalDemo(dual_arm_demo.ControlDemo):
             elif super().ready():
                 self.goals = False
         return self.goals is not None
-
-    def send(self, client, goal):
-        """Send a goal and return its handle once the world has accepted it."""
-        sent = client.send_goal_async(Json.Goal(request=json.dumps(goal)))
-        self.wait(sent.done)
-        if not sent.result().accepted:
-            raise AssertionError(f"the world did not accept the goal {goal}")
-        return sent.result()
 
     def positions(self, side):
         if not self.goals:

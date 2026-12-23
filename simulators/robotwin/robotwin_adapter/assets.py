@@ -1,11 +1,10 @@
 """Pinned RoboTwin 2.0 embodiment and object packs, mounted into the generated tree.
 
 Clean (demo_clean) tasks need the embodiment and object packs, as in RoboEnv; Hard
-(demo_randomized) tasks also need the background textures, as every RoboTwin Plus task
-does. Plus shares RoboTwin's asset store. With KINEX_SIM_ASSET_SEED, an already
-extracted, verified RoboEnv cache is adopted instead of downloading.
+(demo_randomized) tasks also need the background textures. RoboTwin 2.0-Plus mounts the
+same packs of the same store. With KINEX_SIM_ASSET_SEED, an already extracted, verified
+RoboEnv cache is adopted instead of downloading.
 """
-import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import shlex
@@ -13,8 +12,9 @@ import zipfile
 import zlib
 
 from kinex_sim.assets import AssetStore, link_asset, seed_root
+from kinex_sim.assets.cache import sha256
+from kinex_sim.assets.tasks import task_registrar
 from kinex_sim.catalog import resolve
-from kinex_sim.storage import write_json
 
 REVISION = "785feb15aa4a4f532395ad2b1d2be5f28cb561ad"
 URL = "https://huggingface.co/datasets/TianxingChen/RoboTwin2.0/resolve/{revision}/{name}.zip"
@@ -25,11 +25,6 @@ ARCHIVES = {
 # Randomized backgrounds (domain_randomization.random_background), which Hard's demo_randomized draws from.
 BACKGROUND = {"background_texture": (
     10970687027, "54ede0fb5b783e0faa2bc98720d3affd6ca3bb9280b225b48c1aafaf31473070")}
-
-
-def _sha256(path):
-    with path.open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def _crc32(path):
@@ -54,7 +49,7 @@ def members(bundle, name):
 def verify_seed(archive, name, size, digest):
     """Check a seed's archive against the pin, then its extracted files against the archive."""
     def verify(directory):
-        if archive.stat().st_size != size or _sha256(archive) != digest:
+        if archive.stat().st_size != size or sha256(archive) != digest:
             raise ValueError(f"{archive} differs from the pinned {name} archive")
         with zipfile.ZipFile(archive) as bundle:
             expected = {}
@@ -88,54 +83,49 @@ def package(store, name):
     return store.ensure("robotwin", name, url, checksum=digest, size=size, contains=(name,))
 
 
-def packs(task, simulator="robotwin"):
-    """A catalog task's native task and the packs it needs: Hard's demo_randomized also draws backgrounds, and
-    every Plus task mounts them, as its perturbation configurations may."""
-    spec = resolve(simulator, task=task)[2]
-    randomized = simulator != "robotwin" or spec["task_config"] != "demo_clean"
-    return spec["native_task"], {**ARCHIVES, **(BACKGROUND if randomized else {})}
+def _entry(task):
+    """Provisioning passes entries in bulk. Direct callers may still name a task."""
+    return resolve("robotwin", task=task)[2] if isinstance(task, str) else task
 
 
-def prepare(runtime, task, store=None, *, simulator="robotwin"):
-    """Mount the packs of a catalog task (its ID without the simulator's prefix, or a native name: Clean)."""
-    runtime, store, selection = Path(runtime), store or AssetStore(), task
-    task, archives = packs(selection, simulator)
-    mounted = []
-    for name in archives:
-        destination = runtime / "assets" / name
-        link_asset(package(store, name) / name, destination)
-        mounted.append(str(destination.relative_to(runtime)))
-    marker = runtime / ".asset_tasks.json"
-    tasks = json.loads(marker.read_text()) if marker.exists() else {}
-    # A native task's Clean and Hard preparations share an entry; it keeps every pack either mounted.
-    tasks[task] = sorted({*tasks.get(task, ()), *mounted})
-    write_json(marker, tasks)
-    check_task(runtime, selection, simulator=simulator)
-    print(f"[assets] {selection} ready; cache: {store.root}", flush=True)
+def packs(task):
+    return ARCHIVES if task["task_config"] == "demo_clean" else ARCHIVES | BACKGROUND
 
 
-def check_task(runtime, task, *, simulator="robotwin"):
-    """Fail before constructing a scene; never download during a reset."""
-    runtime, selection = Path(runtime), task
-    task, archives = packs(selection, simulator)
+def prepare_batch(runtime, store=None):
+    """Mount each pack once, deferring the background textures until the first Hard task."""
+    runtime, store = Path(runtime), store or AssetStore()
+    mounted = set()
+    register = task_registrar(runtime, store, (), check_task)
+
+    def prepare_task(task):
+        entry = _entry(task)
+        archives = packs(entry)
+        for name in archives:
+            if name not in mounted:
+                link_asset(package(store, name) / name, runtime / "assets" / name)
+                mounted.add(name)
+        register(entry, [f"assets/{name}" for name in archives])
+
+    return prepare_task
+
+
+def prepare(runtime, task, store=None):
+    prepare_batch(runtime, store)(task)
+
+
+def check_task(runtime, task):
+    """Fail before constructing a scene. A missing Hard texture must not block Clean."""
+    runtime, entry = Path(runtime), _entry(task)
     try:
-        paths = json.loads((runtime / ".asset_tasks.json").read_text())[task]
-        needed = {f"assets/{name}" for name in archives}
-        if needed <= set(paths) and all((runtime / path).is_dir() for path in paths):
+        paths = json.loads((runtime / ".asset_tasks.json").read_text())[entry["id"]]
+        needed = {f"assets/{name}" for name in packs(entry)}
+        if needed <= set(paths) and all((runtime / path).is_dir() for path in needed):
             embodiment = runtime / "assets/embodiments/aloha-agilex/config.yml"
-            if embodiment.is_file() and (runtime / f"envs/{task}.py").is_file():
+            if embodiment.is_file() and (runtime / f"envs/{entry['native_task']}.py").is_file():
                 return
     except (OSError, ValueError, KeyError):
         pass
+    simulator, selection = entry["id"].split("/", 1)
     raise RuntimeError(f"RoboTwin assets for {selection!r} are not prepared. Run: "
                        f"kinex-sim prepare {simulator} --task {shlex.quote(selection)}")
-
-
-def prepare_plus(runtime, task, store=None):
-    """RoboTwin Plus's asset preparer (simulators/robotwin-plus/simulator.toml)."""
-    prepare(runtime, task, store, simulator="robotwin-plus")
-
-
-def check_plus_task(runtime, task):
-    """RoboTwin Plus's asset checker."""
-    check_task(runtime, task, simulator="robotwin-plus")

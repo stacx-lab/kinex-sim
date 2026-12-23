@@ -1,12 +1,10 @@
 """Pinned, bundled assets and noninteractive LIBERO configuration."""
-import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
-import shutil
 
-from kinex_sim.assets import asset_root, link_asset
+from kinex_sim.assets.cache import sha256
 from kinex_sim.catalog import resolve
 from kinex_sim.project import project_root
 from kinex_sim.storage import write_json
@@ -41,22 +39,10 @@ def prepare(runtime, task):
         config.write_text(PRIVATE_MACROS)
     elif config.read_text() != PRIVATE_MACROS:
         raise ValueError(f'Unexpected robosuite logging configuration: {config}')
-    # The upstream bundles these assets. Move them once into a single copy that
-    # outlives regenerated source; preparation holds the source lock.
-    source = runtime / 'libero/libero/assets'
-    destination = asset_root(runtime.parent.parent) / 'libero/assets'
-    if not source.is_symlink() and source.is_dir():
-        if destination.exists():
-            shutil.rmtree(source)
-        else:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.move(source, destination)
-    link_asset(destination, source)
     files = task_files(runtime, task)
     marker = runtime / '.asset_tasks.json'
     receipts = json.loads(marker.read_text()) if marker.exists() else {}
-    receipts[task] = {str(p.relative_to(runtime)): hashlib.sha256(p.read_bytes()).hexdigest()
-                      for p in files}
+    receipts[task] = {str(p.relative_to(runtime)): sha256(p) for p in files}
     write_json(marker, receipts)
     check_task(runtime, task)
 
@@ -70,7 +56,7 @@ def check_task(runtime, task):
         if not (runtime / 'libero/libero/assets').is_dir():
             raise ValueError('missing model assets')
         for path in task_files(runtime, task):
-            if hashlib.sha256(path.read_bytes()).hexdigest() != receipt[str(path.relative_to(runtime))]:
+            if sha256(path) != receipt[str(path.relative_to(runtime))]:
                 raise ValueError('asset checksum mismatch')
     except (OSError, ValueError, KeyError) as error:
         raise RuntimeError(f'LIBERO assets unavailable; run kinex-sim prepare libero --task {task}') from error

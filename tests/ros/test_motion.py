@@ -1,19 +1,30 @@
 """Actuator endpoints validate, replace and stop; an arm's move action reaches goals that world waits await."""
 import json
 import math
+import threading
+import time
+from types import SimpleNamespace
+
 import pytest
+import rclpy
 from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
+from custom_interfaces.srv import Wait
 from rclpy.action import ActionClient
+from rclpy.context import Context
+from rclpy.executors import MultiThreadedExecutor
+from rclpy.node import Node
 from sensor_msgs.msg import JointState, MultiDOFJointState
 from std_msgs.msg import Float64, Header
 from std_srvs.srv import Trigger
 from geometry_msgs.msg import Quaternion, Transform, Twist, Vector3
 from trajectory_msgs.msg import (JointTrajectory, JointTrajectoryPoint, MultiDOFJointTrajectory,
                                  MultiDOFJointTrajectoryPoint)
-from kinex_sim_runtime.devices import STREAM_QOS
+from kinex_sim.runs.domains import DomainLease
+from kinex_sim_runtime.devices import STREAM_QOS, device
 from tests.ros.support import Graph, ended, execute
+from tests.toy_backend import ToyBackend
 
 
 def trajectory(positions, names=('slide', 'rotate'), **point):
@@ -51,7 +62,9 @@ def test_arm_target_validates_replaces_and_stops(tmp_path):
     graph = Graph(tmp_path)
     try:
         states, publisher, stop = endpoints(graph, 'axes', 'joint_target', JointTrajectory)
-        position = lambda: [dict(zip(states[-1].name, states[-1].position))[name] for name in ('slide', 'rotate')]
+
+        def position():
+            return [dict(zip(states[-1].name, states[-1].position))[name] for name in ('slide', 'rotate')]
         send(graph, publisher, trajectory([.2, .1]))
         assert graph.wait(1.5).success
         graph.until(lambda: position() == pytest.approx([.2, .1]))
@@ -95,7 +108,9 @@ def test_pose_target_moves_the_tip_validates_and_stops(tmp_path):
         palms = []
         graph.node.create_subscription(MultiDOFJointState, 'reach/pose_state', palms.append, STREAM_QOS)
         states, publisher, stop = endpoints(graph, 'reach', 'pose_target', MultiDOFJointTrajectory)
-        position = lambda: list(states[-1].position)
+
+        def position():
+            return list(states[-1].position)
         assert graph.wait(.3).success
         graph.spin(.1)
         assert position() == pytest.approx([.5, -.5])  # uncommanded, the simulator holds the arm
@@ -232,6 +247,9 @@ def test_gripper_target_persists_and_stop_keeps_it(tmp_path):
     graph = Graph(tmp_path)
     try:
         states, publisher, stop = endpoints(graph, 'finger', 'target', Float64)
+        subscriptions = graph.node.get_subscriptions_info_by_topic('/finger/target')
+        assert {sub.node_name for sub in subscriptions} == {'world'}
+        assert states[-1].name == ['finger']
         send(graph, publisher, Float64(data=-1.))
         assert graph.wait(.1).success
         graph.until(lambda: states[-1].position[0] == -1.)
@@ -268,5 +286,106 @@ def test_terminal_episode_rejects_commands_and_stays_stoppable(tmp_path, mode):
         assert graph.owner.poll() is None
         assert states[-1].position[0] == 0.
         assert graph.call(stop, Trigger.Request()).success
+    finally:
+        graph.close()
+
+
+def test_commands_apply_in_order_while_stops_are_served():
+    """The first of two targets is held up in its callback: the second waits for it, a stop does not."""
+    order, held = [], threading.Event()
+
+    def submit(run):
+        if not order and not held.is_set():
+            held.wait(5.)
+        run()
+
+    async def request(function):
+        return function()
+    context = Context()
+    rclpy.init(context=context, domain_id=(lease := DomainLease()).domain)
+    node, client = Node("world", context=context), Node("client", context=context)
+    node.sim, node.request = ToyBackend(), request
+    node.world = SimpleNamespace(submit=submit, release=lambda *_: None, hold=lambda _: held.set(),
+                                 commands=SimpleNamespace(set_group=lambda _, values: order.extend(values)))
+    executor = MultiThreadedExecutor(num_threads=4, context=context)
+    spinner = threading.Thread(target=executor.spin, daemon=True)
+    try:
+        device(next(d for d in node.sim.devices if d.name == "finger"), node)
+        target = client.create_publisher(Float64, "finger/target", 10)
+        stop = client.create_client(Trigger, "finger/stop")
+        for each in (node, client):
+            executor.add_node(each)
+        spinner.start()
+        assert stop.wait_for_service(10.)
+        while not target.get_subscription_count():
+            time.sleep(.01)
+        for value in (.1, .2):
+            target.publish(Float64(data=value))
+        time.sleep(.5)  # both have arrived
+        assert order == []
+        assert stop.call(Trigger.Request(), timeout_sec=5.).success
+        deadline = time.monotonic() + 5.
+        while len(order) < 2 and time.monotonic() < deadline:
+            time.sleep(.01)
+        assert order == [.1, .2]
+    finally:
+        held.set()
+        executor.shutdown()
+        context.try_shutdown()
+        lease.close()
+
+
+def test_completed_goals_release_their_requests_and_ignore_late_cancellation(monkeypatch):
+    import asyncio
+    from kinex_sim_runtime import devices
+
+    pending, ends, completions = [], [], []
+
+    async def request(fn):
+        fn()
+
+    def start(operation, fields, complete, feedback):
+        completions.append(complete)
+
+    monkeypatch.setattr(devices, "ActionServer", lambda *args, **kwargs: None)
+    node = SimpleNamespace(executor=None, request=request, ended=[],
+                           world=SimpleNamespace(start=start, submit=pending.append, end=lambda *args: ends.append(args)))
+    server = devices.Goals(SimpleNamespace(device="arm", name="move", type=devices.JSON_ACTION), node)
+
+    def accept(index, *, immediate=False):
+        handle = SimpleNamespace(request=goal(.5, -.5), goal_id=SimpleNamespace(uuid=bytes([index]) * 16),
+                                 execute=lambda: None, succeed=lambda: None)
+        asyncio.run(server.accept(handle.request))
+        if immediate:
+            completions[-1]("succeeded", {"message": "reached"})
+        asyncio.run(server.accepted(handle))
+        return handle
+
+    first = accept(1)
+    server.cancel(first)
+    completions[0]("succeeded", {"message": "reached"})
+    assert asyncio.run(server.execute(first)).success
+    second = accept(2)
+    pending.pop()()
+    assert not ends
+    completions[1]("succeeded", {"message": "reached"})
+    assert asyncio.run(server.execute(second)).success
+    third = accept(3, immediate=True)
+    assert asyncio.run(server.execute(third)).success
+    assert node.ended == [handle.goal_id.uuid for handle in (first, second, third)] and not server._goals
+
+
+def test_terminal_wait_reports_both_goal_ids_once(tmp_path):
+    graph = Graph(tmp_path, backend='pair_pose_toy', max_steps=1)
+    try:
+        left, right = arms(graph)
+        near = execute(graph, left, goal(.6, -.5))
+        far = execute(graph, right, goal(1., -.5))
+        reply = graph.call(graph.wait_client, Wait.Request(seconds=.1))
+        assert reply.success and reply.message == 'ok; the episode has ended'
+        assert [bytes(item.uuid) for item in reply.ended] == [bytes(h.goal_id.uuid) for h in (near, far)]
+        assert ended(graph, near) == (GoalStatus.STATUS_SUCCEEDED, True, 'reached')
+        assert ended(graph, far) == (GoalStatus.STATUS_ABORTED, False, 'the episode has ended')
+        assert not graph.call(graph.wait_client, Wait.Request(seconds=0.)).ended
     finally:
         graph.close()

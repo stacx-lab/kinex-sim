@@ -6,6 +6,8 @@ domain-randomized `demo_randomized` configuration (Hard). The integration
 follows RoboEnv's RoboTwin device runtime. Upstream is pinned to
 `ea8b21121ebb3cd201ff5b3fe361944ac94eda3f`; see the
 [design and CLI guide](README.md) for shared lifecycle and timing contracts.
+[RoboTwin 2.0-Plus](robotwin-plus.md) runs the same tasks under Plus's perturbation
+configurations with this adapter.
 
 ```bash
 kinex-sim prepare robotwin
@@ -17,9 +19,6 @@ kinex-sim setup robotwin/handover-block-aloha-agilex --directory ../my-robotwin-
 `robotwin` selects `handover_block`. Task IDs keep RoboEnv's embodiment suffix,
 for example `robotwin/stack-blocks-two-aloha-agilex`; native names such as
 `stack_blocks_two` also resolve, to Clean.
-
-[RoboTwin 2.0-Plus](robotwin-plus.md) runs the same tasks under Plus's perturbation
-configurations on its own source tree.
 
 ## Hard
 
@@ -81,10 +80,13 @@ installed: the expert dry run plans with mplib.
 `patches/robotwin/0001-runtime.patch` is RoboEnv's runtime patch without its
 unused YAM hunks: an explicit SAPIEN render device, optional cuRobo with mplib
 planning, verified grasp candidates behind an embodiment flag, and planner effort
-and seed from `ROBOENV_PLANNER_*`. `0002-expert-plan-failures.patch` lets the expert dry
-run continue past a failed plan, as upstream's expert does elsewhere: a grasp without a
-pose fails the plan and later grasps return placeholder actions, so the run reaches the
-episode info that upstream's evaluation draws its instruction from.
+and seed from `ROBOENV_PLANNER_*`.
+
+`patches/robotwin/0002-expert-plan-failures.patch` lets the expert dry run during load
+continue past a failed plan: a grasp that finds no pose fails the plan instead of
+raising, and later grasps return the placeholder actions of a replay without planning.
+The run then reaches the episode info upstream's evaluation draws its instruction from;
+its motion is discarded with the scene either way ([Timing and episodes](#timing-and-episodes)).
 
 Preparation mounts the pinned `TianxingChen/RoboTwin2.0` packs
 (`785feb15aa4a4f532395ad2b1d2be5f28cb561ad`): `embodiments.zip` and
@@ -94,6 +96,20 @@ preparing Clean IDs alone does not.
 With `KINEX_SIM_ASSET_SEED=DIR` naming a depot of the extracted packs, they
 are verified against their archives (every member's size and CRC) and moved into
 the store instead of being downloaded.
+
+If an older checkout prepared RoboTwin before patch 0002, `kinex-sim prepare`
+will report stale generated source. Stop active RoboTwin runs, move
+`.runtime/robotwin` aside and rerun `kinex-sim prepare robotwin`. Keep
+`.runtime/assets` in place to reuse the downloaded packs.
+
+On a multi-GPU host, if the SAPIEN denoiser reports a CUDA memory access error,
+expose one GPU per process and select its local CUDA index. For example, to run
+on GPU 1, use
+
+```bash
+CUDA_VISIBLE_DEVICES=1 ROBOTWIN_RENDER_DEVICE=cuda:0 \
+  kinex-sim demo robotwin/adjust-bottle-aloha-agilex-hard --config goal
+```
 
 ## Devices
 
@@ -139,9 +155,9 @@ and it ships no library.
 
 ### Goal configuration
 
-With `--config goal` each arm and gripper takes goals beside basic's targets: an arm's `move` is the tool-point
-mover of the Programmable System 1 study, which solves the pose once for the arm's joints and runs the joints there
-in joint space, as a program's joint trajectory would ([mover.py](../simulators/robotwin/robotwin_adapter/configurations/goal/mover.py)),
+With `--config goal` each arm and gripper takes goals beside basic's targets: an arm's `move` solves the pose of
+its gripper's TCP once for the arm's joints and runs the joints there in joint space, as a program's joint
+trajectory would ([mover.py](../simulators/robotwin/robotwin_adapter/configurations/goal/mover.py)),
 and a gripper's `grasp` and `release` run its fingers until they stop. The goals are `custom_interfaces/action/Json`
 actions of this backend's own: a goal, its feedback and its result are JSON objects, the
 [configuration's executor](../simulators/robotwin/robotwin_adapter/configurations/goal/configuration.py) advances
@@ -164,7 +180,7 @@ kinex-sim launch robotwin/stack-blocks-two-aloha-agilex --config goal --executio
 meant to meet an object or the table (`contact`, `false` by default), as a gripper's final approach or a press.
 
 1. The flange of the pose is solved on the kinematic model of upstream's planner (`robot.<side>_mplib_planner`)
-   by the IK search of Kinex's `kinex.common.kinematics`, which the mover device ran: Levenberg-Marquardt whose
+   by the IK search of Kinex's `kinex.common.kinematics`: Levenberg-Marquardt whose
    damping adapts to each step, five attempts from a start and from starts perturbed by up to 0.35 rad, the
    solution nearest the start; bounded by 200 steps an attempt rather than Kinex's 0.1 s, so that a solve does not
    depend on load. It solves three ways in turn: the exact pose; the hand's approach axis, the TCP's x, aligned with
@@ -175,14 +191,14 @@ meant to meet an object or the table (`contact`, `false` by default), as a gripp
    found. The goal ends `unreachable` as it starts, moving nothing, when no way solves.
 2. Usual: the arm URDFs' limits are placeholders (±10 rad), so a solution can fold the elbow the other way. A
    solution is usual when no joint lies more than 0.15 rad outside the joint ranges of upstream's RoboTwin 2.0
-   Clean expert demonstrations (`mover.USUAL`, as the released VLAct OFT Clean checkpoint's dataset statistics
-   tabulate them), on joints whose range spans less than a turn; their mean is the usual posture. Each joint of a
+   Clean expert demonstrations (`mover.USUAL`, that dataset's joint-state statistics), on joints whose range
+   spans less than a turn; their mean is the usual posture. Each joint of a
    solution is taken a whole turn nearest the measured one.
 3. The joints run to the solution together on a rest-to-rest quintic (Kinex's `lib.motion.trajectory` profile),
    one point per 0.04 s step, as fast as the joint that travels farthest allows within 3 rad/s and 3 rad/s², the
    acceleration bound of upstream's expert planner for this embodiment (cuRobo's `max_acceleration`): a 1 rad
-   reach lasts 1.39 s. Each point is the arm's joint target, applied as basic's targets are: once a frame,
-   with zero velocity. Nothing ends the path early, contact included, and nothing checks it for collisions.
+   reach lasts 1.39 s. The move sends each point as an immediate position target with zero target velocity.
+   Nothing ends the path early, contact included, and nothing checks it for collisions.
 4. After the last point the arm settles, checked then and every second step, at most 5 times: until its joints are
    within 0.005 rad of the solution (0.03 rad with `arrive` false) or the largest joint error decreases by less
    than 0.002 rad. If progress stalls or the settling time runs out with a joint still outside the pass-through
@@ -207,51 +223,47 @@ Sending a goal advances no time. Send both arms their goals, then wait on the wo
 ends and names it, so waiting for goals costs no more budget than their motion (see the shared
 [wait semantics](README.md)).
 
-`kinex.lib.mover.move(poses)` takes the mover device's request: 1 to 8 entries run in order, each a pose of either
+`kinex.lib.mover.move(poses)` runs 1 to 8 entries in order, each a pose of either
 arm in `world:base` (or nothing) and either gripper's opening. The arms of an entry get their goals together; they
 settle where a gripper acts (with them, or alone in the next entry) and at the call's last pose, and pass the
-others. A close is the gripper's `grasp`, a wider opening its `release`. It returns the mover's report: the status
+others. A close is the gripper's `grasp`, a wider opening its `release`. It returns a report: the status
 (`done`, or the pose that stopped short and why), each entry's poses with how far each arm ended from its pose and
 how it solved it, the measured TCPs in `world:base`, each gripper's command, measured opening and whether it holds
 something, the world time and what is left of the episode's budget. It never raises for a motion that stopped short.
 
 ## Timing and episodes
 
-Physics runs at 250 Hz. One control frame is ten substeps, 0.04 seconds: RoboEnv's
-absolute-joint practice protocol. Each frame sets both arms' native joint drive
-targets once, and calls the native normalized `set_gripper` before every substep,
-keeping its saturation and per-call rate limit. Upstream's own `take_action`
-retimes each action with TOPP over a variable number of substeps; that timing is
-not reproduced, as in RoboEnv.
+Physics runs at 250 Hz. Each 0.04 s control frame spans ten physics substeps.
+Both `basic` and `goal` track timed `<arm>/joint_target` trajectories with velocity
+feedforward. The adapter samples the commanded positions at the start and end
+of the frame, then linearly interpolates between them over the ten substeps.
+Each substep uses the frame's mean target velocity, which reduces the lag from
+joint damping. Clients supply positions and `time_from_start` as usual.
 
-In the goal configuration an arm that follows a joint trajectory on
-`<arm>/joint_target` (points with `time_from_start`) takes the trajectory's
-velocity too: kinex-sim's world gives the backend each frame's trajectory
-velocity, and the frame's drive targets run along the trajectory over its ten
-substeps with that velocity, as upstream's demonstrations were driven and as a
-trajectory controller feeds a trajectory forward. A frame target alone, with zero
-velocity, is what the drives' damping holds the arm back from: on a 1.5 s
-rest-to-rest move at the demonstrations' pace it lags the trajectory by up to
-0.065 rad (about 0.17 s); followed with its velocity, by at most 0.004 rad. A target
-taken at once, an arm under a goal and the basic configuration keep frame targets.
+Immediate targets, stops, held positions and the points from an arm's `move`
+goal use zero target velocity. The native normalized `set_gripper` runs before
+every substep, keeping its saturation and per-call rate limit. The control
+period stays fixed even though upstream's own `take_action` retimes each
+action with TOPP over a variable number of substeps.
 
-The episode starts as upstream evaluation does, in evaluation mode throughout: `setup_demo`
-for the native seed, the expert dry run (`play_once`, whose planning may fail), then
-`setup_demo` again. Upstream sets the mode before its expert check; it selects the
-background texture pool, whose size shifts the seed's later draws, so only then does the dry
-run see the scene that is evaluated and that its instruction describes. It takes about a minute.
-Success is upstream's `check_success`, evaluated on every substep from the first action on, as
-upstream's `take_action` does, and latched; a stepped episode's step limit is the catalog's
-`max_steps`, the native `step_lim` for Clean and 1.5 times it for [Hard](#hard); a realtime run has
-none. `--early-stop` ends the
+The episode starts as upstream evaluation does: `setup_demo` for the native seed in
+evaluation mode, the expert dry run (`play_once`), then `setup_demo` again. Evaluation
+mode (`eval_mode`) selects the background texture pool, whose size shifts every later
+draw of the seed, so only under it does the dry run see the scene that is evaluated.
+The dry run plans with mplib, not the seed screen's cuRobo, so its plan may fail on a
+screened seed; it then runs on to its episode info (patch 0002), and an episode whose
+info yields no instruction refuses to start, where upstream would fall back to the task
+name. Loading takes about a minute. Success is
+upstream's `check_success`, evaluated on every substep from the first action on, as
+upstream's `take_action` does, and latched. A stepped
+episode's step limit is the catalog's `max_steps`, the native `step_lim` for Clean and 1.5 times it for
+[Hard](#hard); a realtime run has none. `--early-stop` ends the
 episode at the first success, as the evaluator does; RoboTwin has no failure termination.
 
 The [task description](devices.md#task-description)'s `instruction` is the one upstream's
 evaluation then gives its policy (`build_instruction`): drawn for the native seed from the dry
-run's episode details, among the task config's `seen` instructions (`demo_clean`) or
-`unseen` ones (Hard's `demo_randomized`), as for upstream's default 100-episode evaluation.
-An episode whose dry run yields no instruction, for which upstream would fall back to the
-task name, refuses to start. Its `context` names, from upstream's object
+run's episode details, among the task config's `eval_instruction` pool (`seen` for `demo_clean`,
+`unseen` for Hard's `demo_randomized`), as for upstream's default 100-episode evaluation. Its `context` names, from upstream's object
 descriptions, the objects that scan_object, put_object_cabinet, place_object_basket,
 place_object_scale, place_object_stand and place_a2b_left/right act on (each raw name and its
 last `seen` description) and adjust_bottle's assigned arm; other tasks state `{}`.
@@ -262,8 +274,8 @@ With `--record`, spectators `third_person`, `left_wrist` and `right_wrist` follo
 the head and wrist cameras at 960×720.
 
 ```bash
-pixi run --frozen -e robotwin smoke                      # native: timing, gripper, reset, rendering
-KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # every task loads and steps (~35 min)
+pixi run --frozen -e robotwin smoke                      # native: timing, gripper, episode, rendering
+KINEX_SIM_ALL_TASKS=1 pixi run --frozen -e robotwin smoke # all 50 Clean and 50 Hard tasks load and step
 pixi run --frozen -e robotwin test-ros
 kinex-sim demo robotwin
 kinex-sim demo robotwin --config goal

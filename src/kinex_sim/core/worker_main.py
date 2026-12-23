@@ -10,7 +10,7 @@ from multiprocessing.connection import Connection
 
 from kinex_sim.core.worker import DYNAMIC, STATIC, decode, encode
 
-STATIC_CHANGES = ("__init__", "__setattr__", "configure_spectators", "reset")
+STATIC_CHANGES = ("__init__", "configure_spectators", "load")
 
 
 def snapshot(backend, names):
@@ -33,16 +33,15 @@ def serve(connection, factory):
             break
         try:
             if method == "__init__":
-                backend, result = factory(**kwargs), None
-            elif method == "__setattr__":
-                result = setattr(backend, *args)
+                backend = factory(**kwargs)
+                result = [name for name in dir(factory) if name[0] != "_" and callable(getattr(factory, name))]
             else:
                 result = getattr(backend, method)(*args, **kwargs)
             reply = ("ok", result)
         except Exception as error:
             reply = ("error", (type(error).__name__, str(error), traceback.format_exc()))
         names = DYNAMIC + (STATIC if method in STATIC_CHANGES else ())
-        connection.send(encode((*reply, snapshot(backend, names) if backend is not None else None)))
+        connection.send(encode((*reply, snapshot(backend, names))))
         if method == "close":
             return
     if backend is not None:

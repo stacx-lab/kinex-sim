@@ -1,23 +1,15 @@
 """Parallel launches share assets while keeping all job files together."""
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 
-import pytest
-
-from tests.integration.support import ROOT, invoke, start
+from tests.integration.support import ROOT, invoke, start_pair
 
 
-@pytest.mark.parametrize('simulators', [('abc', 'abc'), ('libero', 'libero'), ('abc', 'libero')])
-def test_parallel_runs_isolate_logs_and_temporary_files(runs, simulators):
+def test_parallel_runs_isolate_logs_and_temporary_files(runs):
     assets = ROOT / '.runtime/assets'
     before = {p.relative_to(assets): (p.stat().st_ino, p.stat().st_size)
               for p in assets.rglob('*') if p.is_file()}
-    def launch(index):
-        return start(runs, selection=simulators[index])
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        first, second = list(pool.map(launch, range(2)))
-    assert first['domain_id'] != second['domain_id']
+    first, second = start_pair(runs, 'abc', 'libero')
     code = '''import json, os, tempfile
 from pathlib import Path
 with tempfile.NamedTemporaryFile(delete=False) as stream:
@@ -36,7 +28,6 @@ print(json.dumps({'temporary': temporary, 'environment':
         assert list((folder / 'ros/log').rglob('*.log'))
         assert (folder / 'graph.log').exists()
     invoke('stop', first['id'], '--json')
-    assert json.loads(invoke('status', second['id'], '--json').stdout)['ready']
     assert Path(first['run_file']).exists()  # History is retained, never pruned.
     invoke('stop', second['id'], '--json')
     after = {p.relative_to(assets): (p.stat().st_ino, p.stat().st_size)

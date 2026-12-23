@@ -9,11 +9,10 @@ import numpy as np  # noqa: E402
 
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.mujoco_rendering import camera_pose, intrinsics, render_depth
 
 SIDES = ("left", "right")
 GRIPPER_SCALE = 0.0475  # upstream _GRIPPER_CTRL_MAX: finger joint meters per policy unit
-# MuJoCo cameras look along -z with y up; ROS optical frames look along +z with y down.
-OPTICAL = np.diag([1.0, -1.0, -1.0])
 
 
 def joint_names():
@@ -53,9 +52,6 @@ class Devices:
             groups.append(CommandGroup(f"{side}_gripper", (offset + 6,), (0.0,), (1.0,),
                                        scalar=True))
         self.layout = ActionLayout(tuple(joint_names()), tuple(groups))
-        self._camera_ids = {
-            c: mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, c) for c in self.cameras
-        }
 
     def state(self):
         """14-D positions (policy space) and velocities in the same units."""
@@ -65,24 +61,10 @@ class Devices:
         return pos, vel
 
     def camera_pose(self, camera):
-        """Optical-frame pose (pos, quat_wxyz) in the world frame."""
-        cid = mujoco.mj_name2id(self.env.model, mujoco.mjtObj.mjOBJ_CAMERA, camera)
-        if cid < 0:
-            raise KeyError(camera)
-        d = self.env.data
-        rot = d.cam_xmat[cid].reshape(3, 3) @ OPTICAL
-        quat = np.zeros(4)
-        mujoco.mju_mat2Quat(quat, rot.flatten())
-        return d.cam_xpos[cid].copy(), quat
+        return camera_pose(self.env.data, camera)
 
     def intrinsics(self, camera):
-        """width, height, fx, fy, cx, cy in pixels."""
-        m, cid = self.env.model, self._camera_ids[camera]
-        if m.cam_sensorsize[cid].any():
-            raise NotImplementedError("cameras with sensorsize are not supported")
-        w, h = self.width, self.height
-        fy = (h / 2) / math.tan(math.radians(m.cam_fovy[cid]) / 2)
-        return w, h, fy, fy, (w - 1) / 2, (h - 1) / 2
+        return intrinsics(self.env.model, camera, self.width, self.height)
 
     def _scene(self, camera):
         if camera not in self.cameras:
@@ -98,7 +80,6 @@ class Devices:
 
     def render_depth(self, camera):
         """(H, W) float32 metres along the optical axis; 0 where nothing is within the clip range."""
-        from kinex_sim.core.mujoco_rendering import render_depth
         return render_depth(self._scene(camera), self.env.model)
 
     def apply_targets(self, action):

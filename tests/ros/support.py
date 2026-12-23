@@ -17,6 +17,7 @@ from rosgraph_msgs.msg import Clock
 from std_srvs.srv import Trigger
 
 from kinex_sim.runs.domains import DomainLease
+from kinex_sim.runs.processes import STOP_S
 from kinex_sim_runtime.devices import STREAM_QOS
 
 
@@ -89,8 +90,10 @@ class Graph:
     def start(self, argv):
         log = open(self.tmp_path / f"process_{len(self.processes)}.log", "w+")
         self.logs.append(log)
-        process = subprocess.Popen(argv, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                                   env=self.env)
+        # A shell's background job ignores SIGINT, and what it starts would too.
+        process = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                   start_new_session=True, env=self.env,
+                                   preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
         self.processes.append(process)
         return process
 
@@ -164,9 +167,9 @@ class Graph:
 
     def stop(self, process):
         if process.poll() is None:
-            os.killpg(process.pid, signal.SIGINT)
+            process.send_signal(signal.SIGINT)  # ros2 launch forwards it to the world
             try:
-                process.wait(timeout=8)
+                process.wait(timeout=1.5 * STOP_S)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait(timeout=5)

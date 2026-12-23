@@ -10,89 +10,39 @@ and invalid.
 import json
 import time
 
-import rclpy
-from builtin_interfaces.msg import Duration
-from rclpy.node import Node
-from rosgraph_msgs.msg import Clock
-from sensor_msgs.msg import CameraInfo, Image, JointState
+from sensor_msgs.msg import CameraInfo
 from std_msgs.msg import Float64
-from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
+from trajectory_msgs.msg import JointTrajectory
 
-from kinex_sim.clients import WorldClockClient
-from kinex_sim_runtime.devices import FRAME_QOS, STREAM_QOS
+from kinex_sim_runtime import demo as shared
+from kinex_sim_runtime.devices import STREAM_QOS
 
 # How a world wait's reply begins when a refused command ended it (see the design guide's command topics).
 REFUSED = "ended early by a refused command"
 
 
-class ControlDemo(Node):
+class ControlDemo(shared.Demo):
     tolerance = 0.03  # how close an arm comes to its goal, in the units of error()
     commands = "arm trajectories, {effector} cycle, target rejection"  # what the demo commands, for its report
 
     def __init__(self, name, camera, depth, hand=None, offsets=(0.2, 0.15)):
         super().__init__(name)
-        self.camera, self.depth, self.hand, self.offsets, self.last = camera, depth, hand, offsets, {}
+        self.camera, self.depth, self.hand, self.offsets = camera, depth, hand, offsets
         self.effector = "right_hand" if hand else "right_gripper"
         self.info_count = 0
-        self.create_subscription(Clock, "/clock", lambda msg: self.last.update(clock=msg), STREAM_QOS)
-        self.create_subscription(JointState, f"{self.effector}/joint_state",
-                                 lambda msg: self.last.update({self.effector: msg}), STREAM_QOS)
+        self.watch(self.effector, f"{self.effector}/joint_state")
         self.create_subscription(CameraInfo, f"{camera}/camera_info", self.on_info, STREAM_QOS)
         self.arms()
         self.gripper = (self.create_publisher(JointTrajectory, "right_hand/joint_target", 1) if hand
                         else self.create_publisher(Float64, "right_gripper/target", 1))
-        self.world = WorldClockClient(self)
 
     def on_info(self, msg):
         self.info_count += 1
 
-    def frame(self):
-        """The camera's current frame as a reader takes it: subscribe, then the first
-        image and, for RGB-D, the equally stamped depth."""
-        received = {"image": [], "depth": []}
-        names = ("image", "depth") if self.depth else ("image",)
-        subscriptions = [self.create_subscription(Image, f"{self.camera}/{name}",
-                                                  lambda msg, name=name: received[name].append(msg),
-                                                  FRAME_QOS) for name in names]
-
-        def pair():
-            depths = {(m.header.stamp.sec, m.header.stamp.nanosec): m for m in received["depth"]}
-            for image in received["image"]:
-                stamp = image.header.stamp.sec, image.header.stamp.nanosec
-                if not self.depth or stamp in depths:
-                    return image, depths.get(stamp)
-        try:
-            self.wait(pair)
-            return pair()
-        finally:
-            for subscription in subscriptions:
-                self.destroy_subscription(subscription)
-
-    def wait(self, predicate, timeout=30):
-        end = time.monotonic() + timeout
-        while rclpy.ok() and time.monotonic() < end:
-            if predicate():
-                return
-            rclpy.spin_once(self, timeout_sec=0.02)
-        raise RuntimeError("timed out waiting for ROS graph or control result")
-
-    def spin(self, seconds):
-        end = time.monotonic() + seconds
-        while time.monotonic() < end:
-            rclpy.spin_once(self, timeout_sec=0.01)
-
-    def advance(self, duration_s=2.04):
-        result = self.world.wait(duration_s)
-        if not result.success:
-            raise RuntimeError(f"world wait failed: {result.message}")
-        self.wait(lambda: self.last.get("clock") and self.sim_time() + 1e-9 >= result.time_s)
-        self.spin(0.1)  # allow observation callbacks to drain
-
     def arms(self):
         """Each arm's state as self.last["<side>_arm"] and its command publisher as self.targets[side]."""
         for side in ("left", "right"):
-            self.create_subscription(JointState, f"{side}_arm/joint_state",
-                                     lambda msg, d=f"{side}_arm": self.last.update({d: msg}), STREAM_QOS)
+            self.watch(f"{side}_arm", f"{side}_arm/joint_state")
         self.targets = {side: self.create_publisher(JointTrajectory, f"{side}_arm/joint_target", 1)
                         for side in ("left", "right")}
 
@@ -100,9 +50,7 @@ class ControlDemo(Node):
         return list(self.last[f"{side}_arm"].position)
 
     def target(self, side, positions):
-        self.targets[side].publish(JointTrajectory(
-            joint_names=list(self.last[f"{side}_arm"].name),
-            points=[JointTrajectoryPoint(positions=positions, time_from_start=Duration(sec=1))]))
+        self.targets[side].publish(self.trajectory(f"{side}_arm", positions))
 
     def moved(self, side, start, offset):
         """The goal offset from start: a swing of the first joint."""
@@ -138,14 +86,8 @@ class ControlDemo(Node):
     def grip(self, opening):
         if not self.hand:
             return self.gripper.publish(Float64(data=opening))
-        self.gripper.publish(JointTrajectory(joint_names=list(self.last["right_hand"].name), points=[
-            JointTrajectoryPoint(positions=[q + (1 - opening) * self.hand.get(i, 0.)
-                                            for i, q in enumerate(self.hand_start)],
-                                 time_from_start=Duration(sec=1))]))
-
-    def sim_time(self):
-        stamp = self.last["clock"].clock
-        return stamp.sec + stamp.nanosec * 1e-9
+        self.gripper.publish(self.trajectory("right_hand", [q + (1 - opening) * self.hand.get(i, 0.)
+                                                            for i, q in enumerate(self.hand_start)]))
 
     def run(self):
         # Backends may build scenes or start renderers for minutes before serving devices.
@@ -171,12 +113,7 @@ class ControlDemo(Node):
             raise AssertionError(f"{self.effector} did not close")
         if self.info_count <= infos_start:
             raise AssertionError("top camera did not publish during motion")
-        image, depth = self.frame()
-        if image.encoding != "rgb8" or len(image.data) != image.width * image.height * 3:
-            raise AssertionError("invalid camera image")
-        if depth is not None and (depth.encoding != "16UC1" or depth.header != image.header
-                                  or (depth.width, depth.height) != (image.width, image.height)):
-            raise AssertionError("invalid registered depth image")
+        image = self.frame(self.camera, self.depth)
         rtf = elapsed_sim / elapsed_wall
         self.reject("left")
         self.advance(0.17)
@@ -204,14 +141,4 @@ class ControlDemo(Node):
 
 
 def main(name, camera, depth=True, hand=None, offsets=(0.2, 0.15), demo=ControlDemo):
-    rclpy.init()
-    node = demo(name, camera, depth, hand, offsets)
-    try:
-        node.run()
-    finally:
-        node.destroy_node()
-        rclpy.try_shutdown()
-
-
-if __name__ == "__main__":
-    main()
+    shared.run(lambda: demo(name, camera, depth, hand, offsets))

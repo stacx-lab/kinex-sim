@@ -18801,6 +18801,7 @@ packages:
   - numpy ; extra == 'cli'
   - scipy ; extra == 'cli'
   - numpy ; extra == 'dev'
+  - scipy ; extra == 'dev'
   - pytest ; extra == 'dev'
   - ruff ; extra == 'dev'
   requires_python: '>=3.12'

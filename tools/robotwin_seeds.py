@@ -1,6 +1,6 @@
 """Screen RoboTwin's seeds as upstream's evaluation does and write the table a launch's seed reads
-(simulators/robotwin/seeds.json; Hard's demo_randomized: seeds-demo_randomized.json; RoboTwin Plus's
-configurations: simulators/robotwin-plus/seeds-CONFIG.json).
+(simulators/robotwin/seeds.json for Clean's demo_clean; seeds-demo_randomized.json for Hard's demo_randomized;
+simulators/robotwin-plus/seeds-CONFIG.json for RoboTwin 2.0-Plus's configurations).
 
     pixi run --frozen -e robotwin-screen install-curobo   # once
     pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --gpus 0,1,2,4
@@ -8,16 +8,15 @@ configurations: simulators/robotwin-plus/seeds-CONFIG.json).
     pixi run --frozen -e robotwin-screen python tools/robotwin_seeds.py --simulator robotwin-plus \
         --task-config demo_light --gpus 0,1,2,4
 
-RoboTwin Plus's evaluation (script/eval_policy.py: main, eval_policy) admits seeds the same way from its own tree
-and configurations; its loop is mirrored below, as it has no reusable argument helper.
-
 Upstream's evaluation (scripts/eval_policy_xpolicylab.py: main, eval_remote_policy) tries the seeds
 100000 · (1 + eval seed) and up, eval seed 0 here, in order, and evaluates a seed only once its expert
 check has passed:
   - setup_demo, the scripted expert (play_once) and close_env, without UnStableError or any other error;
   - then the expert's plan_success and check_success;
   - then the evaluation's own setup_demo, without error.
-The k-th seed it evaluates is a launch's seed k.
+The k-th seed it evaluates is a launch's seed k. RoboTwin 2.0-Plus's evaluation (script/eval_policy.py: main,
+eval_policy) admits seeds the same way from its own tree and configurations; its loop is mirrored here (one_plus), as
+it has no reusable argument helper.
 
 The screen runs that check with upstream's own code: the pinned revision exported unpatched to
 .runtime/robotwin-screen/tree, this checkout's prepared assets, upstream's task arguments (load_task_args),
@@ -99,12 +98,13 @@ def export(revision, simulator="robotwin"):
 
 
 def link_backgrounds(simulator="robotwin"):
-    """demo_randomized and Plus's configurations draw backgrounds from assets/background_texture, prepared with a
-    Hard or Plus task."""
+    """A configuration besides demo_clean may draw backgrounds from assets/background_texture, prepared with a task of
+    any such configuration."""
     textures = ROOT / f".runtime/{simulator}/assets/background_texture"  # robotwin_adapter.assets.BACKGROUND
     if not textures.is_dir():
-        raise SystemExit(f"prepare a task first (kinex-sim prepare {simulator} --task TASK, a Hard task for "
-                         "robotwin): its configurations need the background textures")
+        task = "TASK-hard" if simulator == "robotwin" else "TASK-light"
+        raise SystemExit(f"prepare such a task first (kinex-sim prepare {simulator} --task {task}): "
+                         "the configuration needs the background textures")
     if not (tree(simulator) / "assets/background_texture").exists():
         (tree(simulator) / "assets/background_texture").symlink_to(textures.resolve())
 
@@ -257,13 +257,14 @@ def main():
     import curobo  # noqa: F401  run install-curobo first: upstream's evaluation plans with cuRobo
     revision = manifest(args.simulator)["source_revision"]
     export(revision, args.simulator)
-    if args.simulator != "robotwin" or args.task_config != "demo_clean":
+    if args.task_config != "demo_clean":
         link_backgrounds(args.simulator)
     upstream_edits()
     catalog = tomllib.loads((ROOT / f"simulators/{args.simulator}/tasks.toml").read_text())["tasks"]
     names = args.tasks or list(dict.fromkeys(task["native_task"] for task in catalog
                                              if task["task_config"] == args.task_config))
     first = 100000 * (1 + EVAL_SEED)
+    # RoboTwin Clean's table carries no configuration field.
     facts = {"source_revision": revision, "eval_seed": EVAL_SEED, "planner": "curobo v0.7.8",
              **({"task_config": args.task_config}
                 if args.simulator != "robotwin" or args.task_config != "demo_clean" else {})}

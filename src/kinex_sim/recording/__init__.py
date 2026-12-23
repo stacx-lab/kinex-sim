@@ -29,6 +29,15 @@ def finalize(record, returncode):
     """Validate recorder completion, retaining the original run failure if present."""
     path = Path(record['recording_dir']) / 'recording.json'
     error = record.get('error')
+    if not error and record.get('run_file'):
+        failure = Path(record['run_file']).with_name('recording-failure.json')
+        if failure.is_file():
+            try:
+                error = json.loads(failure.read_text())['error']
+                if not isinstance(error, str) or not error:
+                    raise ValueError('missing error message')
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                error = f'Cannot read recording failure: {exc}'
     try:
         metadata = json.loads(path.read_text())
         if (not isinstance(metadata, dict) or not isinstance(metadata.get('state'), str)

@@ -22,7 +22,7 @@ def test_the_workspace_of_a_task_and_seed_matches_its_episode(tmp_path, task, se
     rig = Rig(f"bidex/{task}", tmp_path, seed=seed)  # the workspace kinex-sim setup exports for it
     sim = BiDexSim()
     try:
-        sim.reset(task, seed)
+        sim.load(task, seed)
         model, data = sim.env.model, sim.env.data
         groups = {group.name: list(group.indices) for group in sim.layout.groups}
         head = rig.mount("right_arm") if sim.env.robot_type == "dual_fr3v2_sharpa" else None

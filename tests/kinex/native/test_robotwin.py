@@ -24,7 +24,7 @@ def assert_pose(expected, measured, atol=2e-5):
 @pytest.fixture(scope="module")
 def sim():
     sim = RoboTwinSim()
-    sim.reset("handover_block", 0)
+    sim.load("handover_block", 0)
     yield sim
     sim.close()
 

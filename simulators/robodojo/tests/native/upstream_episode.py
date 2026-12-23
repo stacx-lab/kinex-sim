@@ -21,14 +21,11 @@ import types
 
 import numpy as np
 
+from kinex_sim.core.gpu import values
 from robodojo_adapter import backend, move
 from robodojo_adapter.native.environment import SIDES, boot
 
 mode, task, seed, limit, frames = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), int(sys.argv[5])
-
-
-def numeric(value):
-    return value.detach().cpu().numpy().astype(float) if hasattr(value, "detach") else np.asarray(value, float)
 
 
 def state(env):
@@ -38,8 +35,8 @@ def state(env):
         if kind in ("rigid", "articulation"):
             position, rotation = layout.get_instance_pose(0, inst_name=name)
             if position is not None:
-                objects[name] = [*numeric(position).tolist(), *numeric(rotation).tolist()]
-    return {"joints": [numeric(robot.data.joint_pos[0]).tolist() for robot in env.robot_manager.robot_key],
+                objects[name] = [*values(position).tolist(), *values(rotation).tolist()]
+    return {"joints": [values(robot.data.joint_pos[0]).tolist() for robot in env.robot_manager.robot_key],
             "objects": objects,
             "evaluation": {"actions": int(env.take_action_cnt[0]), "success": bool(env.success[0]),
                            "ended": bool(env.end_flag[0]), "checks": len(rewards.check_list[0]),
@@ -59,7 +56,7 @@ def targets(sim):
         if kind == "rigid":
             position, _ = layout.get_instance_pose(0, inst_name=name)
             if position is not None:
-                places.append((np.linalg.inv(base) @ np.r_[numeric(position), 1.])[:3])
+                places.append((np.linalg.inv(base) @ np.r_[values(position), 1.])[:3])
     reach = [place for place in places if .15 < np.linalg.norm(place[:2]) < .55]
     goal = min(reach, key=lambda place: np.linalg.norm(place - start[:3])) if reach else start[:3] + [.1, 0., -.05]
     # Through the object, 3 cm above its origin and 6 cm past it, so the fingers push it.
@@ -86,7 +83,7 @@ def targets(sim):
 
 def run_backend(path):
     sim = backend.RoboDojoSim(max_steps=limit or None, early_stop=True, configuration="basic")
-    sim.reset(task, seed)
+    sim.load(task, seed)
     trace, actions = [state(sim.env)], []
     for action in targets(sim):
         if sim.done:

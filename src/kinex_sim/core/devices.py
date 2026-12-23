@@ -50,19 +50,8 @@ class SpectatorView:
             raise ValueError('spectator dimensions must be positive')
 
 
-def spectator_views(pairs, width, height, views=None):
-    """The spectator views of (name, source) pairs at width x height; only those named in `views`, if given."""
-    return tuple(SpectatorView(name, source, width, height) for name, source in pairs
-                 if views is None or name in views)
-
-
 # Camera samples per simulated second while a camera is subscribed, unless the backend sets camera_rate_hz.
 CAMERA_RATE_HZ = 30.
-
-
-def camera_rate(backend):
-    """How often subscribed cameras render: the backend's camera_rate_hz, if it has one, else CAMERA_RATE_HZ."""
-    return getattr(backend, 'camera_rate_hz', CAMERA_RATE_HZ)
 
 
 class SampleSchedule:

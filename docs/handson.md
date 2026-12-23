@@ -75,7 +75,7 @@ Booting Isaac, converting the scene and settling take minutes (about 2.5 on an L
 Control runs at 30 Hz: four 1/120 s PhysX substeps per step, eight 1/240 s for
 `t37_scrub_bottle`. Each step also records the evaluator's per-substep PhysX ground-truth
 trace, which its settle gate and contact checkers read. A step costs hundreds of milliseconds
-of wall time (0.4–0.9 s on a shared L40S), so a realtime run lags the clock; prefer
+of wall time (0.4–0.9 s on a shared L40S), so a realtime run is slower than real time; prefer
 `stepped`. A stepped run's step limit, the catalog's `max_steps`, is upstream's
 evaluation budget (`budgets.json`, three times the 75th percentile of demonstration length;
 the `eval_flex` tasks keep their native durations), from 222 steps (`t19`) to 7200
@@ -173,6 +173,21 @@ per task but no seeds, so their episodes need not be the protocol's trials. A su
 `zero_shot` track runs the protocol's trials, but through upstream's own evaluator and its
 policy transports, not through Kinex-Sim.
 
+
+## Workspace configurations
+
+The default and `--config basic` use the standard devices without a library.
+`--config v14` adds the [RSI HandsOn Core-50 V14 global workspace](../simulators/handson/handson_adapter/configurations/v14/workspace/).
+It ships `kinex.lib.bimanual`, `pathcheck`, `sight`, `wuji` and seven skills, including
+`playbook`. Task-specific practice files are excluded. The standard profiles, seeded
+camera geometry and read-only left devices on held tasks are unchanged. The library
+was developed using Core-50 practice episodes and requires arm joint positions and
+camera calibration. Use it for experiments outside the official zero-shot protocol.
+
+```sh
+kinex-sim setup handson/t24-place-ball-in-bowl --config v14 --seed 0 --directory ../hands-v14
+kinex-sim launch handson/t24-place-ball-in-bowl --config v14 --seed 0 --execution-mode stepped --early-stop
+```
 
 ## Devices
 

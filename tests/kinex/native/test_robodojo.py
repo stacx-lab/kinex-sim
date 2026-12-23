@@ -8,22 +8,17 @@ import sys
 import numpy as np
 import pytest
 
-from kinex_sim.core.worker import WorkerBackend
+from robodojo_adapter.worker import RoboDojoWorker
 from tests.kinex.geometry import Rig, compose, requires_kinex, rt
 
 pytestmark = requires_kinex
 
 
-class Native(WorkerBackend):
-    simulator = "robodojo"
-    close_timeout_s = 120.
-
-
 @pytest.fixture(scope="module")
 def sim():
-    sim = Native(python=sys.executable, env=dict(os.environ), max_steps=60)
+    sim = RoboDojoWorker(python=sys.executable, env=dict(os.environ), max_steps=60)
     sim.configure_spectators()
-    sim.reset("pack_objects_into_box", 0)
+    sim.load("pack_objects_into_box", 0)
     yield sim
     sim.close()
 
@@ -40,12 +35,12 @@ def test_rig_matches_native_arms_fingers_and_cameras(tmp_path, sim):
         q = sim.state()[0]
         for side, offset in (("left", 0), ("right", 7)):
             flange = rig.flange(f"{side}_arm", q[offset:offset + 6])
-            np.testing.assert_allclose(flange[0], sim.native("link_pose", side, "link6")[0], atol=1e-4)
-            np.testing.assert_allclose(flange[1], sim.native("link_pose", side, "link6")[1], atol=1e-4)
+            np.testing.assert_allclose(flange[0], sim.link_pose(side, "link6")[0], atol=1e-4)
+            np.testing.assert_allclose(flange[1], sim.link_pose(side, "link6")[1], atol=1e-4)
             grip = compose(flange, rig.mount(f"{side}_gripper"))
             for finger, link, atol in (("finger_a", "link7", 1e-4), ("finger_b", "link8", 2e-3)):
                 expected = compose(grip, rig.link(f"{side}_gripper", [q[offset + 6]], finger))
-                measured = sim.native("link_pose", side, link)
+                measured = sim.link_pose(side, link)
                 np.testing.assert_allclose(expected[0], measured[0], atol=atol)
                 np.testing.assert_allclose(expected[1], measured[1], atol=atol)
             camera = compose(flange, rig.mount(f"{side}_camera"))

@@ -3,10 +3,9 @@
 Control follows RoboEnv's absolute-joint practice protocol: every 0.04 s frame
 sets both arms' native joint drive targets, and the native normalized gripper
 setter runs on each of the ten 250 Hz physics substeps. Upstream's evaluation
-reset (setup, expert dry run, evaluation setup) and success checks are kept.
-By default, the basic configuration, the devices take joint and grip targets on
-topics. The goal configuration (configurations/goal) also gives them goals and
-follows joint trajectories with their velocity.
+setup (expert dry run followed by evaluation setup) and success checks are kept.
+Both configurations track timed joint targets with their velocity. The goal
+configuration also serves arm moves and gripper goals.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -14,28 +13,27 @@ import importlib
 import json
 import os
 from pathlib import Path
-import random
 import sys
 
 import numpy as np
 import yaml
 
 from kinex_sim.catalog import resolve
+from kinex_sim.core import Backend
 from kinex_sim.core.actions import ActionBackend
-from kinex_sim.core.devices import spectator_views
 from kinex_sim.project import project_root
 from .assets import check_task
 from .configurations import select
 from .configurations.basic.configuration import Devices, CAMERAS, SUBSTEPS
 
+
 def seed_table(task_config="demo_clean", simulator="robotwin"):
     """The seeds upstream's evaluation runs under a task configuration, by task, in order (tools/robotwin_seeds.py
-    screens them): RoboTwin's seeds.json for Clean's demo_clean and seeds-<configuration>.json for another, such as
-    Hard's; RoboTwin Plus's seeds-<configuration>.json for each of its configurations."""
-    simulators = Path(__file__).resolve().parents[2]
-    if simulator == "robotwin" and task_config == "demo_clean":
-        return simulators / "robotwin/seeds.json"
-    return simulators / simulator / f"seeds-{task_config}.json"
+    screens them): seeds.json for Clean's demo_clean and seeds-<configuration>.json for another, such as Hard's
+    demo_randomized and each of RoboTwin 2.0-Plus's."""
+    directory = Path(__file__).resolve().parents[2] / simulator
+    clean = simulator == "robotwin" and task_config == "demo_clean"
+    return directory / ("seeds.json" if clean else f"seeds-{task_config}.json")
 
 
 SEEDS = seed_table()
@@ -78,8 +76,6 @@ def scene_context(task, env, root):
 # Upstream's default evaluation size (eval_policy_xpolicylab.py test_num), which also caps an episode's instructions.
 EVALUATION_EPISODES = 100
 PHYSICS_DT = 1 / 250
-SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
-              ("right_wrist", "right_camera"))
 
 
 def runtime(simulator="robotwin"):
@@ -125,69 +121,39 @@ def task_args(root, task_name, *, task_config="demo_clean", embodiment="aloha-ag
     return args
 
 
-class RoboTwinSim(ActionBackend, Devices):
-    simulator = "robotwin"
-    config_directory = "env_cfg/task_config"
+class RoboTwinSim(ActionBackend, Devices, Backend):
+    # The catalog, generated tree and seed tables it runs, and the tree's directory of task configurations.
+    simulator, config_directory = "robotwin", "env_cfg/task_config"
     default_task = "handover_block"
     period = SUBSTEPS * PHYSICS_DT
     width, height = 320, 240
+    SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
+                  ("right_wrist", "right_camera"))
 
     def __init__(self, *, cameras=CAMERAS, max_steps=None, early_stop=False, configuration=None):
         # goal: the goal configuration's module, or None for basic's standard devices.
-        self.configuration, self.goal = configuration, select(configuration)
-        # The goal configuration follows joint trajectories with their velocity (step's rates); basic keeps RoboEnv's
-        # frame targets.
-        self.follows_trajectories = self.goal is not None
+        self.goal = select(configuration)
+        self.actions = self.goal.ACTIONS if self.goal else ()
         self.cameras = tuple(cameras)
-        # env is the native upstream task instance; task is its catalog name.
+        # env is the native upstream task instance; task is its native name.
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = None
-        self.spectators, self._spectators, self._depth = (), {}, {}
+        self._spectators, self._depth = {}, {}
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def configure_spectators(self, width=960, height=720, views=None):
-        self.spectators = spectator_views(SPECTATORS, width, height, views)
-
-    @property
-    def actions(self):
-        """Basic's devices take topics only, so none; in the goal configuration each arm's move and each gripper's
-        grasp and release."""
-        return self.goal.ACTIONS if self.goal else ()
-
-    def reset(self, task, seed, randomize=True):
+    def load(self, task, seed):
         """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
         spec = resolve(self.simulator, task=task)[2]
-        check_task(runtime(self.simulator), spec["id"].split("/", 1)[1], simulator=self.simulator)
-        candidate = type(self)(cameras=self.cameras, max_steps=self.max_steps, early_stop=self.early_stop,
-                               configuration=self.configuration)
-        candidate.spectators = self.spectators
-        # Native scene generation seeds process RNGs; a failed reset keeps the live
-        # episode's future randomness.
-        python_rng, numpy_rng = random.getstate(), np.random.get_state()
-        try:
-            candidate._initialize(spec, seed)
-            if hasattr(self, "layout") and candidate.layout != self.layout:
-                raise ValueError("reset cannot change the action layout")
-        except BaseException:
-            candidate.close()
-            random.setstate(python_rng)
-            np.random.set_state(numpy_rng)
-            raise
-        self.close()
-        self.__dict__.update(candidate.__dict__)
-        self.executor = self.goal.GoalActions(self) if self.goal else None
-
-    def _initialize(self, spec, seed):
+        check_task(runtime(self.simulator), spec)
         self.task, self.seed = spec["native_task"], seed
-        self.native_seed = native = native_seed(self.task, seed, spec.get("task_config", "demo_clean"),
-                                                self.simulator)
+        self.native_seed = native = native_seed(self.task, seed, spec["task_config"], self.simulator)
         with in_runtime(self.simulator) as root:
             # Upstream reads ./assets while importing its action utilities.
             importlib.import_module("envs.utils.action")
             task_class = getattr(importlib.import_module(f"envs.{self.task}"), self.task)
-            args = task_args(root, self.task, task_config=spec.get("task_config", "demo_clean"),
+            args = task_args(root, self.task, task_config=spec["task_config"],
                              embodiment=spec.get("embodiment", "aloha-agilex"),
                              config_directory=self.config_directory)
             # Upstream's evaluation sets eval_mode before its expert check. The mode selects the background
@@ -204,7 +170,6 @@ class RoboTwinSim(ActionBackend, Devices):
                 self.expert_error = None
             except Exception as error:
                 self.expert_error = f"{type(error).__name__}: {error}"
-            self.expert_plan_success = bool(getattr(self.env, "plan_success", False))
             self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True, **deepcopy(args))
             self.description = {"instruction": self._instruction(root, args, episode_info, native),
                                 "context": scene_context(self.task, self.env, root)}
@@ -216,51 +181,43 @@ class RoboTwinSim(ActionBackend, Devices):
         for camera in self.cameras:
             self._camera(camera)
         self._index()
+        if self.goal:
+            self.goal.index(self)
+            self.executor = self.goal.GoalActions(self)
         self.steps, self.done = 0, False
         self.initialization = {"native_seed": int(native)}
-        # Upstream's evaluation first checks success within the first action, not at reset.
+        # Upstream's evaluation first checks success within the first action, not at the start.
         self.success = False
         self.reward = float(self.success)
-        if self.spectators:
-            for view in self.spectators:
-                self._open_spectator(view)
-            self.render_spectators()
+        for view in self.spectators:
+            self._open_spectator(view)
 
     def _instruction(self, root, args, episode_info, native):
-        """The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info.
-        Upstream falls back to the task name when that info yields no instruction, which never happens to an
-        episode it evaluates (its expert succeeded); such an episode refuses to start."""
+        """The instruction upstream's evaluation gives its policy, drawn from the dry run's episode info. Upstream
+        falls back to the task name when it can draw none; the episode refuses to start instead."""
         if str(root / "scripts") not in sys.path:
             sys.path.insert(0, str(root / "scripts"))
         evaluation = importlib.import_module("eval_policy_xpolicylab")
         instruction = evaluation.build_instruction(
             args, episode_info, evaluation.resolve_eval_instruction({}, args), EVALUATION_EPISODES, native)
         if instruction == args["task_name"]:
-            raise RuntimeError(f"{args['task_name']} native seed {native}: upstream's instruction pool is empty "
-                               f"(expert dry run: {self.expert_error or 'no episode info'})")
+            raise RuntimeError(f"{args['task_name']} native seed {native}: no instruction can be drawn "
+                               f"(expert dry run: {self.expert_error or 'no error'})")
         return instruction
 
-    def _index(self):
-        super()._index()
-        if self.goal:
-            self.goal.index(self)
+    def step_commands(self, commands):
+        """A timed trajectory moves between the two samples. Instant targets, holds and
+        goal commands already have their new value at the start of the frame."""
+        start = commands.action(self.time_s)
+        self.step(commands.action(self.time_s + self.period), start=start)
 
-    @property
-    def time_s(self):
-        return self.steps * self.period
-
-    def step(self, action, rates=None):
-        """rates: the goal configuration's joint trajectories' velocities over this step, by arm group, as kinex-sim's
-        world gives a backend that follows trajectories."""
+    def step(self, action, *, start=None):
         if self.done:
             raise RuntimeError("episode is done")
         action = np.array(action, dtype=float)
         if self.executor is not None:
             self.executor.apply(action)
-        if self.goal:
-            self.goal.apply_targets(self, action, rates)
-        else:
-            self.apply_targets(action)
+        self.apply_targets(action, start)
         self.steps += 1
         self.env.take_action_cnt = self.steps
         self.reward = float(self.success)

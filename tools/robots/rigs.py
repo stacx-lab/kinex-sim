@@ -441,33 +441,6 @@ def source_gripper(source, drive, fingers, lower, upper, name, comment, limits=(
     return urdf(name, comment, links, chain)
 
 
-def source_tree(source, root, name, comment):
-    """A kinematic-only copy of the native URDF subtree below link root, renamed base_link, with
-    the native joint order."""
-    subtree, grown = {root}, True
-    while grown:
-        children = {joint.find("child").get("link") for joint in source.values()
-                    if joint.find("parent").get("link") in subtree}
-        grown = not children <= subtree
-        subtree |= children
-    links, joints = ["base_link"], []
-    for joint in source.values():
-        parent = joint.find("parent").get("link")
-        if parent not in subtree:
-            continue
-        child = joint.find("child").get("link")
-        entry = {"name": joint.get("name"), "type": joint.get("type"), "child": child,
-                 "parent": "base_link" if parent == root else parent, "origin": urdf_origin(joint)}
-        if entry["type"] != "fixed":
-            entry.update(_motion(joint))
-        if (mimic := joint.find("mimic")) is not None:
-            entry["mimic"] = (mimic.get("joint"), float(mimic.get("multiplier", 1)),
-                              float(mimic.get("offset", 0)))
-        links.append(child)
-        joints.append(entry)
-    return urdf(name, comment, links, joints)
-
-
 def patch(base, target):
     """The merge patch that takes base to target, as kinex_sim.catalog.robots.merge applies it: removed keys
     become None, shared mappings recurse, and anything else, a new mapping whole, takes target's value."""

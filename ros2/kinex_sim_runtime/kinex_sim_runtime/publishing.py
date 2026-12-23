@@ -5,7 +5,7 @@ import time
 from rosgraph_msgs.msg import Clock
 from sensor_msgs.msg import CameraInfo, Image
 
-from kinex_sim.core.devices import SampleSchedule, camera_rate
+from kinex_sim.core.devices import SampleSchedule
 from . import conversions as conv
 from .devices import STREAM_QOS, Camera
 
@@ -15,12 +15,16 @@ ACKNOWLEDGED = 'world/spectator/acknowledged'
 ACKNOWLEDGE_TIMEOUT_S = 60.
 
 
+class FinalFrameTimeout(TimeoutError):
+    """The recorder did not confirm all views before shutdown."""
+
+
 def stamp_ns(stamp):
     return stamp.sec * 1_000_000_000 + stamp.nanosec
 
 
 class Spectator:
-    """The owner thread renders; a timer publishes the latest frame so reliable writes never block physics."""
+    """The owner thread renders; the executor publishes the latest frame so reliable writes never block physics."""
 
     def __init__(self, node, view):
         self.view, self.frame = view, f'spectator_{view.name}'
@@ -28,7 +32,7 @@ class Spectator:
         self.info = node.create_publisher(CameraInfo, f'world/spectator/{view.name}/camera_info', STREAM_QOS)
         self._lock = threading.Lock()
         self._pending = None
-        node.create_timer(.005, self._flush)
+        self._ready = node.create_guard_condition(self._flush)
 
     def submit(self, stamp, sim, rgb):
         info = conv.camera_info(stamp, self.frame, self.view.width, self.view.height,
@@ -36,6 +40,7 @@ class Spectator:
         image = conv.image(stamp, self.frame, rgb)
         with self._lock:
             self._pending = (info, image)
+        self._ready.trigger()
 
     def _flush(self):
         with self._lock:
@@ -52,7 +57,7 @@ class ObservationPublisher:
     def __init__(self, node, spectator_rate_hz, sync=False):
         self.node, self.sim = node, node.sim
         self.clock = node.create_publisher(Clock, '/clock', STREAM_QOS)
-        self.cameras = SampleSchedule(camera_rate(self.sim))
+        self.cameras = SampleSchedule(self.sim.camera_rate_hz)
         self.spectator_schedule = SampleSchedule(spectator_rate_hz)
         self.spectators = [Spectator(node, view) for view in self.sim.spectators]
         self.sync = bool(sync and self.spectators)
@@ -104,11 +109,14 @@ class ObservationPublisher:
         if not self.spectators:
             return
         stamp = conv.stamp(self.node.world.time_s)
-        if self.sampled_ns is not None and self.sampled_ns >= stamp_ns(stamp):
-            return
-        self._sample(stamp)
+        if self.sampled_ns is None or self.sampled_ns < stamp_ns(stamp):
+            self._sample(stamp)
+        # A frame sampled by publish() on the last step may still be queued or in transit.
         for spectator in self.spectators:
             spectator._flush()
         deadline = time.monotonic() + timeout_s
-        while self.sync and self.acknowledged_ns < self.sampled_ns and time.monotonic() < deadline:
+        while self.sync and self.acknowledged_ns < self.sampled_ns:
+            if time.monotonic() >= deadline:
+                raise FinalFrameTimeout(f'recorder did not acknowledge the final frame at {self.sampled_ns} ns '
+                                        f'within {timeout_s:g} s')
             time.sleep(.005)

@@ -11,25 +11,20 @@ import numpy as np
 import pytest
 
 from kinex_sim.catalog import tasks
-from kinex_sim.core.worker import WorkerBackend
+from behavior_adapter.worker import BehaviorWorker
 
 ALL = [t["native_task"] for t in tasks(name="behavior").values()]
 SELECTED = ALL if os.environ.get("KINEX_SIM_ALL_TASKS") else ["picking_up_trash"]
 
 
-class Native(WorkerBackend):
-    simulator = "behavior"
-    close_timeout_s = 120.
-
-
 def native(**options):
-    return Native(python=sys.executable, env=dict(os.environ), **options)
+    return BehaviorWorker(python=sys.executable, env=dict(os.environ), **options)
 
 
 @pytest.fixture(scope="module")
 def sim():
     sim = native(max_steps=90)
-    sim.reset("turning_on_radio", 0)
+    sim.load("turning_on_radio", 0)
     yield sim
     sim.close()
 
@@ -48,6 +43,7 @@ def test_evaluator_period_layout_and_full_resolution_rgbd_cameras(sim):
         width, height, fx, fy, cx, cy = sim.intrinsics(camera)
         assert (width, height, cx, cy) == (480, 480, 239.5, 239.5) and fx == fy
     before = sim.state()
+    np.testing.assert_allclose(before[0][channels(sim, "base")], 0, atol=1e-6)
     for camera in sim.cameras:
         width, height = sim.intrinsics(camera)[:2]
         image, depth = sim.render(camera), sim.render_depth(camera)
@@ -56,20 +52,6 @@ def test_evaluator_period_layout_and_full_resolution_rgbd_cameras(sim):
     after = sim.state()
     np.testing.assert_array_equal(before[0], after[0])
     np.testing.assert_array_equal(before[1], after[1])
-
-
-def test_every_step_renders_and_frames_follow_the_robot(sim):
-    sim.reset("turning_on_radio", 0)
-    target = sim.state()[0]
-    target[channels(sim, "base")] = 0., 0., 1.
-    depths = []
-    for _ in range(3):
-        sim.step(target)  # unread, it renders too
-        sim.step(target)
-        depths.append(sim.render_depth("head_camera"))
-    # Turning, each frame read differs from the last: the steps rendered, and reads do not render
-    assert all(np.median(np.abs(new - old)) > 1e-3 for old, new in zip(depths, depths[1:]))
-    sim.reset("turning_on_radio", 0)  # the next checks start still, facing ahead
 
 
 def test_normalized_base_smooth_grippers_and_joint_targets(sim):
@@ -87,20 +69,27 @@ def test_normalized_base_smooth_grippers_and_joint_targets(sim):
     assert position[arm[3]] == pytest.approx(target[arm[3]], abs=.02)
 
 
-def test_step_limit_ends_the_episode_and_reset_restores_the_instance(sim):
-    initial = sim.state()[0]
+def test_every_step_renders_and_frames_follow_the_robot(sim):
+    target = sim.state()[0]
+    target[channels(sim, "base")] = 0., 0., 1.
+    depths = []
+    for _ in range(3):
+        sim.step(target)  # unread, it renders too
+        sim.step(target)
+        depths.append(sim.render_depth("head_camera"))
+    # Turning, each frame read differs from the last: the steps rendered, and reads do not render
+    assert all(np.median(np.abs(new - old)) > 1e-3 for old, new in zip(depths, depths[1:]))
+
+
+def test_the_step_limit_ends_the_episode(sim):
+    hold = sim.state()[0]
+    hold[channels(sim, "base")] = 0.
     while not sim.done:
-        sim.step(initial)
+        sim.step(hold)
     assert sim.steps == 90 and not sim.success
-    assert sim.native("measures") == {"q_score": 0.}  # the radio, the goal's one literal, is still off
+    assert sim.measures() == {"q_score": 0.}  # the radio, the goal's one literal, is still off
     with pytest.raises(RuntimeError, match="done"):
-        sim.step(initial)
-    sim.reset("turning_on_radio", 0)
-    assert not sim.done and sim.steps == 0 and sim.time_s == 0
-    np.testing.assert_allclose(sim.state()[0][:3], 0, atol=1e-6)
-    with pytest.raises(ValueError, match="one task"):
-        sim.reset("picking_up_trash", 0)
-    assert not sim.done and sim.task == "turning_on_radio"
+        sim.step(hold)
 
 
 def test_the_episode_starts_as_the_evaluator_starts_it(tmp_path):
@@ -126,16 +115,15 @@ def test_the_episode_starts_as_the_evaluator_starts_it(tmp_path):
     assert start["max_steps"] == start["timeout"] + 1 == start["native_timeout"] + 1
 
 
-def test_particles_out_of_the_loaded_rooms_are_removed_at_every_load_and_recorded():
+def test_particles_out_of_the_loaded_rooms_are_removed_and_recorded():
     """sweeping_garage's instance 301 has a sand and a dust particle of its goal on the garage floor just outside the
     locked garage door, which the room map places in the garden, a room the activity does not load."""
     sim = native()
     try:
-        for _ in range(2):  # a reset loads the instance again, and the same two go
-            sim.reset("sweeping_garage", 0)
-            measures = sim.native("measures")
-            assert sorted(measures.pop("particles_removed_out_of_loaded_rooms")) == ["dustParticle6", "sandParticle11"]
-            assert measures == {"q_score": 0.}
+        sim.load("sweeping_garage", 0)
+        measures = sim.measures()
+        assert sorted(measures.pop("particles_removed_out_of_loaded_rooms")) == ["dustParticle6", "sandParticle11"]
+        assert measures == {"q_score": 0.}
     finally:
         sim.close()
 
@@ -145,11 +133,11 @@ def test_catalog_task_loads_steps_and_records(task):
     sim = native()
     try:
         sim.configure_spectators()
-        sim.reset(task, 0)
+        sim.load(task, 0)
         assert not sim.done and sim.max_steps is None and sim.description == {"instruction": task}
         sim.step(sim.state()[0])
         assert sim.steps == 1 and np.isfinite(sim.state()[0]).all() and sim.reward in (0., 1.)
-        assert 0. <= sim.native("measures")["q_score"] <= 1.
+        assert 0. <= sim.measures()["q_score"] <= 1.
         for view in sim.spectators:
             assert sim.render_spectators()[view.name].shape == (720, 960, 3)
             assert sim.spectator_intrinsics(view.name)[2:] == (479.5, 359.5)

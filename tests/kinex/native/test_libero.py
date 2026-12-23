@@ -34,7 +34,7 @@ def test_catalog_arm_and_camera_geometry_matches_measurements(tmp_path, variant,
 
     sim = LiberoSim(cameras=())
     try:
-        sim.reset(task, 0, False)
+        sim.load(task, 0)
         target = sim.state()[0]
         target[0] += .1
         for _ in range(4):
@@ -66,7 +66,7 @@ def test_osc_pose_state_is_kinex_forward_kinematics_of_the_flange(tmp_path):
     model = JointModel(arm, directory)
     sim = LiberoSim(cameras=(), configuration="osc")
     try:
-        sim.reset("libero-spatial-01", 0, False)
+        sim.load("libero-spatial-01", 0)
         target = sim.tip_pose("arm") + np.r_[0, 0, .03, 0, 0, 0, 0]
         for _ in range(10):
             expected = xyzq_to_rt(model.fk(sim.state()[0][:7].tolist()))

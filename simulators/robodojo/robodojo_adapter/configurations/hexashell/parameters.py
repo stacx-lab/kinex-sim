@@ -50,4 +50,4 @@ GAP0, GAP_PER_UNIT, FREE_GAP_AT_ZERO, FREE_GAP_PER_UNIT, OPEN_GAP_M = .0023, .10
 # An open while the arm holds something that stops more than RELEASE_SHORT short of its opening, with the fingers
 # less than FREE_GAP_M wider than the width held, may still be on what it held.
 FREE_GAP_M, RELEASE_SHORT = .02, .15
-MOVE_FIELDS = ("pose", "path", "gentle", "contact", "symmetric", "steps", "together", "other")
+MOVE_FIELDS = ("pose", "path", "gentle", "contact", "symmetric", "steps", "together")

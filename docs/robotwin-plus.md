@@ -13,18 +13,17 @@ kinex-sim tasks list --simulator robotwin-plus
 kinex-sim launch robotwin-plus/handover-block-aloha-agilex-vision-noise --execution-mode stepped
 ```
 
-Plus shares [RoboTwin](robotwin.md)'s backend package and ROS package
-(`ros_source`), robot rig (`robot_namespace`), Pixi environment and asset store; its
-source, patches, runtime tree (`.runtime/robotwin-plus`) and seed tables are its own. The
-manifest pins the source to `8f077616e5c3c1cb29b88db2323212d51243438a`;
-`patches/robotwin-plus` holds RoboTwin's two patches (runtime, expert plan failures) for
-the Plus tree. Every Plus task
+Plus shares [RoboTwin](robotwin.md)'s adapter and ROS package, robot rig, Pixi environment
+and asset store; its source, patches, runtime tree (`.runtime/robotwin-plus`) and seed
+tables are its own. The manifest pins the source to
+`8f077616e5c3c1cb29b88db2323212d51243438a`; `patches/robotwin-plus` holds RoboTwin's two
+patches (runtime, expert plan failures) for the Plus tree. Every configuration but clean
 mounts the background textures (about 11 GB) beside the object and embodiment packs.
 
 ## Episodes
 
 Control, devices, step limits (`task_config/_eval_step_limit.yml`, equal to RoboTwin Clean's),
-success and the reset sequence are RoboTwin's, on the Plus tree with its configuration
+success and the load sequence are RoboTwin's, on the Plus tree with its configuration
 files in `task_config/`; `--config goal` selects RoboTwin's
 [goal configuration](robotwin.md#goal-configuration), goals for the arms and grippers
 beside their joint and grip targets. As upstream's `script/eval_policy.py` does after the

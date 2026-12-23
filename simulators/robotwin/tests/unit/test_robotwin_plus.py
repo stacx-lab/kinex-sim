@@ -1,3 +1,4 @@
+from contextlib import nullcontext
 import sys
 from types import SimpleNamespace
 
@@ -21,21 +22,72 @@ def test_plus_catalogs_every_task_under_each_configuration_with_robotwin_limits(
     assert all(entry["max_steps"] == clean[entry["native_task"]] for entry in plus.values())
     assert all(entry["robot"] == "robotwin/robotwin-aloha-agilex" and "seed" not in entry for entry in plus.values())
     _, config, task = resolve("robotwin-plus/adjust-bottle-aloha-agilex-light")
-    assert config["ros_source"] == "simulators/robotwin" and selected_task(config, task) == \
-        "adjust-bottle-aloha-agilex-light"
-    assert simulator("robotwin-plus")[2]["python_path"] == "simulators/robotwin"
+    assert selected_task(config, task) == "adjust-bottle-aloha-agilex-light"
+    # The adapter, its device configurations and their texts are RoboTwin's.
+    twin = simulator("robotwin")[2]
+    for key in ("python_path", "ros_package", "environment", "devices", "configurations", "asset_preparer",
+                "asset_checker"):
+        assert config[key] == twin[key], key
 
 
-def test_plus_mounts_background_textures_and_reads_its_own_seed_tables():
+def test_plus_names_its_own_catalog_in_asset_checks_and_seed_tables(tmp_path):
     from robotwin_adapter import assets, backend
-    for name in ("adjust-bottle-aloha-agilex-clean", "adjust-bottle-aloha-agilex-vision-noise"):
-        assert set(assets.packs(name, "robotwin-plus")[1]) == {"embodiments", "objects", "background_texture"}
-    assert set(assets.packs("adjust_bottle")[1]) == {"embodiments", "objects"}
+    clean, light = (resolve(f"robotwin-plus/adjust-bottle-aloha-agilex-{name}")[2] for name in ("clean", "light"))
+    assert set(assets.packs(clean)) == {"embodiments", "objects"}
+    assert set(assets.packs(light)) == {"embodiments", "objects", "background_texture"}
+    with pytest.raises(RuntimeError, match="kinex-sim prepare robotwin-plus --task adjust-bottle-aloha-agilex-light"):
+        assets.check_task(tmp_path, light)
+    assert backend.seed_table("demo_clean", "robotwin-plus").parts[-2:] == ("robotwin-plus", "seeds-demo_clean.json")
     table = backend.seed_table("demo_light", "robotwin-plus")
     assert table.parts[-2:] == ("robotwin-plus", "seeds-demo_light.json")
     if not table.is_file():
         with pytest.raises(ValueError, match="--simulator robotwin-plus --task-config demo_light"):
             backend.native_seed("adjust_bottle", 0, "demo_light", "robotwin-plus")
+
+
+def test_plus_loads_from_its_own_tree(tmp_path, monkeypatch):
+    from robotwin_adapter import backend
+    from robotwin_adapter.plus import RoboTwinPlusSim
+    trees, arguments = [], []
+
+    def in_runtime(simulator):
+        trees.append(simulator)
+        return nullcontext(tmp_path)
+
+    def task_args(root, task, **options):
+        arguments.append((root, task, options))
+        raise InterruptedError  # the scene: nothing later is under test
+
+    modules = {"envs.utils.action": None, "envs.adjust_bottle": SimpleNamespace(adjust_bottle=None)}
+    monkeypatch.setattr(backend.importlib, "import_module", modules.__getitem__)
+    monkeypatch.setattr(backend, "in_runtime", in_runtime)
+    monkeypatch.setattr(backend, "task_args", task_args)
+    monkeypatch.setattr(backend, "check_task", lambda root, spec: trees.append(root.name))
+    monkeypatch.setattr(backend, "native_seed", lambda *selection: selection)
+    sim = RoboTwinPlusSim()
+    with pytest.raises(InterruptedError):
+        sim.load("adjust-bottle-aloha-agilex-light", 0)
+    assert trees == ["robotwin-plus", "robotwin-plus"]
+    assert sim.native_seed == ("adjust_bottle", 0, "demo_light", "robotwin-plus")
+    assert arguments == [(tmp_path, "adjust_bottle", {"task_config": "demo_light", "embodiment": "aloha-agilex",
+                                                      "config_directory": "task_config"})]
+
+
+def test_plus_cameras_of_a_control_step_share_one_observation(monkeypatch):
+    from robotwin_adapter import plus
+    observations = []
+
+    def get_obs():
+        observations.append(len(observations))
+        return {"observation": {name: {"rgb": np.full((2, 2, 3), len(observations), np.uint8)}
+                                for name in ("head_camera", "left_camera")}}
+
+    monkeypatch.setattr(plus, "in_runtime", lambda simulator: nullcontext())
+    sim = plus.RoboTwinPlusSim()
+    sim.env, sim.steps = SimpleNamespace(get_obs=get_obs), 0
+    assert sim.render("head_camera").max() == sim.render("left_camera").max() == 1 and len(observations) == 1
+    sim.steps = 1
+    assert sim.render("left_camera").max() == 2 and len(observations) == 2
 
 
 @pytest.mark.parametrize("mode,pool", [("seen", ["seen a", "seen b"]),
@@ -52,51 +104,3 @@ def test_plus_draws_its_evaluation_instruction_pool(tmp_path, monkeypatch, mode,
     drawn = RoboTwinPlusSim()._instruction(tmp_path, args, {"info": {}}, 100000)
     np.random.seed(7)
     assert drawn == str(np.random.choice(pool))
-
-
-def test_robotwin_refuses_upstream_task_name_fallback(tmp_path, monkeypatch):
-    from robotwin_adapter import backend
-    # Upstream's build_instruction: an episode info without placeholders yields the task name.
-    evaluation = SimpleNamespace(
-        resolve_eval_instruction=lambda overrides, args: "unseen",
-        build_instruction=lambda args, info, kind, count, seed: (
-            f"Open {info['info']['{A}']}." if info["info"] else args["task_name"]))
-    monkeypatch.setitem(sys.modules, "eval_policy_xpolicylab", evaluation)
-    monkeypatch.setattr(sys, "path", list(sys.path))
-    sim = backend.RoboTwinSim()
-    sim.expert_error = "AssertionError: target_pose cannot be None for move action."
-    args = {"task_name": "open_laptop"}
-    assert sim._instruction(tmp_path, args, {"info": {"{A}": "the laptop"}}, 100000) == "Open the laptop."
-    with pytest.raises(RuntimeError, match="open_laptop native seed 100000.*target_pose cannot be None"):
-        sim._instruction(tmp_path, args, {"info": {}}, 100000)
-
-
-def test_expert_dry_run_builds_the_evaluated_scene(tmp_path, monkeypatch):
-    """Upstream sets eval_mode before its expert check: the mode's texture pool shifts the seed's later draws,
-    so a dry run without it plans, and words its instruction for, another scene."""
-    from contextlib import contextmanager
-
-    from robotwin_adapter import backend
-    setups = []
-
-    class Task:
-        def setup_demo(self, **arguments):
-            setups.append(arguments)
-            if len(setups) == 2:
-                raise InterruptedError  # the evaluation setup: nothing later is under test
-
-        def play_once(self):
-            return {"info": {}}
-
-    @contextmanager
-    def in_runtime(simulator):
-        yield tmp_path
-
-    modules = {"envs.utils.action": None, "envs.handover_block": SimpleNamespace(handover_block=Task)}
-    monkeypatch.setattr(backend.importlib, "import_module", modules.__getitem__)
-    monkeypatch.setattr(backend, "in_runtime", in_runtime)
-    monkeypatch.setattr(backend, "task_args", lambda *a, **k: {"task_name": "handover_block"})
-    monkeypatch.setattr(backend, "native_seed", lambda *a: 100000)
-    with pytest.raises(InterruptedError):
-        backend.RoboTwinSim()._initialize({"native_task": "handover_block"}, 0)
-    assert [s["eval_mode"] for s in setups] == [True, True] and setups[0] == setups[1]

@@ -145,16 +145,23 @@ class Devices:
         z[(position[..., 3] >= 1) | ~np.isfinite(z) | (z <= 0)] = 0
         return z.astype(np.float32)
 
-    def apply_targets(self, action):
+    def apply_targets(self, action, start):
+        """Drive a moving arm along its frame with the trajectory's mean velocity."""
         robot = self.env.robot
-        action = np.asarray(action, dtype=float)
-        grips = {}
+        paths = {}
         for side, offset in zip(SIDES, (0, 7)):
-            robot.set_arm_joints(action[offset:offset + 6], np.zeros(6), side)
-            grips[side] = action[offset + 6]
-        for _ in range(SUBSTEPS):
-            for side in SIDES:
+            arm = slice(offset, offset + 6)
+            target = action[arm]
+            if start is None or np.array_equal(start[arm], target):
+                robot.set_arm_joints(target, np.zeros(6), side)
+            else:
+                delta = target - start[arm]
+                paths[side] = (start[arm], delta, delta / self.period)
+        for substep in range(1, SUBSTEPS + 1):
+            for side, (origin, delta, velocity) in paths.items():
+                robot.set_arm_joints(origin + delta * (substep / SUBSTEPS), velocity, side)
+            for side, index in zip(SIDES, (6, 13)):
                 # Native saturation and per-call rate limit of the normalized setter.
-                robot.set_gripper(grips[side], side)
+                robot.set_gripper(action[index], side)
             self.env.scene.step()
             self.success = bool(self.env.check_success()) or self.success

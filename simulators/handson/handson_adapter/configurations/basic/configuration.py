@@ -4,15 +4,10 @@ import numpy as np
 
 from kinex_sim.core import ActionLayout, CommandGroup
 from kinex_sim.core.devices import device_inventory
+from kinex_sim.core.gpu import values
 from .cameras import CAMERAS, OPENGL_TO_OPTICAL, lens
 
 SIDES = ("right", "left")
-
-
-def values(value):
-    if hasattr(value, "detach"):
-        value = value.detach().cpu().numpy()
-    return np.asarray(value, dtype=float)
 
 
 def world_pose(position, quaternion):
