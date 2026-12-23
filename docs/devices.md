@@ -29,12 +29,12 @@ What a simulator does behind a device belongs on its page here, not in the profi
 | `world` | `now` (`/world/now`, Now), `wait` (`/world/wait`, Wait), `stop` (`/world/stop`) |
 | `joint` (arm, torso) | `joint_state` (`/<arm>/joint_state`, JointState), `joint_target` (`/<arm>/joint_target`, JointTrajectory), `stop` |
 | `joint` commanded by its tip pose (HandsOn's arms, LIBERO's arm with `--config osc`) | `joint_state`, `pose_target` (`/<arm>/pose_target`, MultiDOFJointTrajectory in `<arm>/base`), `pose_state` (`/<arm>/pose_state`, MultiDOFJointState), `stop` |
-| `joint` commanded by its backend's action (RoboCasa's arm with `--config handcrafted`) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration)): a newer goal replaces the active one, and a stop ends it |
+| `joint` commanded by its backend's action (RoboCasa's arm with `--config handcrafted`; RoboTwin's arms with `--config goal`, beside `joint_target`) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration)): a newer goal replaces the active one, and a stop ends it |
 | `joint` that reports its tip (RoboDojo's arms) | `joint_state`, `joint_target`, `pose_state`, `stop` |
 | `joint` that plans its own moves (RoboDojo's arms with `--config hexashell`) | `joint_state`, `pose_state`, `move` and `home` (Json actions), `plan` (`/<arm>/plan`, a Json service), `stop` ([HexaShell configuration](robodojo.md#hexashell-configuration)) |
 | `joint` commanded by its backend's actions (RoboCasa's arm and torso with `--config hexashell`) | the arm: `joint_state` with effort, `pose_state`, `move` and `push` (Json actions), `stop`; the torso: `joint_state`, `move`, `stop` ([HexaShell configuration](robocasa.md#hexashell-configuration)) |
 | `gripper` | `joint_state`, `target` (`/<gripper>/target`, Float64 position), `stop` |
-| `gripper` commanded by its backend's actions (RoboCasa's gripper with `--config handcrafted`) | `joint_state`, `grasp` and `release` (Json actions), `stop` |
+| `gripper` commanded by its backend's actions (RoboCasa's gripper with `--config handcrafted`; RoboTwin's grippers with `--config goal`, beside `target`) | `joint_state`, `grasp` and `release` (Json actions), `stop` |
 | `gripper` that says whether it holds something (RoboCasa's and RoboDojo's with `--config hexashell`) | `joint_state`, `grasped` (`/<gripper>/grasped`, Bool), `grasp` and `release` (Json actions), `stop` |
 | `locomotion` (base) | `velocity` (`/<base>/velocity`, Twist), `odometry` (`/<base>/odometry`, Odometry), `stop` |
 | `locomotion` driven by its backend's action (RoboCasa's base with `--config hexashell`) | `odometry`, `drive` (`/<base>/drive`, a Json action), `stop`; its drive mode accepts `drive`, and it takes no velocity |
@@ -145,7 +145,7 @@ with the simulator.
 | Robot ID | Devices | Catalog tasks |
 |---|---|---:|
 | `abc/abc-yam` | `left_arm`, `right_arm` (YAM, `<side>_joint1..6`), normalized grippers, RGB-D `camera_top`, `camera_left`, `camera_right` | 33 |
-| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`), normalized grippers, RGB-D `head_camera`, `left_camera`, `right_camera` | 50 |
+| `robotwin/robotwin-aloha-agilex` | `left_arm` (`fl_joint1..6`), `right_arm` (`fr_joint1..6`; joint targets, and `<side>_gripper/tcp` move goals besides with `--config goal`), normalized grippers (grasp and release goals besides with `--config goal`), RGB-D `head_camera`, `left_camera`, `right_camera` | 50 Clean + 50 Hard |
 | `robodojo/robodojo-arx-x5` | `left_arm`, `right_arm` (ARX X5, both `joint1..6`; joint targets, or `<side>_gripper/tcp` move goals with `--config hexashell`), normalized grippers (grasp and release goals with `--config hexashell`), RGB (RGB-D with `--config depth`) `head_camera`, `left_camera`, `right_camera` | 54 |
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; joint targets, `gripper/tcp` move goals with `--config handcrafted`, or HexaShell's goals with `--config hexashell`), `gripper` taking its integrated command (grasp and release goals with `--config handcrafted`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
@@ -189,14 +189,17 @@ for each task, seed and configuration whose devices differ, and launch with the 
 A configuration can ship a function library (`kinex.lib.<module>`), saved programs and skills
 in `workspace/lib/`, `workspace/programs/` and `workspace/skills/`. Setup refuses to overwrite
 existing content. For example, [RoboDojo HexaShell](robodojo.md#configuration-layout) and
-[RoboCasa handcrafted](robocasa.md#perception-library) each ship their own `lib/perception.py`.
+[RoboCasa handcrafted](robocasa.md#perception-library) each ship their own `lib/perception.py`, and RoboTwin's `goal` configuration ships
+`lib/mover.py` ([Goal configuration](robotwin.md#goal-configuration)).
 
 A simulator that serves alternative device sets declares each one in its manifest, as
 `[configurations.NAME]` with a `description` and the device kinds it changes (`devices`).
 RoboDojo's `depth` makes its cameras RGB-D. Its `hexashell` configuration gives the arms and grippers actions
 ([HexaShell configuration](robodojo.md#hexashell-configuration)); RoboCasa's `handcrafted` gives its arm and gripper goals
 through upstream's own controllers, and its `hexashell` gives every actuator HexaShell's goals and ships two
-function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)). Both name their standard
+function libraries ([HexaShell configuration](robocasa.md#hexashell-configuration)); RoboTwin's `goal` gives its arms
+and grippers goals beside basic's `joint_target` and gripper `target` topics, an arm's move solving the pose once and
+running the joints there ([Goal configuration](robotwin.md#goal-configuration)). They name their standard
 devices `basic`, a configuration that changes nothing, so `--config basic` selects them as `--config default` and
 no `--config` do.
 
@@ -219,9 +222,11 @@ line of JSON, and `kinex-sim describe` prints it for the live run on a ROS domai
 printed. It reads the line back, so it opens nothing and answers at once; `--json` prints the
 JSON. Nothing is published on ROS or written to a file.
 
-The instructions are the agent's: every key but `task`, `seed` and `episode`
-(`kinex_sim.runtime.description.instructions`). The seed and `episode` are the operator's, for
-a harness to check before it hands the agent its instructions:
+The instructions are the agent's: every key but `task`, `seed`, `episode` and `context`
+(`kinex_sim.runtime.description.instructions`). A backend may state `context`, public scene
+facts its instructions refer to, for a harness that words the task itself; RoboTwin states its
+object descriptions there. The seed and `episode` are the operator's, for a harness to check
+before it hands the agent its instructions:
 
 | `episode` field | What it states |
 |---|---|

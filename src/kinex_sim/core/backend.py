@@ -179,7 +179,9 @@ class SimulatorBackend(Protocol):
 
     After the load, description holds the instructions upstream's evaluator gives
     its policy for the episode: {"instruction": text}, plus any further text it
-    gives under its own name, such as RoboDojo's detailed_instruction. The world
+    gives under its own name, such as RoboDojo's detailed_instruction. Optionally,
+    its context holds public scene facts the instructions refer to, such as the
+    object descriptions RoboTwin states, not instruction text. The world
     node logs it and `kinex-sim describe` reads it back (kinex_sim.runtime.description).
     """
 
@@ -198,7 +200,7 @@ class SimulatorBackend(Protocol):
     success: bool
     stop: tuple[str, str | None] | None
     spectators: tuple[SpectatorView, ...]
-    description: dict[str, str]
+    description: dict[str, object]
 
     def __init__(self, *, max_steps, early_stop): ...
     def load(self, task: str, seed: int, **scene) -> None: ...

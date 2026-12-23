@@ -100,7 +100,8 @@ def resolve_many(selection, requested, project=None, *, all_tasks=False):
         if not (root / "simulators" / name / "simulator.toml").is_file():
             matches = [entry for entry in tasks(root).values()
                        if selection in (entry["native_task"], entry["id"].split("/", 1)[1])]
-            if len(matches) > 1:
+            # Within a simulator aliases select the first catalog entry, just as with --task.
+            if len({entry["simulator"] for entry in matches}) > 1:
                 raise ValueError(f"Ambiguous task {selection!r}; use simulator/task")
             if matches:
                 name, separator, slug = matches[0]["id"].partition("/")
@@ -127,6 +128,17 @@ def resolve_many(selection, requested, project=None, *, all_tasks=False):
 def resolve(selection, project=None, task=None):
     root, config, entries = resolve_many(selection, task, project)
     return root, config, entries[0]
+
+
+def selected_task(config, task):
+    """The name passed to launch and provisioning commands for a task: its native task, or
+    its catalog ID without the simulator prefix where native tasks repeat (task_selector = "catalog")."""
+    return task["id"].split("/", 1)[1] if config.get("task_selector") == "catalog" else task["native_task"]
+
+
+def asset_task(config, task):
+    """Pass catalog-aware asset hooks the resolved entry so batches need no further catalog reads."""
+    return task if config.get("task_selector") == "catalog" else task["native_task"]
 
 
 def preparation_tasks(selection, project=None, task=None):

@@ -1,0 +1,100 @@
+left_arm:
+  operations:
+    pose_state:
+      description: Measured flange pose in left_arm/base, stamped with joint_state.
+      transport: topic
+      direction: output
+      endpoint: /left_arm/pose_state
+      type: sensor_msgs/msg/MultiDOFJointState
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: transient_local
+      timeout_s: 10
+    move:
+      description: 'Move left_gripper/tcp to a pose through the arm''s joints: {pose: [x, y, z, qx, qy, qz, qw] of left_gripper/tcp in left_arm/base, arrive: true or false (true by default), contact: true or false (false by default)}. The arm solves the pose once for its joints by inverse kinematics, from the joints it has, its usual posture and its home, preferring a posture within the joint ranges it usually works in. Where it cannot take the pose''s orientation it turns the hand about its approach axis (free roll) or keeps the TCP''s position alone (position), and its result says so; no posture that puts the TCP within 0.015 m of the pose''s position, and the goal ends unreachable as it starts, moving nothing. It then moves the joints there together on a rest-to-rest quintic, as fast as the joint that travels farthest allows within 3 rad/s and 3 rad/s^2, the TCP on a curve, one point per 0.04 s step, and settles until its joints are within 0.005 rad of the solution (0.03 rad with arrive false, for a pose it passes through) or gain less than 0.002 rad, at most 10 steps. It does not stop for contact: it presses on for the motion''s time. Nothing checks the way for obstacles, the table or the other arm. Result: {stop_reason: done | blocked (settling ended with a joint still more than 0.03 rad from the solution) | unreachable | ended | invalid, pose of the TCP, position_error_m, orientation_error_rad, ik: exact | free roll | position, steps}; feedback: the errors and steps. A blocked goal aborts, and succeeds when it declared contact: an approach or a press meant to meet an object or the table, as a gripper''s final approach. The arm holds the solution on success and its measured joints if blocked or ended. A newer goal or a stop ends it. The workspace library kinex.lib.mover moves both arms and the grippers through poses in world:base in one call.'
+      transport: action
+      direction: input
+      endpoint: /left_arm/move
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: ARX5 six-joint left arm of an ALOHA AgileX. Its URDF joint limits, +/-10 rad, are placeholders. It is moved by goals of left_gripper/tcp, which it reaches through its joints. A new goal or target replaces this device's command.
+left_gripper:
+  operations:
+    grasp:
+      description: 'Close the fingers and keep squeezing: {}, no fields. The goal succeeds once the fingers have closed (reached: nothing is between them) or have stopped short (stalled, as on an object), and aborts if they are still moving after 30 steps (late). Result: {stop_reason: reached | stalled | late | ended, opening, steps}, opening as joint_state gives it; feedback: opening and steps. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /left_gripper/grasp
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    release:
+      description: 'Open the fingers: {opening}, a grip joint position, fully open by default. The goal succeeds once the opening is reached and aborts when the fingers stall or are still moving after 30 steps (late). Result and feedback: as grasp''s. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /left_gripper/release
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: ALOHA AgileX left parallel two-finger gripper. A closed target squeezes past the finger stop. The TCP approaches along +x. A new goal or target replaces this device's command.
+right_arm:
+  operations:
+    pose_state:
+      description: Measured flange pose in right_arm/base, stamped with joint_state.
+      transport: topic
+      direction: output
+      endpoint: /right_arm/pose_state
+      type: sensor_msgs/msg/MultiDOFJointState
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: transient_local
+      timeout_s: 10
+    move:
+      description: 'Move right_gripper/tcp to a pose through the arm''s joints: {pose: [x, y, z, qx, qy, qz, qw] of right_gripper/tcp in right_arm/base, arrive: true or false (true by default), contact: true or false (false by default)}. The arm solves the pose once for its joints by inverse kinematics, from the joints it has, its usual posture and its home, preferring a posture within the joint ranges it usually works in. Where it cannot take the pose''s orientation it turns the hand about its approach axis (free roll) or keeps the TCP''s position alone (position), and its result says so; no posture that puts the TCP within 0.015 m of the pose''s position, and the goal ends unreachable as it starts, moving nothing. It then moves the joints there together on a rest-to-rest quintic, as fast as the joint that travels farthest allows within 3 rad/s and 3 rad/s^2, the TCP on a curve, one point per 0.04 s step, and settles until its joints are within 0.005 rad of the solution (0.03 rad with arrive false, for a pose it passes through) or gain less than 0.002 rad, at most 10 steps. It does not stop for contact: it presses on for the motion''s time. Nothing checks the way for obstacles, the table or the other arm. Result: {stop_reason: done | blocked (settling ended with a joint still more than 0.03 rad from the solution) | unreachable | ended | invalid, pose of the TCP, position_error_m, orientation_error_rad, ik: exact | free roll | position, steps}; feedback: the errors and steps. A blocked goal aborts, and succeeds when it declared contact: an approach or a press meant to meet an object or the table, as a gripper''s final approach. The arm holds the solution on success and its measured joints if blocked or ended. A newer goal or a stop ends it. The workspace library kinex.lib.mover moves both arms and the grippers through poses in world:base in one call.'
+      transport: action
+      direction: input
+      endpoint: /right_arm/move
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: ARX5 six-joint right arm of an ALOHA AgileX. Its URDF joint limits, +/-10 rad, are placeholders. It is moved by goals of right_gripper/tcp, which it reaches through its joints. A new goal or target replaces this device's command.
+right_gripper:
+  operations:
+    grasp:
+      description: 'Close the fingers and keep squeezing: {}, no fields. The goal succeeds once the fingers have closed (reached: nothing is between them) or have stopped short (stalled, as on an object), and aborts if they are still moving after 30 steps (late). Result: {stop_reason: reached | stalled | late | ended, opening, steps}, opening as joint_state gives it; feedback: opening and steps. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /right_gripper/grasp
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+    release:
+      description: 'Open the fingers: {opening}, a grip joint position, fully open by default. The goal succeeds once the opening is reached and aborts when the fingers stall or are still moving after 30 steps (late). Result and feedback: as grasp''s. A newer goal or a stop ends it.'
+      transport: action
+      direction: input
+      endpoint: /right_gripper/release
+      type: custom_interfaces/action/Json
+      qos:
+        depth: 1
+        reliability: reliable
+        durability: volatile
+      timeout_s: 10
+  description: ALOHA AgileX right parallel two-finger gripper. A closed target squeezes past the finger stop. The TCP approaches along +x. A new goal or target replaces this device's command.

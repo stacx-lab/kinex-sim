@@ -1,4 +1,4 @@
-"""Per-task progress for simulators that mount one set of assets for a whole batch."""
+"""Per-task progress for simulators that share assets across a batch."""
 import json
 
 from kinex_sim.storage import write_json
@@ -9,10 +9,11 @@ def task_registrar(runtime, store, mounted, check_task):
     marker = runtime / ".asset_tasks.json"
     tasks = json.loads(marker.read_text()) if marker.exists() else {}
 
-    def register(task):
-        tasks[task] = mounted
+    def register(task, paths=mounted):
+        key = task["id"] if isinstance(task, dict) else task
+        tasks[key] = paths
         write_json(marker, tasks)
         check_task(runtime, task)
-        print(f"[assets] {task} ready; cache: {store.root}", flush=True)
+        print(f"[assets] {key} ready; cache: {store.root}", flush=True)
 
     return register

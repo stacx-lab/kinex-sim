@@ -29,7 +29,7 @@ tasks as a ROS 2 graph:
 | --- | --- | --- | --- |
 | [ABC](docs/abc.md) ([upstream](https://github.com/amazon-far/abc)) | MuJoCo | Two YAM arms | 33 |
 | [LIBERO](docs/libero.md) ([upstream](https://github.com/Lifelong-Robot-Learning/LIBERO)) | MuJoCo (robosuite) | Franka Panda | 130 |
-| [RoboTwin 2.0](docs/robotwin.md) ([upstream](https://github.com/RoboTwin-Platform/RoboTwin)) | SAPIEN | ALOHA AgileX, two arms | 50 |
+| [RoboTwin 2.0](docs/robotwin.md) ([upstream](https://github.com/RoboTwin-Platform/RoboTwin)) | SAPIEN | ALOHA AgileX, two arms | 50, each Clean and Hard |
 | [RoboDojo](docs/robodojo.md) ([upstream](https://github.com/RoboDojo-Benchmark/RoboDojo)) | Isaac Sim 5.1 | Two ARX X5 arms | 42, and 12 randomized variants |
 | [RoboCasa](docs/robocasa.md) ([upstream](https://github.com/robocasa/robocasa)) | MuJoCo (robosuite) | Franka Panda on an Omron mobile base | 365 |
 | [BEHAVIOR](docs/behavior.md) ([upstream](https://github.com/StanfordVL/BEHAVIOR-1K)) | Isaac Sim 5.1 (OmniGibson) | R1Pro mobile manipulator | 100 |
@@ -131,7 +131,8 @@ The devices of a run share one interface:
 | Camera | `<camera>/image`, `<camera>/camera_info`, and `<camera>/depth` for RGB-D |
 
 Some simulators command arms by pose instead, and several offer alternative device sets through
-`--config`, such as `hexashell` on RoboDojo and RoboCasa, which controls arms and grippers via actions. See
+`--config`, such as `hexashell` on RoboDojo and RoboCasa, which controls arms and grippers via actions, and `goal`
+on RoboTwin, actions beside the joint and grip targets. See
 [Devices and robot catalog](docs/devices.md#robot-catalog-and-workspace-setup) for how each simulator
 combines its measured rigs, device configurations and task-specific calibration during setup.
 

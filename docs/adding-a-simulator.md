@@ -97,6 +97,7 @@ points in sync. An ament_python package declares two entry points in `setup.py`.
 | Key | Meaning |
 |---|---|
 | `default_task`, `task_catalog`, `python_path` | the task `<sim>` alone selects, the catalog file, and the package directory |
+| `task_selector = "catalog"` | when tasks share a native name (RoboTwin Clean and Hard), `load` takes the catalog ID without `<sim>/` and asset hooks receive the resolved catalog entry |
 | `environment`, `ros_package` | the Pixi environment of the world node and the ROS package that holds the backend |
 | `install` | the generated tree's directories installed editable without dependencies (default `["."]`; `[]` imports it in place) |
 | `asset_preparer`, `asset_checker` | `module:function` hooks (step 7) |
@@ -146,8 +147,9 @@ own: whatever upstream leaves to chance stays upstream's chance.
 
 - **Preparer:** `prepare(runtime, task)` fetches each pinned archive into the shared `AssetStore`
   (`kinex_sim.assets`), verifies it against its pin, and links it into `.runtime/<sim>`.
-  If every task uses the same packs, the same module can also define `prepare_batch(runtime)`.
-  It mounts the packs once and returns a function that registers and checks one native task.
+  If tasks share packs, the same module can also define `prepare_batch(runtime)`.
+  It returns a function that registers and checks one task, mounting each pack once per batch.
+  With `task_selector = "catalog"`, asset hooks take the resolved task entry with its variant settings.
   The CLI uses it only for multi-task preparation, under the simulator lock. See RoboTwin.
 - **Checker:** `check_task(runtime, task)` raises before an environment is built when something
   is missing. It never downloads.
@@ -199,6 +201,8 @@ declarations, so adding an action requires no second list of action names in the
   - A pose group names the tip link of a joint device. Its targets arrive in `step(action, poses)`,
     and `tip_pose(group)` measures them.
   - A joint group with a tip and `joint_targets` reports its tip's pose, `tip_pose(group)`.
+  - A simulator that needs samples within a frame can implement `step_commands(commands)`.
+    RoboTwin samples both ends of each frame to drive its arms with the trajectory's velocity.
   - A group with `targets=False` serves no target topic: only the backend's [actions](#actions)
     command it.
   - A joint group with `keep_target` stops at its applied target, as a gripper does, not at its

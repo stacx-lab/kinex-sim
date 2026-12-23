@@ -97,6 +97,17 @@ def test_batch_checks_read_one_fresh_catalog_in_request_order(project, monkeypat
         resolve_many("fake", ["first_native", "missing"], project)
 
 
+def test_bare_native_names_are_ambiguous_across_simulators(project):
+    from kinex_sim.catalog import resolve
+    other = project / "simulators/other"
+    other.mkdir()
+    (other / "simulator.toml").write_text('name="other"\ntask_catalog="tasks.toml"\n')
+    (other / "tasks.toml").write_text('[[tasks]]\nid="other/task"\nnative_task="first_native"\n')
+    with pytest.raises(ValueError, match="Ambiguous task"):
+        resolve("first_native", project)
+    assert resolve("fake/first_native", project)[2]["id"] == "fake/first-task"
+
+
 def test_a_slug_and_a_native_name_can_resolve_to_the_same_first_entry(project):
     from kinex_sim.catalog import resolve_many
 
@@ -142,7 +153,12 @@ def test_shared_packs_mount_once_per_batch_and_retry_checks_every_task(project, 
         calls.append(name)
         return packs
 
-    _, config, _ = preparation_tasks("fake", project)
+    # RoboTwin uses the resolved catalog entries even when a batch contains only Clean tasks.
+    manifest = project / "simulators/fake/simulator.toml"
+    manifest.write_text(manifest.read_text() + 'task_selector="catalog"\n')
+    catalog = manifest.with_name("tasks.toml")
+    catalog.write_text(catalog.read_text().replace("[[tasks]]", '[[tasks]]\ntask_config="demo_clean"'))
+    _, config, entries = preparation_tasks("fake", project)
     monkeypatch.setattr(assets, "package", package)
     monkeypatch.setattr(prepare, "materialize", lambda *args: (runtime, config))
     monkeypatch.setattr(prepare, "local_environment", lambda root: {})
@@ -152,11 +168,11 @@ def test_shared_packs_mount_once_per_batch_and_retry_checks_every_task(project, 
     with pytest.raises(RuntimeError, match="fake/second-task"):
         prepare.main()
     assert calls == list(assets.ARCHIVES)
-    assets.check_task(runtime, "first_native")
+    assets.check_task(runtime, entries[0])
     (runtime / "envs/second_native.py").touch()
     prepare.main()
     assert calls == list(assets.ARCHIVES) * 2
-    assets.check_task(runtime, "second_native")
+    assets.check_task(runtime, entries[1])
     (packs / "embodiments/aloha-agilex/config.yml").unlink()
     with pytest.raises(RuntimeError, match="fake/first-task"):
         prepare.main()

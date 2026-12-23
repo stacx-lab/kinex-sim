@@ -39,6 +39,8 @@ GRIP = {"joint_state", "grasp", "release", "stop"}
 
 def expected_operations(sim, configuration, name, kind):
     """Public controls for the selected device, independent of what its profile actually exports."""
+    if sim == "robotwin" and configuration == "goal":
+        return STANDARD[kind] | {"joint": MOVE, "gripper": GRIP}.get(kind, set())
     if sim == "handson" and name.endswith("_arm"):
         return POSE
     if sim == "libero":
@@ -111,6 +113,8 @@ def test_every_rig_exports_loaded_profiles_on_kinex_sim_endpoints(tmp_path, iden
         assert {path.parent.name for path in root.rglob("*.urdf")} == {
             name for name, profile in profiles.items() if profile["type"] == "gripper"}
         assert not {"lib", "skills"} & {path.name for path in root.iterdir()}
+    if identifier == "robotwin/robotwin-aloha-agilex":  # its goal configuration alone ships a library
+        assert sorted(path.name for path in root.glob("lib/*.py")) == (["mover.py"] if configuration == "goal" else [])
     for name, profile in profiles.items():
         assert profile["name"] == name and profile["loaded"] is True  # Kinex activates them when it starts
         assert profile["runtime"]["domain_id"] == 83

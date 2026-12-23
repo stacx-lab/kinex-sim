@@ -3,7 +3,9 @@
 Control follows RoboEnv's absolute-joint practice protocol: every 0.04 s frame
 sets both arms' native joint drive targets, and the native normalized gripper
 setter runs on each of the ten 250 Hz physics substeps. Upstream's evaluation
-reset (setup, expert dry run, evaluation setup) and success checks are kept.
+setup (expert dry run followed by evaluation setup) and success checks are kept.
+Both configurations track timed joint targets with their velocity. The goal
+configuration also serves arm moves and gripper goals.
 """
 from contextlib import contextmanager
 from copy import deepcopy
@@ -18,21 +20,56 @@ import yaml
 
 from kinex_sim.catalog import resolve
 from kinex_sim.core import Backend
+from kinex_sim.core.actions import ActionBackend
 from kinex_sim.project import project_root
 from .assets import check_task
+from .configurations import select
 from .configurations.basic.configuration import Devices, CAMERAS, SUBSTEPS
 
-# The seeds upstream's evaluation runs, by task, in order (tools/robotwin_seeds.py screens them).
-SEEDS = Path(__file__).resolve().parents[1] / "seeds.json"
+
+def seed_table(task_config="demo_clean"):
+    """The seeds upstream's evaluation runs under a task configuration, by task, in order (tools/robotwin_seeds.py
+    screens them): seeds.json for Clean's demo_clean and seeds-<configuration>.json for another, such as Hard's
+    demo_randomized."""
+    directory = Path(__file__).resolve().parents[1]
+    return directory / ("seeds.json" if task_config == "demo_clean" else f"seeds-{task_config}.json")
 
 
-def native_seed(task, seed):
-    """The native seed of upstream's evaluated episode `seed` of a task."""
-    seeds = json.loads(SEEDS.read_text())["tasks"].get(task, {}).get("seeds", [])
+SEEDS = seed_table()
+
+
+def native_seed(task, seed, task_config="demo_clean"):
+    """The native seed of upstream's evaluated episode `seed` of a task under a task configuration."""
+    table = seed_table(task_config)
+    seeds = json.loads(table.read_text())["tasks"].get(task, {}).get("seeds", []) if table.is_file() else []
     if not 0 <= int(seed) < len(seeds):
-        raise ValueError(f"{task} has {len(seeds)} screened seeds; seed {seed} needs "
-                         f"tools/robotwin_seeds.py --count {int(seed) + 1}")
+        option = "" if task_config == "demo_clean" else f" --task-config {task_config}"
+        raise ValueError(f"{task} has {len(seeds)} screened {task_config} seeds; seed {seed} needs "
+                         f"tools/robotwin_seeds.py --count {int(seed) + 1}{option}")
     return seeds[int(seed)]
+
+
+def scene_context(task, env, root):
+    """Public facts of an initialized scene that a harness's own goal wording names, from upstream's object
+    descriptions: the objects a task's goal refers to and adjust_bottle's assigned arm; {} for other tasks. Each
+    object is its raw name and the last of its seen descriptions."""
+    def described(model, identifier):
+        value = json.loads((root / "description/objects_description" / model / f"base{identifier}.json").read_text())
+        return {"name": value["raw_description"], "description": value["seen"][-1]}
+
+    if task == "scan_object":
+        return {"object": described("112_tea-box", env.object_id), "scanner": described("024_scanner", env.scanner_id)}
+    if task in {"put_object_cabinet", "place_object_scale", "place_object_stand"}:
+        return {"object": described(env.selected_modelname, env.selected_model_id)}
+    if task == "place_object_basket":
+        return {"object": described(env.object_name, env.object_id)}
+    if task == "adjust_bottle":
+        side = "left" if env.qpose_tag == 0 else "right"
+        return {"assigned_arm": side, "target_side": side, "bottle": described("001_bottle", env.model_id)}
+    if task in {"place_a2b_left", "place_a2b_right"}:
+        return {"objects": {role: described(getattr(env, f"selected_modelname_{role}"),
+                                             getattr(env, f"selected_model_id_{role}")) for role in ("A", "B")}}
+    return {}
 
 # Upstream's default evaluation size (eval_policy_xpolicylab.py test_num), which also caps an episode's instructions.
 EVALUATION_EPISODES = 100
@@ -82,16 +119,19 @@ def task_args(root, task_name, *, task_config="demo_clean", embodiment="aloha-ag
     return args
 
 
-class RoboTwinSim(Devices, Backend):
+class RoboTwinSim(ActionBackend, Devices, Backend):
     default_task = "handover_block"
     period = SUBSTEPS * PHYSICS_DT
     width, height = 320, 240
     SPECTATORS = (("third_person", "head_camera"), ("left_wrist", "left_camera"),
                   ("right_wrist", "right_camera"))
 
-    def __init__(self, *, cameras=CAMERAS, max_steps=None, early_stop=False):
+    def __init__(self, *, cameras=CAMERAS, max_steps=None, early_stop=False, configuration=None):
+        # goal: the goal configuration's module, or None for basic's standard devices.
+        self.goal = select(configuration)
+        self.actions = self.goal.ACTIONS if self.goal else ()
         self.cameras = tuple(cameras)
-        # env is the native upstream task instance; task is its catalog name.
+        # env is the native upstream task instance; task is its native name.
         self.max_steps = max_steps
         self.early_stop = early_stop
         self.env = None
@@ -102,15 +142,19 @@ class RoboTwinSim(Devices, Backend):
     def load(self, task, seed):
         """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
         spec = resolve("robotwin", task=task)[2]
-        check_task(runtime(), spec["native_task"])
+        check_task(runtime(), spec)
         self.task, self.seed = spec["native_task"], seed
-        self.native_seed = native = native_seed(self.task, seed)
+        self.native_seed = native = native_seed(self.task, seed, spec["task_config"])
         with in_runtime() as root:
             # Upstream reads ./assets while importing its action utilities.
             importlib.import_module("envs.utils.action")
             task_class = getattr(importlib.import_module(f"envs.{self.task}"), self.task)
-            args = task_args(root, self.task, task_config=spec.get("task_config", "demo_clean"),
+            args = task_args(root, self.task, task_config=spec["task_config"],
                              embodiment=spec.get("embodiment", "aloha-agilex"))
+            # Upstream's evaluation sets eval_mode before its expert check. The mode selects the background
+            # texture pool, and the pool's size shifts every later draw of the seed: only under it does the
+            # dry run see the scene that is evaluated and that its instruction describes.
+            args["eval_mode"] = True
             self.env = task_class()
             self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True, **deepcopy(args))
             # Upstream's evaluation runs the expert once, then rebuilds the scene: the
@@ -121,9 +165,9 @@ class RoboTwinSim(Devices, Backend):
                 self.expert_error = None
             except Exception as error:
                 self.expert_error = f"{type(error).__name__}: {error}"
-            self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True,
-                                 **{**deepcopy(args), "eval_mode": True})
-            self.description = {"instruction": self._instruction(root, args, episode_info, native)}
+            self.env.setup_demo(now_ep_num=seed, seed=native, is_test=True, **deepcopy(args))
+            self.description = {"instruction": self._instruction(root, args, episode_info, native),
+                                "context": scene_context(self.task, self.env, root)}
         # Device control records nothing through upstream's data-collection hook.
         self.env._take_picture = lambda: None
         scene_dt = float(self.env.scene.get_timestep())
@@ -132,6 +176,9 @@ class RoboTwinSim(Devices, Backend):
         for camera in self.cameras:
             self._camera(camera)
         self._index()
+        if self.goal:
+            self.goal.index(self)
+            self.executor = self.goal.GoalActions(self)
         self.steps, self.done = 0, False
         self.initialization = {"native_seed": int(native)}
         # Upstream's evaluation first checks success within the first action, not at the start.
@@ -153,15 +200,34 @@ class RoboTwinSim(Devices, Backend):
                                f"(expert dry run: {self.expert_error or 'no error'})")
         return instruction
 
-    def step(self, action):
+    def step_commands(self, commands):
+        """A timed trajectory moves between the two samples. Instant targets, holds and
+        goal commands already have their new value at the start of the frame."""
+        start = commands.action(self.time_s)
+        self.step(commands.action(self.time_s + self.period), start=start)
+
+    def step(self, action, *, start=None):
         if self.done:
             raise RuntimeError("episode is done")
-        self.apply_targets(action)
+        action = np.array(action, dtype=float)
+        if self.executor is not None:
+            self.executor.apply(action)
+        self.apply_targets(action, start)
         self.steps += 1
         self.env.take_action_cnt = self.steps
         self.reward = float(self.success)
         self.done = bool((self.max_steps and self.steps >= self.max_steps)
                          or (self.early_stop and self.success))
+        if self.executor is not None:
+            self.executor.stepped()
+
+    # The goal configuration's measures: the arms' tips and their grippers' TCPs ---------------------------------
+
+    def tip_pose(self, group):
+        return self.goal.tip_pose(self, group)
+
+    def tcp_pose(self, group):
+        return self.goal.tcp_pose(self, group)
 
     # Spectators: independent SAPIEN cameras that follow the observation mounts ----------
 

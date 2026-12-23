@@ -7,7 +7,7 @@ import subprocess
 import sys
 
 from kinex_sim.assets import file_lock
-from kinex_sim.catalog import preparation_tasks, resolve_many
+from kinex_sim.catalog import preparation_tasks, resolve_many, selected_task
 from kinex_sim.storage import local_environment
 from .environment import activated, native_activated, overlay_command
 
@@ -101,7 +101,7 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
 
         args = ["-m", "kinex_sim.provisioning.check", config["name"]]
         for entry in selected:
-            args.extend(["--task", entry["native_task"]])
+            args.extend(["--task", selected_task(config, entry)])
         python, env = activated(root, config)
         check(overlay_command(root, config, [python, *args]), env, 30)
         if config.get("native_environment"):
@@ -112,7 +112,7 @@ def doctor(selection, *, project=None, task=None, all_tasks=False):
             issues.append("Build interpreter differs from the simulator environment")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         issues.append(str(error))
-    task_option = "" if all_tasks else f" --task {selected[0]['native_task']}"
+    task_option = "" if all_tasks else f" --task {selected_task(config, selected[0])}"
     return {"simulator": config["name"], "task": selected[0]["id"] if len(selected) == 1 else None,
             "tasks": [entry["id"] for entry in selected], "ready": not issues,
             "issues": issues, "next_steps": [] if not issues else
@@ -141,7 +141,7 @@ def prepare(selection, *, project=None, task=None, runtime_only=False, assets_on
                                      else (python, env))
         command = [source_python, "-m", "kinex_sim.provisioning.source", config["name"], "--project", root]
         if not all_tasks:
-            command += ["--task", selected[0]["native_task"]]
+            command += ["--task", selected_task(config, selected[0])]
         if runtime_only:
             command.append("--runtime-only")
         if assets_only:

@@ -14,7 +14,7 @@ import tempfile
 
 from kinex_sim.assets import asset_root, file_lock, link_asset
 from kinex_sim.project import project_root
-from kinex_sim.catalog import preparation_tasks, simulator
+from kinex_sim.catalog import asset_task, preparation_tasks, simulator
 from kinex_sim.storage import local_environment
 
 
@@ -206,7 +206,7 @@ def main():
                 # Mount once, under the first task's error reporting and this invocation's lock.
                 if index == 1 and len(selected) > 1 and hasattr(adapter, "prepare_batch"):
                     prepare_task = adapter.prepare_batch(destination)
-                prepare_task(task["native_task"])
+                prepare_task(asset_task(config, task))
             except Exception as error:
                 raise RuntimeError(f"Asset preparation failed for {task['id']}: {error}") from error
 

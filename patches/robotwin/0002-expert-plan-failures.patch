@@ -1,0 +1,26 @@
+diff --git a/envs/_base_task.py b/envs/_base_task.py
+--- a/envs/_base_task.py
++++ b/envs/_base_task.py
+@@ -1287,9 +1287,9 @@ class Base_Task(gym.Env):
+         gripper_pos=0.0,
+         contact_point_id: list | float = None,
+     ):
+-        if not self.plan_success:
+-            return None, []
+-        if self.need_plan == False:
++        # kinex-sim patch: after a failed plan, return the placeholder actions of a replay without planning, shaped
++        # like planned ones, so expert code that adjusts them runs on to its episode info; move() skips them.
++        if not self.plan_success or self.need_plan == False:
+             if pre_grasp_dis == grasp_dis:
+                 return arm_tag, [
+                     Action(arm_tag, "move", target_pose=[0, 0, 0, 0, 0, 0, 0]),
+@@ -1314,6 +1314,9 @@ class Base_Task(gym.Env):
+             target_dis=grasp_dis,
+             contact_point_id=contact_point_id,
+         )
++        if pre_grasp_pose is None or grasp_pose is None:  # kinex-sim patch: no grasp pose is a failed plan
++            self.plan_success = False
++            return self.grasp_actor(actor, arm_tag, pre_grasp_dis, grasp_dis, gripper_pos, contact_point_id)
+         if pre_grasp_pose == grasp_pose:
+             return arm_tag, [
+                 Action(arm_tag, "move", target_pose=pre_grasp_pose),
