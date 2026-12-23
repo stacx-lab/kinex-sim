@@ -30,7 +30,7 @@ def test_plus_catalogs_every_task_under_each_configuration_with_robotwin_limits(
         assert config[key] == twin[key], key
 
 
-def test_plus_names_its_own_catalog_in_asset_checks_and_seed_tables(tmp_path):
+def test_plus_names_its_own_catalog_in_asset_checks_and_seed_tables(tmp_path, monkeypatch):
     from robotwin_adapter import assets, backend
     clean, light = (resolve(f"robotwin-plus/adjust-bottle-aloha-agilex-{name}")[2] for name in ("clean", "light"))
     assert set(assets.packs(clean)) == {"embodiments", "objects"}
@@ -38,11 +38,10 @@ def test_plus_names_its_own_catalog_in_asset_checks_and_seed_tables(tmp_path):
     with pytest.raises(RuntimeError, match="kinex-sim prepare robotwin-plus --task adjust-bottle-aloha-agilex-light"):
         assets.check_task(tmp_path, light)
     assert backend.seed_table("demo_clean", "robotwin-plus").parts[-2:] == ("robotwin-plus", "seeds-demo_clean.json")
-    table = backend.seed_table("demo_light", "robotwin-plus")
-    assert table.parts[-2:] == ("robotwin-plus", "seeds-demo_light.json")
-    if not table.is_file():
-        with pytest.raises(ValueError, match="--simulator robotwin-plus --task-config demo_light"):
-            backend.native_seed("adjust_bottle", 0, "demo_light", "robotwin-plus")
+    assert backend.seed_table("demo_light", "robotwin-plus").parts[-2:] == ("robotwin-plus", "seeds-demo_light.json")
+    monkeypatch.setattr(backend, "seed_table", lambda task_config, simulator: tmp_path / f"{task_config}.json")
+    with pytest.raises(ValueError, match="--simulator robotwin-plus --task-config demo_light"):
+        backend.native_seed("adjust_bottle", 0, "demo_light", "robotwin-plus")
 
 
 def test_plus_loads_from_its_own_tree(tmp_path, monkeypatch):

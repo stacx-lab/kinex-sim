@@ -100,7 +100,13 @@ def resolve_many(selection, requested, project=None, *, all_tasks=False):
         if not (root / "simulators" / name / "simulator.toml").is_file():
             matches = [entry for entry in tasks(root).values()
                        if selection in (entry["native_task"], entry["id"].split("/", 1)[1])]
-            # Within a simulator aliases select the first catalog entry, just as with --task.
+            # Within a simulator aliases select the first catalog entry, just as with --task. Native tasks that a
+            # variant shares with the simulator whose adapter it runs (RoboTwin 2.0-Plus) stay the latter's.
+            names = {entry["simulator"] for entry in matches}
+            if len(names) > 1:
+                variants = {item for item in names
+                            if Path(simulator(item, root)[2].get("python_path", "")).name in names - {item}}
+                matches = [entry for entry in matches if entry["simulator"] not in variants]
             if len({entry["simulator"] for entry in matches}) > 1:
                 raise ValueError(f"Ambiguous task {selection!r}; use simulator/task")
             if matches:

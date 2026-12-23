@@ -21,9 +21,7 @@ def test_catalog_pairs_every_evaluation_task_with_the_aloha_rig_clean_and_hard()
             "robotwin/robotwin-aloha-agilex", "aloha-agilex", "demo_clean")
     default = resolve("robotwin")[2]
     assert default["id"] == "robotwin/handover-block-aloha-agilex"
-    assert resolve("robotwin", task="handover_block")[2] == default
-    with pytest.raises(ValueError, match="Ambiguous"):  # RoboTwin 2.0-Plus runs the same native tasks
-        resolve("handover_block")
+    assert resolve("handover_block")[2] == resolve("robotwin", task="handover_block")[2] == default
 
 
 def test_launches_and_checks_name_the_catalog_task_where_native_tasks_repeat():

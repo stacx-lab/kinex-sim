@@ -4,13 +4,13 @@
 50 RoboTwin tasks on the ALOHA AgileX robot under eight configurations: clean, vision
 noise, lighting, camera, robot state, background, objects and language. Kinex-Sim
 catalogs each task under each configuration as its own ID, 400 in all, such as
-`robotwin-plus/adjust-bottle-aloha-agilex-light`. A native task name is ambiguous across
-configurations: select the catalog ID.
+`robotwin-plus/adjust-bottle-aloha-agilex-light`. A native task name says no configuration,
+and alone it is RoboTwin's: select the catalog ID.
 
 ```bash
 kinex-sim prepare robotwin-plus
 kinex-sim tasks list --simulator robotwin-plus
-kinex-sim launch robotwin-plus/handover-block-aloha-agilex-vision-noise --execution-mode stepped
+kinex-sim launch robotwin-plus/handover-block-aloha-agilex-light --execution-mode stepped
 ```
 
 Plus shares [RoboTwin](robotwin.md)'s adapter and ROS package, robot rig, Pixi environment
