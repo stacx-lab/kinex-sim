@@ -94,10 +94,11 @@ def test_libero_osc_graph_takes_flange_pose_targets(tmp_path):
 
 def test_visual_actions_end_waits_with_fresh_images(tmp_path):
     import json
+    from action_msgs.msg import GoalStatus
     from custom_interfaces.action import Json
     from rclpy.action import ActionClient
     from sensor_msgs.msg import MultiDOFJointState
-    from tests.ros.support import execute
+    from tests.ros.support import ended, execute
 
     graph = Graph(tmp_path, backend='libero', configuration='visual')
     node = graph.node
@@ -120,11 +121,8 @@ def test_visual_actions_end_waits_with_fresh_images(tmp_path):
             assert graph.now().time_s == first
             wait = graph.wait(None, goals=[handle], limit=2.)
             assert wait.success and wait.finished == [True]
-            future = handle.get_result_async()
-            graph.until(future.done)
-            reply = future.result().result
-            assert reply.success, reply.message
-            result = json.loads(reply.response)
+            status, text, result = ended(graph, handle)
+            assert status == GoalStatus.STATUS_SUCCEEDED, text
             assert result['stop_reason'] == 'reached'
             if name == 'arm/move':
                 assert len(result['pose']) == 7
@@ -153,8 +151,7 @@ def test_visual_actions_end_waits_with_fresh_images(tmp_path):
         handle = execute(graph, clients['arm/move'], Json.Goal(request=json.dumps({'position_m': target})))
         assert graph.wait(.05).success
         assert graph.call(stop, Trigger.Request()).success
-        future = handle.get_result_async()
-        graph.until(future.done)
-        assert json.loads(future.result().result.response)['stop_reason'] == 'ended'
+        status, _, result = ended(graph, handle)
+        assert status == GoalStatus.STATUS_ABORTED and result['stop_reason'] == 'ended'
     finally:
         graph.close()

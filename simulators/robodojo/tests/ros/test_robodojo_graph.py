@@ -35,13 +35,6 @@ def workers(graph):
     return found
 
 
-def response(graph, handle):
-    """A finished Json goal's result object."""
-    reply = handle.get_result_async()
-    graph.until(reply.done)
-    return json.loads(reply.result().result.response)
-
-
 def test_robodojo_default_graph_serves_joint_targets_and_cameras_from_a_native_worker(tmp_path):
     graph = Graph(tmp_path, backend="robodojo", mode="stepped", spectators=True, startup_s=STARTUP_S)
     node, last = graph.node, {}
@@ -140,9 +133,9 @@ def test_the_hexashell_configuration_plans_and_moves_by_its_own_kinematics(tmp_p
         def run(name, goal, limit=20.):
             handle = execute(graph, actions[name], Json.Goal(request=json.dumps(goal)))
             assert graph.wait(None, 300., goals=[handle], limit=limit).finished == [True], name
-            status, success, text = ended(graph, handle)
+            result = ended(graph, handle)
             graph.spin(.1)
-            return status, text, response(graph, handle)
+            return result
 
         def asked(request):
             reply = graph.call(plan, JsonService.Request(request=json.dumps(request)), 60.)

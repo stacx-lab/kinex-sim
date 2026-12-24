@@ -2,10 +2,8 @@
 
 By default, the basic configuration, the devices take upstream's joint and grip targets on topics, the shared
 demo's commands. HexaShell accepts TCP poses and gripper actions."""
-import json
 
 import numpy as np
-from action_msgs.msg import GoalStatus
 from custom_interfaces.action import Json
 from rclpy.action import ActionClient
 from sensor_msgs.msg import MultiDOFJointState
@@ -64,13 +62,7 @@ class GoalDemo(dual_arm_demo.ControlDemo):
     def reject(self, side):
         if not self.goals:
             return super().reject(side)
-        handle = self.send(self.moves[side], {"pose": self.positions(side), "path": "invalid"})
-        self.world.wait(0.17)
-        reply = handle.get_result_async()
-        self.wait(reply.done)
-        result = json.loads(reply.result().result.response)
-        if reply.result().status != GoalStatus.STATUS_ABORTED or result.get("stop_reason") != "invalid":
-            raise AssertionError(f"an invalid move goal was not refused: {result}")
+        self.invalid_move(self.moves[side], {"pose": self.positions(side), "path": "invalid"})
 
     def grip(self, opening):
         if not self.goals:

@@ -400,7 +400,9 @@ None of the commands above needs Kinex. The checks that do are together in `test
 and run on their own; see [Kinex compatibility checks](kinex.md#compatibility-checks).
 
 On pushes to `main` and pull requests, `ci.yml` runs the unit tests, `ruff check` and the
-comparison of `custom_interfaces` with Kinex's.
+comparison of `custom_interfaces` with Kinex's. For a paired interface change, use the
+same branch name in both repositories. Pull requests from this repository check that
+Kinex branch when it exists. All other runs compare against Kinex's default branch.
 
 Unit tests cover the command buffer, scheduling, the robot catalog, source
 preparation and caches. Native checks compare actions and timing with upstream and

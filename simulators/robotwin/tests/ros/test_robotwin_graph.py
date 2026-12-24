@@ -77,13 +77,6 @@ def test_robotwin_graph_serves_its_devices(tmp_path, mode):
         graph.close()
 
 
-def response(graph, handle):
-    """A finished Json goal's result object."""
-    reply = handle.get_result_async()
-    graph.until(reply.done)
-    return json.loads(reply.result().result.response)
-
-
 def test_the_goal_configuration_serves_goals_beside_the_targets(tmp_path):
     """With the goal configuration the arms and grippers take goals beside their targets on topics. A move takes the
     TCP to a pose through the arm's joints and ends done; a grasp closes the empty fingers and a release opens them; a
@@ -121,9 +114,9 @@ def test_the_goal_configuration_serves_goals_beside_the_targets(tmp_path):
         def run(client, goal, limit=3.):
             handle = execute(graph, client, goal)
             assert graph.wait(None, 120., goals=[handle], limit=limit).finished == [True]
-            status, _, text = ended(graph, handle)
+            result = ended(graph, handle)
             graph.spin(.1)
-            return status, text, response(graph, handle)
+            return result
 
         # A move lifts the TCP 5 cm through the arm's joints and ends done there.
         goal, pose = lifted(.05)
@@ -144,8 +137,8 @@ def test_the_goal_configuration_serves_goals_beside_the_targets(tmp_path):
         joint_target.publish(JointTrajectory(joint_names=list(last["arm"].name), points=[
             JointTrajectoryPoint(positions=list(last["arm"].position), time_from_start=Duration(nanosec=40_000_000))]))
         graph.spin(.2)
-        status, success, text = ended(graph, rising)
-        assert (status, success) == (GoalStatus.STATUS_ABORTED, False) and text.startswith("replaced by a command"), text
+        status, text, _ = ended(graph, rising)
+        assert status == GoalStatus.STATUS_ABORTED and text.startswith("replaced by a command"), text
         assert graph.wait(.2).success
         graph.spin(.1)
         goal, pose = lifted(-.05)

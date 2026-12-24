@@ -161,6 +161,7 @@ def arms(graph):
 
 
 def test_a_backends_action_runs_goals_and_a_wait_ends_with_its_goals(tmp_path):
+    assert set(Json.Result.get_fields_and_field_types()) == {'message', 'response'}
     # The pair toy's own action: tips at (0.5, -0.5) step 0.1 m a 0.1 s step to a goal's {x, y}; a wall at x = 1.2.
     graph = Graph(tmp_path, backend='pair_pose_toy')
     try:
@@ -173,10 +174,10 @@ def test_a_backends_action_runs_goals_and_a_wait_ends_with_its_goals(tmp_path):
         assert first.success and first.finished == [True, False] and first.waited_s == pytest.approx(.2)
         both = graph.wait(None, goals=[near, far])  # until the last does
         assert both.success and both.finished == [True, True] and both.waited_s == pytest.approx(.3)
-        assert ended(graph, near) == ended(graph, far) == (GoalStatus.STATUS_SUCCEEDED, True, 'reached')
-        result = far.get_result_async()
-        graph.until(result.done)
-        assert json.loads(result.result().result.response) == {'x': pytest.approx(1.)}  # the result's own fields
+        for handle, x in ((near, .7), (far, 1.)):
+            status, text, result = ended(graph, handle)
+            assert (status, text) == (GoalStatus.STATUS_SUCCEEDED, 'reached')
+            assert result == {'x': pytest.approx(x)}
         graph.spin(.1)
         assert [json.loads(sample.feedback.feedback)['x'] for sample in samples] == pytest.approx([.6, .7])
         # A wait without goals runs to its time, whatever goals do.
@@ -185,13 +186,13 @@ def test_a_backends_action_runs_goals_and_a_wait_ends_with_its_goals(tmp_path):
         # A goal the backend ends itself, here stalled at the wall, is aborted with the backend's result.
         blocked = execute(graph, right, goal(1.5, -.5))
         assert graph.wait(None, goals=[blocked]).waited_s == pytest.approx(.3)
-        assert ended(graph, blocked) == (GoalStatus.STATUS_ABORTED, False, 'stalled')
+        assert ended(graph, blocked)[:2] == (GoalStatus.STATUS_ABORTED, 'stalled')
         # A goal still executing at the wait's timeout goes on; a client that gives up on it cancels it.
         slow = execute(graph, left, goal(1.1, -.5))
         cut = graph.wait(None, goals=[slow], limit=.2)
         assert cut.success and cut.timed_out and cut.finished == [False] and cut.waited_s == pytest.approx(.2)
         graph.until(slow.cancel_goal_async().done)
-        assert ended(graph, slow) == (GoalStatus.STATUS_CANCELED, False, 'canceled')
+        assert ended(graph, slow)[:2] == (GoalStatus.STATUS_CANCELED, 'canceled')
         assert graph.wait(0.).time_s == pytest.approx(2.)
     finally:
         graph.close()
@@ -206,19 +207,19 @@ def test_a_goal_ends_when_cancelled_replaced_or_stopped_and_shares_its_arm_with_
         assert graph.wait(.2).success
         cancel = cancelled.cancel_goal_async()
         graph.until(cancel.done)
-        assert ended(graph, cancelled) == (GoalStatus.STATUS_CANCELED, False, 'canceled')
+        assert ended(graph, cancelled)[:2] == (GoalStatus.STATUS_CANCELED, 'canceled')
         assert graph.wait(0., goals=[cancelled]).waited_s == 0.  # finished: nothing to wait for
         first = execute(graph, left, goal(1., -.5))
         second = execute(graph, left, goal(.7, 0.))
-        assert ended(graph, first)[2] == 'replaced by a newer goal'
+        assert ended(graph, first)[:2] == (GoalStatus.STATUS_ABORTED, 'replaced by a newer goal')
         send(graph, joints, trajectory([.5, -.5], names=('x', 'y')))  # a joint target takes the arm from the goal
-        assert ended(graph, second)[2] == 'replaced by a command'
+        assert ended(graph, second)[:2] == (GoalStatus.STATUS_ABORTED, 'replaced by a command')
         assert graph.wait(.5).success
         graph.spin(.1)
         assert list(states[-1].position) == pytest.approx([.6, -.45])  # from the goal's command, (0.7, -0.4)
         third = execute(graph, left, goal(.9, -.45))  # and a goal takes it from the trajectory
         assert graph.wait(.1).success
-        assert graph.call(stop, Trigger.Request()).success and ended(graph, third)[2] == 'stopped'
+        assert graph.call(stop, Trigger.Request()).success and ended(graph, third)[:2] == (GoalStatus.STATUS_ABORTED, 'stopped')
         assert graph.wait(1.).success  # the stop held the joints
         graph.spin(.1)
         assert list(states[-1].position) == pytest.approx([.7, -.45])
@@ -226,7 +227,7 @@ def test_a_goal_ends_when_cancelled_replaced_or_stopped_and_shares_its_arm_with_
                                 (goal(.7, 1.9), 'the tip pose is beyond the 1.5 m reach')):
             refused = execute(graph, left, invalid)
             graph.wait(None, goals=[refused])
-            assert ended(graph, refused) == (GoalStatus.STATUS_ABORTED, False, reason)
+            assert ended(graph, refused)[:2] == (GoalStatus.STATUS_ABORTED, reason)
         malformed = left.send_goal_async(Json.Goal(request='[1]'))  # a goal is a JSON object
         graph.until(malformed.done)
         assert not malformed.result().accepted
@@ -238,7 +239,7 @@ def test_a_realtime_goal_ends_without_a_wait(tmp_path):
     graph = Graph(tmp_path, mode='realtime', backend='pair_pose_toy')
     try:
         left, _ = arms(graph)
-        assert ended(graph, execute(graph, left, goal(.8, -.5)))[:2] == (GoalStatus.STATUS_SUCCEEDED, True)
+        assert ended(graph, execute(graph, left, goal(.8, -.5)))[0] == GoalStatus.STATUS_SUCCEEDED
     finally:
         graph.close()
 
@@ -339,7 +340,7 @@ def test_completed_goals_release_their_requests_and_ignore_late_cancellation(mon
     import asyncio
     from kinex_sim_runtime import devices
 
-    pending, ends, completions = [], [], []
+    pending, ends, completions, succeeded = [], [], [], []
 
     async def request(fn):
         fn()
@@ -354,7 +355,7 @@ def test_completed_goals_release_their_requests_and_ignore_late_cancellation(mon
 
     def accept(index, *, immediate=False):
         handle = SimpleNamespace(request=goal(.5, -.5), goal_id=SimpleNamespace(uuid=bytes([index]) * 16),
-                                 execute=lambda: None, succeed=lambda: None)
+                                 execute=lambda: None, succeed=lambda: succeeded.append(index))
         asyncio.run(server.accept(handle.request))
         if immediate:
             completions[-1]("succeeded", {"message": "reached"})
@@ -364,14 +365,15 @@ def test_completed_goals_release_their_requests_and_ignore_late_cancellation(mon
     first = accept(1)
     server.cancel(first)
     completions[0]("succeeded", {"message": "reached"})
-    assert asyncio.run(server.execute(first)).success
+    asyncio.run(server.execute(first))
     second = accept(2)
     pending.pop()()
     assert not ends
     completions[1]("succeeded", {"message": "reached"})
-    assert asyncio.run(server.execute(second)).success
+    asyncio.run(server.execute(second))
     third = accept(3, immediate=True)
-    assert asyncio.run(server.execute(third)).success
+    asyncio.run(server.execute(third))
+    assert succeeded == [1, 2, 3]
     assert node.ended == [handle.goal_id.uuid for handle in (first, second, third)] and not server._goals
 
 
@@ -384,8 +386,8 @@ def test_terminal_wait_reports_both_goal_ids_once(tmp_path):
         reply = graph.call(graph.wait_client, Wait.Request(seconds=.1))
         assert reply.success and reply.message == 'ok; the episode has ended'
         assert [bytes(item.uuid) for item in reply.ended] == [bytes(h.goal_id.uuid) for h in (near, far)]
-        assert ended(graph, near) == (GoalStatus.STATUS_SUCCEEDED, True, 'reached')
-        assert ended(graph, far) == (GoalStatus.STATUS_ABORTED, False, 'the episode has ended')
+        assert ended(graph, near)[:2] == (GoalStatus.STATUS_SUCCEEDED, 'reached')
+        assert ended(graph, far)[:2] == (GoalStatus.STATUS_ABORTED, 'the episode has ended')
         assert not graph.call(graph.wait_client, Wait.Request(seconds=0.)).ended
     finally:
         graph.close()

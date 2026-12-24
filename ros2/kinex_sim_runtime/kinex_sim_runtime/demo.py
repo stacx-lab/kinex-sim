@@ -3,6 +3,7 @@ import json
 import time
 
 import rclpy
+from action_msgs.msg import GoalStatus
 from builtin_interfaces.msg import Duration
 from custom_interfaces.action import Json
 from geometry_msgs.msg import Twist
@@ -126,10 +127,10 @@ class Demo(Node):
         reply = self.send(client, goal).get_result_async()
         while not reply.done():
             self.advance(.5)
-        result = reply.result().result
-        if not result.success:
-            raise AssertionError(f"{client._action_name} {goal} failed: {result.message}")
-        return json.loads(result.response)
+        response = reply.result()
+        if response.status != GoalStatus.STATUS_SUCCEEDED:
+            raise AssertionError(f"{client._action_name} {goal} failed: {response.result.message}")
+        return json.loads(response.result.response)
 
 
 def run(demo):

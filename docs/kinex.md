@@ -42,6 +42,16 @@ there, so the types are the same on the wire and neither project needs the other
 to call them. The camera
 operations take and return the JSON of Kinex's camera geometry operations.
 
+The Json action uses the ROS goal status. A ROS client checks `reply.status` from
+`get_result_async()` against `GoalStatus.STATUS_SUCCEEDED`. The result carries a
+diagnostic `message` and the JSON object in `response`. In Kinex, `await goal` returns
+the decoded object on success. After an abort or cancellation it raises `RPCError`
+and the program can inspect `goal.status` and `goal.result`.
+
+Version 1.2.3 removes the action result's `success` field. Upgrade both projects together,
+run `kinex-sim prepare <simulator>` for each simulator in use and rebuild external ROS
+clients. Kinex rebuilds its own interfaces on next use. The Json service keeps `success`.
+
 ## Compatibility checks
 
 Every check that needs Kinex is in `tests/kinex`, apart from Kinex-Sim's own tests, which

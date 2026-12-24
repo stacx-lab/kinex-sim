@@ -21,12 +21,13 @@ MOVE_OPTIONS = ("path", "gentle", "contact", "symmetric")
 
 
 async def _goal(name, action, **fields):
-    """A device's goal, awaited: its result, also when the device aborted it (stop_reason says why)."""
+    """Keep the device's stop_reason when a motion is aborted or canceled."""
+    goal = device(name).action(action)(**{key: value for key, value in fields.items() if value is not None})
     try:
-        return await device(name).action(action)(**{key: value for key, value in fields.items() if value is not None})
+        return await goal
     except RPCError as error:
-        result = (error.details or {}).get("result")
-        if error.code in ("goal_aborted", "goal_canceled") and isinstance(result, dict) and "stop_reason" in result:
+        result = goal.result
+        if goal.status in ("aborted", "canceled") and isinstance(result, dict) and "stop_reason" in result:
             return {**result, "message": str(error)}
         raise
 
@@ -107,14 +108,15 @@ async def plan(arm: str, target, frame: str = "world:base", **options) -> dict:
 
 
 async def move(arm: str, target, frame: str = "world:base", **options) -> dict:
-    """Move an arm's gripper/tcp to target, a pose in frame: the arm's move result. stop_reason reached is the
-    success; unreachable means nothing moved, with reason and nearby; stalled, that it stopped against
-    something on the way; blocked, that it ended behind its command, held the way held says; dropped, that what it
-    held slipped out. Options: path "auto" (a straight line, else a joint swing close to it), "line" or "swing"
-    (any curve: it can sweep things); gentle=True for loads that slip or swing when moved fast; contact=True for a
-    press, a push or an insertion meant to meet resistance, which is not stopped early; symmetric=True lets an
-    open gripper pointing straight down arrive with its fingers half a turn round, the same grasp, when that is
-    nearer (the result's flipped says so: the wrist camera then sees upside down).
+    """Move an arm's gripper/tcp to target, a pose in frame. The goal succeeds when stop_reason is
+    "reached", or "blocked" with contact=True. "unreachable" means nothing moved (see reason and nearby),
+    "stalled" means the arm met an obstacle, "blocked" means it ended behind its command (see held), and
+    "dropped" means the object slipped out. Set path to "auto" (a straight line, else a joint swing close
+    to it), "line" or "swing" (a curve that can sweep things). Use gentle=True for loads that slip or swing
+    when moved fast. Use contact=True for a press, push or insertion meant to meet resistance. This keeps
+    the arm from stopping early. With symmetric=True, an open gripper pointing straight down may use
+    the nearer of two equivalent grasps half a turn apart. When flipped is true, the wrist camera sees
+    upside down.
 
     Example: result = await lib.arms.move("left", [-.2, -.2, .85, *lib.arms.hand_rotation(90, 0)])
     """

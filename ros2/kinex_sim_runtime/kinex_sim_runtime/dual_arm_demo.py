@@ -10,6 +10,7 @@ and invalid.
 import json
 import time
 
+from action_msgs.msg import GoalStatus
 from sensor_msgs.msg import CameraInfo
 from std_msgs.msg import Float64
 from trajectory_msgs.msg import JointTrajectory
@@ -62,6 +63,16 @@ class ControlDemo(shared.Demo):
     def invalid(self, side):
         """A target the arm refuses."""
         self.target(side, [99.0] * 6)
+
+    def invalid_move(self, client, goal):
+        """The arm accepts the request and aborts the invalid move."""
+        reply = self.send(client, goal).get_result_async()
+        self.world.wait(0.17)
+        self.wait(reply.done)
+        response = reply.result()
+        if (response.status != GoalStatus.STATUS_ABORTED
+                or json.loads(response.result.response).get("stop_reason") != "invalid"):
+            raise AssertionError(f"expected an aborted invalid move, got {response}")
 
     def ready(self):
         """Whether the world serves the arms' and the effector's commands."""

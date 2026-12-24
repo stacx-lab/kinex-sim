@@ -34,10 +34,11 @@ def execute(graph, client, message, feedback=None):
 
 
 def ended(graph, handle):
-    """A finished Json goal's (status, success, message)."""
+    """A finished Json goal's ROS status, diagnostic message and decoded fields."""
     reply = handle.get_result_async()
     graph.until(reply.done)
-    return reply.result().status, reply.result().result.success, reply.result().result.message
+    response = reply.result()
+    return response.status, response.result.message, json.loads(response.result.response)
 
 
 class Graph:
