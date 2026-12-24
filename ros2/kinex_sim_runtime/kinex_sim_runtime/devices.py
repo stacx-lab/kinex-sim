@@ -202,12 +202,13 @@ class Goals:
             status, result = await self._goals[key].done
         finally:
             del self._goals[key]  # rclpy retains the result for its clients
+        if self.json:
+            fields = dict(result)
+            result = self.type.Result(message=fields.pop('message', ''), response=json.dumps(fields))
+        else:
+            result = conv.message(self.type.Result, result)
         (handle.succeed if status == 'succeeded' else handle.canceled if handle.is_cancel_requested else handle.abort)()
-        if not self.json:
-            return conv.message(self.type.Result, result)
-        result = dict(result)
-        return self.type.Result(success=status == 'succeeded', message=result.pop('message', ''),
-                                response=json.dumps(result))
+        return result
 
     def cancel(self, handle):
         goal = self._goals.get(id(handle.request))

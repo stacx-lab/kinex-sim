@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from tests.kinex.geometry import available
+from tests.kinex.unit.goals import Goal, action
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs Kinex Python; set KINEX_PYTHON")
 LIB = (Path(__file__).resolve().parents[3]
@@ -187,35 +188,15 @@ def test_pictures_are_marked_with_full_image_pixels(perception):
     assert sheet.shape == (96, 96 + 4 + WIDTH, 3)
 
 
-class Goal:
-    """A device's action: records its goals and gives the result the test set, raising for an aborted one."""
-
-    def __init__(self, sent, name, results):
-        self.sent, self.name, self.results = sent, name, results
-
-    def __call__(self, **fields):
-        self.sent.append((self.name, fields))
-        return self._result()
-
-    async def _result(self):
-        from kinex import RPCError
-        result = self.results.get(self.name, {"stop_reason": "reached", "steps": 4})
-        result = result.pop(0) if isinstance(result, list) else result
-        if result["stop_reason"] not in ("reached", "angle"):
-            raise RPCError(f"{self.name} was aborted", code="goal_aborted", details={"result": result})
-        return result
-
-
 @pytest.fixture
 def kitchen(monkeypatch, perception):
     """The library with an arm whose TCP stands 0.1 m past its flange, a lift at 0.1 m and a base at
     (1, 2, 90 degrees) in base/odom."""
     from scipy.spatial.transform import Rotation
     module = load("kitchen")
-    sent, results = [], {}
     joints = np.array([0., -1., 0., -2.2, 0., 1.5, .7])
     state = SimpleNamespace(tcp=transform([.4, 0., .5], Rotation.from_euler("y", 180, degrees=True)), reach=.8,
-                            grasped=True, sent=sent, results=results)
+                            grasped=True, sent=[], results={})
     tool = transform([0., 0., .1])
     frames = {("arm/base", "gripper/tcp"): lambda: state.tcp, ("arm/flange", "gripper/tcp"): lambda: tool,
               ("arm/base", "base/base"): lambda: transform([-.2, 0., -.6]),
@@ -256,7 +237,7 @@ def kitchen(monkeypatch, perception):
     def device(name):
         return SimpleNamespace(profile={"home": dict(zip(Arm.names, joints + [.5, 0, 0, 0, 0, 0, 0]))},
                                topic=lambda topic: Topic(topics[name][topic]),
-                               action=lambda action: Goal(sent, f"{name}/{action}", results))
+                               action=lambda op: action(state, f"{name}/{op}"))
 
     class IKError(ValueError):
         pass
@@ -295,7 +276,7 @@ def test_a_move_checks_its_reach_and_returns_its_goals_result(kitchen):
     assert 0 < refused["at"] < 1  # the share of the straight line there at which the arm's reach ends
     assert len(state.sent) == 1
     # A goal the arm aborts is a result, not an error.
-    state.results["arm/move"] = {"stop_reason": "blocked", "steps": 9, "position_error_m": .04}
+    state.results["arm/move"] = Goal({"stop_reason": "blocked", "steps": 9, "position_error_m": .04}, "aborted")
     blocked = asyncio.run(module.move(far, check=False))
     assert blocked["stop_reason"] == "blocked" and blocked["position_error_m"] == .04 and "aborted" in blocked["message"]
     # Along the base's axes: forward in base:base is +x of this arm/base.
@@ -325,15 +306,15 @@ def test_an_arc_is_sent_as_poses_round_its_axis(kitchen):
 
 def test_a_light_grasp_eases_the_fingers_under_where_they_stopped(kitchen):
     module, state = kitchen
-    state.results["gripper/grasp"] = {"stop_reason": "reached", "steps": 9, "width_m": .034, "holding": True}
-    state.results["gripper/release"] = {"stop_reason": "reached", "steps": 3, "width_m": .033, "holding": True}
+    state.results["gripper/grasp"] = Goal({"stop_reason": "reached", "steps": 9, "width_m": .034, "holding": True})
+    state.results["gripper/release"] = Goal({"stop_reason": "reached", "steps": 3, "width_m": .033, "holding": True})
     eased = asyncio.run(module.grasp(light=True))
     assert state.sent == [("gripper/grasp", {}), ("gripper/release", {"opening": pytest.approx(.3)})]
     assert eased["steps"] == 12 and eased["light_gap_m"] == pytest.approx(.024) and eased["holding"]
     # Too thin to ease, or nothing held: the squeeze stays.
-    state.results["gripper/grasp"] = {"stop_reason": "reached", "steps": 9, "width_m": .01, "holding": True}
+    state.results["gripper/grasp"] = Goal({"stop_reason": "reached", "steps": 9, "width_m": .01, "holding": True})
     assert asyncio.run(module.grasp(light=True))["light_gap_m"] is None and len(state.sent) == 3
-    state.results["gripper/grasp"] = {"stop_reason": "reached", "steps": 9, "width_m": .002, "holding": False}
+    state.results["gripper/grasp"] = Goal({"stop_reason": "reached", "steps": 9, "width_m": .002, "holding": False})
     assert "light_gap_m" not in asyncio.run(module.grasp(light=True)) and len(state.sent) == 4
     assert asyncio.run(module.grasped()) is True
 
@@ -378,7 +359,7 @@ def test_a_rim_pick_pinches_inside_the_rims_near_edge(kitchen, monkeypatch):
     assert plan["pinch"][:2] == pytest.approx(np.array([.6, .1]) - (.08 - .012) * toward, abs=.012)
     assert plan["pinch"][2] == pytest.approx(plan["rim"]["top"] - .015)
     # It opens while it goes above the pinch point, comes down slowly, closes and lifts.
-    state.results["gripper/grasp"] = {"stop_reason": "reached", "steps": 9, "width_m": .012, "holding": True}
+    state.results["gripper/grasp"] = Goal({"stop_reason": "reached", "steps": 9, "width_m": .012, "holding": True})
 
     def held():
         return SimpleNamespace(data=any(name == "gripper/grasp" for name, _ in state.sent))

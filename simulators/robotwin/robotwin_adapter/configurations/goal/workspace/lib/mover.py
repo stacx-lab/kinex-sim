@@ -47,13 +47,13 @@ def _send(name, action, **fields):
 
 
 async def _result(goal):
-    """A sent goal, awaited: its result, also when the device aborted it (stop_reason says why)."""
+    """Keep the device's stop_reason when a motion is aborted or canceled."""
     try:
         return await goal
-    except RPCError as error:
-        result = (error.details or {}).get("result")
-        if error.code in ("goal_aborted", "goal_canceled") and isinstance(result, dict) and "stop_reason" in result:
-            return {**result, "message": str(error)}
+    except RPCError:
+        result = goal.result
+        if goal.status in ("aborted", "canceled") and isinstance(result, dict) and "stop_reason" in result:
+            return result
         raise
 
 

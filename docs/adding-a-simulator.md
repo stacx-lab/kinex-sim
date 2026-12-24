@@ -256,7 +256,9 @@ implements `ActionExecutor` directly and plans moves with its own inverse kinema
 - **Declare.** `actions` lists an `Action(device, name, type)` per operation; the world serves it as
   `<device>/<name>`, of any installed action type. `custom_interfaces/action/Json` is the free-form one:
   its goal, feedback and result cross as the JSON objects they carry, a result's `message` as the
-  action's own, and the operation's profile description states their fields.
+  action's own. Describe the fields and the conditions for success in the operation's profile.
+  The runtime uses the status from `finished` to end the ROS goal. Include measurements in
+  the result even on failure and explain the failure in `message`.
 - **Execute.** Use the `ActionBackend` mixin and set `self.executor` to a fresh `ActionExecutor` subclass
   instance in `load`. In `step`, call `self.executor.apply(action, poses)` on writable targets before
   physics (omit `poses` for a backend without pose groups), then `self.executor.stepped()` after

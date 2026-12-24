@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from tests.kinex.geometry import available
+from tests.kinex.unit.goals import Goal, action
 
 pytestmark = pytest.mark.skipif(not available(), reason="needs Kinex Python; set KINEX_PYTHON")
 LIB = Path(__file__).resolve().parents[3] / "simulators/robodojo/robodojo_adapter/configurations/hexashell/workspace/lib"
@@ -51,21 +52,6 @@ def arms(monkeypatch):
             return transform([0., 0., 0.])
         raise KeyError((target, source))
 
-    class Goal:
-        def __init__(self, name):
-            self.name = name
-
-        def __call__(self, **fields):
-            state.sent.append((self.name, fields))
-            return self.result()
-
-        async def result(self):
-            from kinex import RPCError
-            result = state.results.get(self.name, {"stop_reason": "reached", "steps": 5})
-            if result["stop_reason"] != "reached":
-                raise RPCError(f"{self.name} was aborted", code="goal_aborted", details={"result": result})
-            return result
-
     def service(name):
         async def call(**fields):
             state.asked.append((name, fields))
@@ -86,7 +72,7 @@ def arms(monkeypatch):
     def device(name):
         topics = {"grasped": SimpleNamespace(data=name.startswith("left")),
                   "joint_state": SimpleNamespace(position=[.4] if "gripper" in name else [0.] * 6)}
-        return SimpleNamespace(action=lambda action: Goal(f"{name}/{action}"),
+        return SimpleNamespace(action=lambda op: action(state, f"{name}/{op}"),
                                service=lambda operation: service(f"{name}/{operation}"),
                                topic=lambda topic: Topic(topics[topic]))
 
@@ -115,17 +101,22 @@ def test_the_hand_points_as_its_angles_say(arms):
 def test_a_move_is_sent_in_its_arms_base_and_returns_its_goals_result(arms):
     module, state = arms
     target = [-.2, -.2, .85, *module.hand_rotation(90, 0)]
-    assert asyncio.run(module.move("left", target, path="line", gentle=True)) == {"stop_reason": "reached", "steps": 5}
+    assert asyncio.run(module.move("left", target, path="line", gentle=True)) == {"stop_reason": "reached", "steps": 4}
     name, goal = state.sent[-1]
     assert name == "left_arm/move" and set(goal) == {"pose", "path", "gentle"} and goal["gentle"] is True
     # The left base stands at (-0.3, -0.45, 0.765), turned a quarter turn: world +y is its +x.
     assert goal["pose"][:3] == pytest.approx([.25, -.1, .085], abs=1e-9)
     assert asyncio.run(module.in_arm("left", goal["pose"], "left_arm:base")) == pytest.approx(goal["pose"])
     # A goal the arm aborts is a result, not an error.
-    state.results["left_arm/move"] = {"stop_reason": "unreachable", "reason": "out of the left arm's reach",
-                                      "nearby": [{"change": "pitch", "pose": [0] * 7}]}
+    state.results["left_arm/move"] = Goal({"stop_reason": "unreachable", "reason": "out of the left arm's reach",
+                                          "nearby": [{"change": "pitch", "pose": [0] * 7}]}, "aborted")
     refused = asyncio.run(module.move("left", target))
     assert refused["stop_reason"] == "unreachable" and refused["nearby"][0]["change"] == "pitch"
+    # The same stop can be a success when the goal asks for contact.
+    blocked = state.results["left_arm/move"] = Goal({"stop_reason": "blocked"}, "aborted")
+    assert "aborted" in asyncio.run(module.move("left", target))["message"]
+    blocked.status = "succeeded"
+    assert asyncio.run(module.move("left", target, contact=True)) == blocked.result
     del state.results["left_arm/move"]
     asyncio.run(module.move_by("left", [0., 0., .08]))
     assert state.sent[-1][1]["pose"][:3] == pytest.approx([.25, 0., .235], abs=1e-9)  # up from where the hand is

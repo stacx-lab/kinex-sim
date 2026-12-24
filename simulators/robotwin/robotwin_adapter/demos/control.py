@@ -3,11 +3,9 @@
 By default, the basic configuration, the devices take upstream's joint and grip targets on topics, the shared
 demo's commands. With --config goal they also take goals, which the demo then runs: each arm's move takes its
 gripper's TCP to a pose, and the right gripper grasps and releases."""
-import json
 import time
 
 import numpy as np
-from action_msgs.msg import GoalStatus
 from custom_interfaces.action import Json
 from rclpy.action import ActionClient
 from sensor_msgs.msg import MultiDOFJointState
@@ -48,14 +46,6 @@ class GoalDemo(dual_arm_demo.ControlDemo):
                 self.goals = False if time.monotonic() - self.served > SERVERS_S else None
         return self.goals is not None
 
-    def send(self, client, goal):
-        """Send a goal and return its handle once the world has accepted it."""
-        sent = client.send_goal_async(Json.Goal(request=json.dumps(goal)))
-        self.wait(sent.done)
-        if not sent.result().accepted:
-            raise AssertionError(f"the world did not accept the goal {goal}")
-        return sent.result()
-
     def positions(self, side):
         if not self.goals:
             return super().positions(side)
@@ -82,13 +72,7 @@ class GoalDemo(dual_arm_demo.ControlDemo):
     def reject(self, side):
         if not self.goals:
             return super().reject(side)
-        handle = self.send(self.moves[side], {"pose": self.positions(side), "contact": "yes"})
-        self.world.wait(0.17)
-        reply = handle.get_result_async()
-        self.wait(reply.done)
-        result = json.loads(reply.result().result.response)
-        if reply.result().status != GoalStatus.STATUS_ABORTED or result.get("stop_reason") != "invalid":
-            raise AssertionError(f"an invalid move goal was not refused: {result}")
+        self.invalid_move(self.moves[side], {"pose": self.positions(side), "contact": "yes"})
 
     def grip(self, opening):
         if not self.goals:

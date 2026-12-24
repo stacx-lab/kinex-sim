@@ -101,9 +101,13 @@ def test_goals_run_in_parallel_and_awaiting_them_lets_the_world_run(tmp_path):
         assert await time() == pytest.approx(1.6) and slow.status == 'executing'
         await slow.cancel()
         assert slow.status == 'canceled' and await time() == pytest.approx(1.6)
+        with pytest.raises(RPCError) as canceled:
+            await slow
+        assert canceled.value.code == 'goal_canceled' and slow.result == canceled.value.details['result']
         blocked = right(x=1.5, y=-.5)  # the wall stops it
-        with pytest.raises(RPCError, match='right.move was aborted: stalled'):
+        with pytest.raises(RPCError, match='right.move was aborted: stalled') as aborted:
             await blocked
+        assert aborted.value.code == 'goal_aborted' and blocked.result == aborted.value.details['result']
         assert (blocked.status, blocked.result) == ('aborted', {'x': pytest.approx(1.2)})
         with pytest.raises(RPCError, match='a goal needs a tip pose'):
             await left({})  # a goal the backend cannot take ends as it starts

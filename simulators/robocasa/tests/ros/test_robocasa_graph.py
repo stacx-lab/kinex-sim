@@ -40,13 +40,6 @@ def tcp(pose_state):
     return np.r_[pose[:3, 3], Rotation.from_matrix(pose[:3, :3]).as_quat()]
 
 
-def response(graph, handle):
-    """A finished Json goal's result object."""
-    reply = handle.get_result_async()
-    graph.until(reply.done)
-    return json.loads(reply.result().result.response)
-
-
 def test_robocasa_handcrafted_graph_serves_its_mobile_devices(tmp_path):
     # Launched in the target split's kitchen 4: the scene options reach the backend through the launch files.
     graph = Graph(tmp_path, backend='robocasa', mode='stepped', startup_s=120., configuration='handcrafted',
@@ -91,25 +84,25 @@ def test_robocasa_handcrafted_graph_serves_its_mobile_devices(tmp_path):
         handle = execute(graph, move, Json.Goal(request=json.dumps({'pose': goal, 'profile': 'approach'})))
         done = graph.wait(None, 120., goals=[handle], limit=3.)
         assert done.success and done.finished == [True]
-        status, success, text = ended(graph, handle)
-        assert (status, success) == (GoalStatus.STATUS_SUCCEEDED, True) and text.startswith('reached: '), text
-        result = response(graph, handle)
+        status, text, result = ended(graph, handle)
+        assert status == GoalStatus.STATUS_SUCCEEDED and text.startswith('reached: '), text
         assert result['stop_reason'] == 'reached' and result['position_error_m'] <= .02
         moved(.5)  # it holds its last waypoint
         assert np.linalg.norm(tcp(last['pose'])[:3] - goal[:3]) <= .02
         # An invalid goal commands nothing and says why; a stop holds the measured flange pose.
         invalid = execute(graph, move, Json.Goal(request=json.dumps({'pose': goal[:3]})))
-        assert ended(graph, invalid)[:2] == (GoalStatus.STATUS_ABORTED, False)
-        assert response(graph, invalid)['stop_reason'] == 'invalid'
+        status, _, result = ended(graph, invalid)
+        assert status == GoalStatus.STATUS_ABORTED and result['stop_reason'] == 'invalid'
         assert graph.call(arm_stop, Trigger.Request()).success
         # A grasp closes the empty fingers, and a release opens them again.
         closing = execute(graph, grasp, Json.Goal(request='{}'))
         assert graph.wait(None, 120., goals=[closing], limit=2.).finished == [True]
-        assert ended(graph, closing)[:2] == (GoalStatus.STATUS_SUCCEEDED, True)
-        assert response(graph, closing)['opening'] < .1 and last['gripper'].position[0] == 1.
+        status, _, result = ended(graph, closing)
+        assert status == GoalStatus.STATUS_SUCCEEDED and result['opening'] < .1 and last['gripper'].position[0] == 1.
         opening = execute(graph, release, Json.Goal(request='{}'))
         assert graph.wait(None, 120., goals=[opening], limit=2.).finished == [True]
-        assert response(graph, opening)['opening'] > .9
+        status, _, result = ended(graph, opening)
+        assert status == GoalStatus.STATUS_SUCCEEDED and result['opening'] > .9
         torso.publish(JointTrajectory(joint_names=['mobilebase0_joint_torso_height'], points=[
             JointTrajectoryPoint(positions=[.15], time_from_start=Duration(nanosec=500_000_000))]))
         moved(1.)
@@ -207,29 +200,27 @@ def test_robocasa_hexashell_graph_serves_goals_and_no_targets(tmp_path):
         def run(name, goal, limit=30.):
             handle = execute(graph, clients[name], Json.Goal(request=json.dumps(goal)))
             assert graph.wait(None, 120., goals=[handle], limit=limit).finished == [True], name
-            status, success, text = ended(graph, handle)
-            reply = handle.get_result_async()
-            graph.until(reply.done)
+            result = ended(graph, handle)
             graph.spin(.1)
-            return status, success, text, json.loads(reply.result().result.response)
+            return result
 
         # A move takes gripper/tcp 5 cm along the arm's x.
         flange = last['pose'].transforms[0]
         start = [float(v) for v in tcp(last['pose'])]
-        status, success, text, moved = run('arm/move', {'pose': [start[0] + .05, *start[1:]]})
-        assert (status, success) == (GoalStatus.STATUS_SUCCEEDED, True) and text.startswith('reached: '), text
+        status, text, moved = run('arm/move', {'pose': [start[0] + .05, *start[1:]]})
+        assert status == GoalStatus.STATUS_SUCCEEDED and text.startswith('reached: '), text
         assert moved['stop_reason'] == 'reached' and moved['position_error_m'] < .01
         assert abs(moved['pose'][0] - start[0] - .05) < .01 and abs(moved['pose'][2] - start[2]) < .01
         assert abs(last['pose'].transforms[0].translation.x - flange.translation.x - .05) < .012
-        status, success, text, refused = run('arm/move', {'pose': [0, 0, 0]})
-        assert (status, success, refused['stop_reason']) == (GoalStatus.STATUS_ABORTED, False, 'invalid'), text
-        status, _, _, closed = run('gripper/grasp', {})
+        status, text, refused = run('arm/move', {'pose': [0, 0, 0]})
+        assert (status, refused['stop_reason']) == (GoalStatus.STATUS_ABORTED, 'invalid'), text
+        status, _, closed = run('gripper/grasp', {})
         assert status == GoalStatus.STATUS_SUCCEEDED and closed['width_m'] < .004 and not closed['holding']
-        assert run('gripper/release', {'opening': .5})[3]['width_m'] > .03
-        status, _, _, lifted = run('torso/move', {'height_m': .1})
+        assert run('gripper/release', {'opening': .5})[2]['width_m'] > .03
+        status, _, lifted = run('torso/move', {'height_m': .1})
         assert status == GoalStatus.STATUS_SUCCEEDED and abs(lifted['height_m'] - .1) < .004
         assert abs(last['torso'].position[0] - .1) < .004
-        status, _, _, driven = run('base/drive', {'pose': [-.2, 0., .3]})
+        status, _, driven = run('base/drive', {'pose': [-.2, 0., .3]})
         assert status == GoalStatus.STATUS_SUCCEEDED and driven['stop_reason'] == 'reached'
         assert abs(last['base'].pose.pose.position.x + .2) < .015
         # A stop ends the device's goal where it is.
@@ -237,8 +228,8 @@ def test_robocasa_hexashell_graph_serves_goals_and_no_targets(tmp_path):
         assert graph.wait(.5).success
         assert graph.call(stops['base'], Trigger.Request()).success
         assert graph.wait(None, 120., goals=[handle], limit=2.).finished == [True]
-        status, success, text = ended(graph, handle)
-        assert (status, success) == (GoalStatus.STATUS_ABORTED, False) and 'stopped' in text, text
+        status, text, _ = ended(graph, handle)
+        assert status == GoalStatus.STATUS_ABORTED and 'stopped' in text, text
         assert graph.wait(.5).success
         graph.spin(.1)
         assert -1.2 < last['base'].pose.pose.position.x < -.25
