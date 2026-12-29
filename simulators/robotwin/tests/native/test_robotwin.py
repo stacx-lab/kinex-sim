@@ -3,6 +3,7 @@
 Each load builds the scene and runs upstream's expert dry run, so the every-task
 sweep runs only with KINEX_SIM_ALL_TASKS=1.
 """
+import json
 import os
 
 import numpy as np
@@ -131,6 +132,50 @@ def test_catalog_task_loads_and_steps(task):
         sim.step(sim.state()[0])
         assert sim.steps == 1 and np.isfinite(sim.state()[0]).all()
         assert sim.reward == float(sim.success)
+    finally:
+        sim.close()
+
+
+def test_a_scene_changes_once_when_a_hand_comes_near(event="target"):
+    """The scene option event: the target is knocked aside as the open hand comes to it. The episode has more steps and
+    its own verdict, and a scene without the event is refused."""
+    import transforms3d as t3d
+    from kinex_sim.catalog import simulator
+    from kinex_sim.catalog.robots import catalog_profiles
+    from robotwin_adapter.backend import seed_table
+    from robotwin_adapter.events import EXTRA_S, NEAR_M, bounds, gap
+
+    scenes = json.loads(seed_table("demo_randomized").with_name("events-demo_randomized.json").read_text())["tasks"]
+    task, seed, entry = next((t, int(s), e[event]) for t, seeds in scenes.items() for s, e in seeds.items() if event in e)
+    sim = RoboTwinSim(cameras=(), configuration="goal", max_steps=100)
+    try:
+        name = f"{task.replace('_', '-')}-aloha-agilex-hard"
+        with pytest.raises(ValueError, match="has no event nothing"):
+            sim.load(name, seed, event="nothing")
+        sim.load(name, seed, event=event)
+        assert sim.max_steps == 100 + round(EXTRA_S / sim.period)
+        change, before = sim.event, np.array(sim.event.target.get_pose().p)
+        sim.step(sim.state()[0])
+        assert sim.measures()["event"]["fired"] is None and not sim.success
+        # The nearer hand moves to over the target.
+        low, high = bounds(change.target)
+        side = "left" if (low + high)[0] < 0 else "right"
+        there = np.r_[(low + high)[:2] / 2, high[2] + .06]
+        x, y, z, w = catalog_profiles(simulator("robotwin")[0], "robotwin/robotwin-aloha-agilex", "goal")[
+            f"{side}_arm"]["frames"]["base"]["rotation_xyzw"]
+        pose = np.array(sim.tcp_pose(f"{side}_arm"), float)
+        pose[:3] += t3d.quaternions.quat2mat([w, x, y, z]).T @ (there - change._hands()[side])
+        sim.start(f"{side}_arm/move", {"pose": pose.tolist()})
+        distance = np.inf
+        while change.fired is None and sim.steps < 90:
+            distance = min(gap(at, bounds(change.target)) for at in change._hands().values())
+            sim.step(sim.state()[0])
+        after = np.array(change.fired["to"])
+        assert distance >= NEAR_M and np.linalg.norm((after - before)[:2] - entry["shift"][:2]) < 1e-3
+        for _ in range(10):  # It comes once.
+            sim.step(sim.state()[0])
+        assert np.linalg.norm(np.array(change.target.get_pose().p) - after) < .01
+        assert sim.measures()["event"]["solved_step"] is None and not sim.success
     finally:
         sim.close()
 

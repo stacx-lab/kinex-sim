@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 # Scene options a simulator may declare in its manifest (scene_options); launch passes the ones given to load.
-SCENE_FLAGS = ("split", "layout_id", "style_id")
+SCENE_FLAGS = ("split", "layout_id", "style_id", "event")
 CONFIGURATION_HELP = ("Device configuration the simulator declares, such as robodojo's depth (joint targets and RGB-D cameras) or "
                       "libero's osc (flange pose targets through upstream's OSC_POSE); default: its standard devices, "
                       "also selected by --config default or --config basic")
@@ -63,6 +63,9 @@ def parser():
         command.add_argument("--style-id", type=int, metavar="ID",
                              help="Kitchen style overriding the split's, for simulators that take one "
                                   "(RoboCasa: 1-60; default: the seed picks)")
+        command.add_argument("--event", metavar="KIND",
+                             help="A change of the scene on the way, for simulators that take one (RoboTwin Hard: target, "
+                                  "destination, occupied, dropped or bystander, where the scene has it; default: none)")
         command.add_argument("--record", type=Path, metavar="DIR",
                              help="Save spectator recordings to a new or empty directory")
         command.add_argument("--record-type", choices=("mp4", "bag", "both"),

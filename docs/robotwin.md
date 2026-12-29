@@ -268,6 +268,38 @@ descriptions, the objects that scan_object, put_object_cabinet, place_object_bas
 place_object_scale, place_object_stand and place_a2b_left/right act on (each raw name and its
 last `seen` description) and adjust_bottle's assigned arm; other tasks state `{}`.
 
+### Changes on the way
+
+RoboTwin's scenes stand still. `--event KIND`, an option of Kinex-Sim's own, lets one thing change while the arms are
+at work, at most once per episode, in the scenes that `simulators/robotwin/events-demo_randomized.json` lists (Hard only):
+
+| Kind | What changes | When |
+|---|---|---|
+| `target` | the object to be taken is knocked aside by 6–8 cm and up to 30° | an open hand has moved 5 cm and comes within 10 cm of it |
+| `bystander` | the same happens to an unrelated object | the same, while both hands are at least 10 cm from it |
+| `destination` | the thing that the object is to be put on is knocked aside | the held object has half of its way there left |
+| `dropped` | the held object is back on the table below | the same |
+| `occupied` | an unrelated object stands at the destination | the held object has covered a tenth of its way there |
+
+`robotwin_adapter/events.py` decides from the simulator's own poses, alike for whoever moves the arms, and waits while
+something is in the way of the new place. `destination` comes before halfway, but not in the first tenth of the way, when the
+hand or what it holds gets within 3 cm of the new place. A scene's change is the same every time.
+
+Upstream's check takes a passing moment for success, which a falling object can bring about. An episode with an event
+succeeds when a finger has touched the object since the change and the check holds while the object has stood still for
+0.4 s and no finger is on it; with `occupied` the object may also stand upright on the bare table 10–25 cm from the
+destination, and nothing counts while the thing at the destination is pushed over or more than 3 cm away. The step limit
+is 30 s of world time longer. With `--early-stop` an episode whose task is done before the change comes ends as a failure
+with the cause `done before the event came`. The outcome record adds `native_success`, upstream's verdict, and `event`:
+what changed and when, why nothing did, how long after the change the task was solved, and the step at which it would have
+been solved had pushing been allowed (`placed_after_pushing_step`).
+
+The table's scenes were chosen once, without a policy, among Hard's screened scenes in which one hand takes the last
+object and puts it down. With the change made at the start, the key poses of upstream's scripted expert, moved along with
+the objects, solve each scene by the verdict above (for `occupied`, beside the destination), and a change while the object
+is carried also comes by itself on the expert's own way. The table has up to 50 scenes of a kind, taken in turn from the
+tasks: 123 scenes of 23 tasks.
+
 ## Recording and checks
 
 With `--record`, spectators `third_person`, `left_wrist` and `right_wrist` follow
@@ -286,6 +318,10 @@ SAPIEN (the solve's choice, the joint path, settling and results) and how the ba
 and `test_robotwin_catalog.py` their profiles, numbers and library against the rig builder. The native tests check
 the TCP against SAPIEN, the move's IK on upstream's planner model, a move, and a grasp and release; the graph test a
 move, a grasp and a release, an unreachable pose, and a joint target that ends a move.
+
+`simulators/robotwin/tests/unit/test_robotwin_events.py` checks the [changes on the way](#changes-on-the-way) without
+SAPIEN: when each comes, where it puts things and what counts as solved after it. A native test has a hand come to a
+`target`.
 
 `tests/kinex/native/test_robotwin.py` (with `KINEX_PYTHON`) checks the exported rig's arm FK,
 finger links, TCP and camera mounts against SAPIEN.

@@ -164,4 +164,4 @@ class Devices:
                 # Native saturation and per-call rate limit of the normalized setter.
                 robot.set_gripper(action[index], side)
             self.env.scene.step()
-            self.success = bool(self.env.check_success()) or self.success
+            self.native_success = bool(self.env.check_success()) or self.native_success

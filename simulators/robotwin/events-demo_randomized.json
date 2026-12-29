@@ -1,0 +1,3335 @@
+{
+ "comment": "Scenes that can change on the way (robotwin_adapter/events.py), by task and seed. Chosen without a policy: the key poses of upstream's scripted expert, moved along with the objects, solve each one with the change in place.",
+ "tasks": {
+  "blocks_ranking_rgb": {
+   "0": {
+    "target": {
+     "target": 70,
+     "destination": [
+      0.0823,
+      -0.1979
+     ],
+     "moved": 70,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "70": "box"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": [
+      0.0823,
+      -0.1979
+     ],
+     "moved": 74,
+     "shift": [
+      -0.0118,
+      -0.0634,
+      -17.2
+     ],
+     "names": {
+      "70": "box",
+      "74": "005_french-fries"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 70,
+     "destination": [
+      0.081,
+      -0.1117
+     ],
+     "moved": 70,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "70": "box"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": [
+      0.081,
+      -0.1117
+     ],
+     "moved": 75,
+     "shift": [
+      -0.0731,
+      -0.0293,
+      -20.5
+     ],
+     "names": {
+      "70": "box",
+      "75": "plate"
+     }
+    }
+   },
+   "2": {
+    "target": {
+     "target": 70,
+     "destination": [
+      0.0848,
+      -0.1789
+     ],
+     "moved": 70,
+     "shift": [
+      -0.0521,
+      -0.0481,
+      -5.0
+     ],
+     "names": {
+      "70": "box"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": [
+      0.0848,
+      -0.1789
+     ],
+     "moved": 77,
+     "shift": [
+      0.0743,
+      -0.003,
+      25.9
+     ],
+     "names": {
+      "70": "box",
+      "77": "can"
+     }
+    }
+   }
+  },
+  "blocks_ranking_size": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.0997,
+      -0.1967
+     ],
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.0997,
+      -0.1967
+     ],
+     "moved": 71,
+     "shift": [
+      -0.0178,
+      -0.0611,
+      8.6
+     ],
+     "names": {
+      "68": "box",
+      "71": "077_phone"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.0892,
+      -0.1384
+     ],
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.0892,
+      -0.1384
+     ],
+     "moved": 74,
+     "shift": [
+      -0.0731,
+      -0.0293,
+      -20.5
+     ],
+     "names": {
+      "68": "box",
+      "74": "063_tabletrashbin"
+     }
+    }
+   },
+   "2": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.091,
+      -0.1638
+     ],
+     "moved": 68,
+     "shift": [
+      -0.0591,
+      0.0404,
+      -12.8
+     ],
+     "names": {
+      "68": "box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.091,
+      -0.1638
+     ],
+     "moved": 78,
+     "shift": [
+      0.0092,
+      -0.0655,
+      -21.5
+     ],
+     "names": {
+      "68": "box",
+      "78": "086_woodenblock"
+     }
+    }
+   }
+  },
+  "hanging_mug": {
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.069,
+      -0.0253,
+      7.7
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      -0.0638,
+      -0.0298,
+      -13.4
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack",
+      "73": "055_small-speaker"
+     }
+    }
+   },
+   "3": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      -0.0487,
+      -0.0529,
+      -17.6
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 78,
+     "shift": [
+      0.0645,
+      -0.0044,
+      -29.0
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack",
+      "78": "021_cup"
+     }
+    }
+   },
+   "4": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0692,
+      -0.0108,
+      -8.3
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      0.0473,
+      -0.0392,
+      19.3
+     ],
+     "names": {
+      "68": "039_mug",
+      "69": "040_rack",
+      "73": "075_bread"
+     }
+    }
+   }
+  },
+  "move_can_pot": {
+   "0": {
+    "target": {
+     "target": 71,
+     "destination": [
+      -0.1735,
+      -0.0068
+     ],
+     "moved": 71,
+     "shift": [
+      0.0257,
+      -0.0545,
+      4.4
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    },
+    "occupied": {
+     "target": 71,
+     "destination": [
+      -0.1735,
+      -0.0068
+     ],
+     "moved": 75,
+     "names": {
+      "71": "105_sauce-can",
+      "75": "can"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.1735,
+      -0.0068
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    },
+    "bystander": {
+     "target": 71,
+     "destination": [
+      -0.1735,
+      -0.0068
+     ],
+     "moved": 72,
+     "shift": [
+      0.0675,
+      0.0007,
+      -17.2
+     ],
+     "names": {
+      "71": "105_sauce-can",
+      "72": "remote"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 71,
+     "destination": 72,
+     "moved": 71,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "71": "105_sauce-can",
+      "72": "steel_tape"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": 72,
+     "names": {
+      "71": "105_sauce-can",
+      "72": "steel_tape"
+     }
+    },
+    "bystander": {
+     "target": 71,
+     "destination": 72,
+     "moved": 76,
+     "shift": [
+      0.0137,
+      0.0703,
+      1.6
+     ],
+     "names": {
+      "71": "105_sauce-can",
+      "72": "steel_tape",
+      "76": "077_phone"
+     }
+    }
+   },
+   "2": {
+    "target": {
+     "target": 71,
+     "destination": [
+      -0.1746,
+      -0.0054
+     ],
+     "moved": 71,
+     "shift": [
+      0.069,
+      -0.0253,
+      7.7
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    },
+    "occupied": {
+     "target": 71,
+     "destination": [
+      -0.1746,
+      -0.0054
+     ],
+     "moved": 78,
+     "names": {
+      "71": "105_sauce-can",
+      "78": "drinkbox"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.1746,
+      -0.0054
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    },
+    "bystander": {
+     "target": 71,
+     "destination": [
+      -0.1746,
+      -0.0054
+     ],
+     "moved": 75,
+     "shift": [
+      -0.0619,
+      0.0028,
+      18.3
+     ],
+     "names": {
+      "71": "105_sauce-can",
+      "75": "068_boxdrink"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 71,
+     "destination": [
+      0.1769,
+      -0.0096
+     ],
+     "moved": 81,
+     "names": {
+      "71": "105_sauce-can",
+      "81": "055_small-speaker"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": [
+      0.1769,
+      -0.0096
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   },
+   "4": {
+    "occupied": {
+     "target": 73,
+     "destination": [
+      0.1776,
+      -0.0032
+     ],
+     "moved": 82,
+     "names": {
+      "73": "105_sauce-can",
+      "82": "095_glue"
+     }
+    },
+    "dropped": {
+     "target": 73,
+     "destination": [
+      0.1776,
+      -0.0032
+     ],
+     "names": {
+      "73": "105_sauce-can"
+     }
+    }
+   },
+   "5": {
+    "occupied": {
+     "target": 71,
+     "destination": [
+      -0.1725,
+      -0.0114
+     ],
+     "moved": 78,
+     "names": {
+      "71": "105_sauce-can",
+      "78": "can"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.1725,
+      -0.0114
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   },
+   "6": {
+    "occupied": {
+     "target": 71,
+     "destination": [
+      -0.177,
+      -0.0048
+     ],
+     "moved": 72,
+     "names": {
+      "71": "105_sauce-can",
+      "72": "048_stapler"
+     }
+    },
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.177,
+      -0.0048
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   },
+   "7": {
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.1739,
+      -0.0077
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   },
+   "8": {
+    "dropped": {
+     "target": 71,
+     "destination": [
+      0.1727,
+      -0.0066
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   },
+   "9": {
+    "dropped": {
+     "target": 71,
+     "destination": [
+      -0.1753,
+      -0.008
+     ],
+     "names": {
+      "71": "105_sauce-can"
+     }
+    }
+   }
+  },
+  "move_pillbottle_pad": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0249,
+      0.0594,
+      -11.9
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      0.0137,
+      0.0703,
+      1.6
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "73": "sneaker"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.069,
+      -0.0253,
+      7.7
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0764,
+      0.0212,
+      18.5
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "73": "071_can"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      -0.0148,
+      -0.0772,
+      -8.6
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "73": "071_can"
+     }
+    }
+   },
+   "2": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0008,
+      0.0733,
+      17.6
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "73": "111_callbell"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0306,
+      0.0732,
+      -2.5
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 77,
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "77": "095_glue"
+     }
+    }
+   },
+   "5": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0409,
+      0.0448,
+      -12.1
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0395,
+      -0.0641,
+      5.7
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 79,
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box",
+      "79": "070_paymentsign"
+     }
+    }
+   },
+   "7": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0779,
+      -0.0064,
+      12.9
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    }
+   },
+   "8": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0677,
+      0.0117,
+      -17.1
+     ],
+     "names": {
+      "68": "080_pillbottle",
+      "69": "box"
+     }
+    }
+   }
+  },
+  "move_stapler_pad": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 79,
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "79": "001_bottle"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      -0.0293,
+      -0.0682,
+      19.2
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "76": "073_rubikscube"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "73": "109_hydrating-oil"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      -0.0731,
+      -0.0293,
+      -20.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "73": "109_hydrating-oil"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 78,
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "78": "065_soy-sauce"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0308,
+      0.065,
+      0.7
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 74,
+     "names": {
+      "68": "048_stapler",
+      "69": "box",
+      "74": "073_rubikscube"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0306,
+      0.0732,
+      -2.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "box"
+     }
+    }
+   },
+   "8": {
+    "dropped": {
+     "target": 68,
+     "destination": 69,
+     "names": {
+      "68": "048_stapler",
+      "69": "box"
+     }
+    }
+   }
+  },
+  "place_a2b_left": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.0847,
+      -0.0654
+     ],
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "077_phone"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0847,
+      -0.0654
+     ],
+     "names": {
+      "68": "077_phone"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.0847,
+      -0.0654
+     ],
+     "moved": 70,
+     "shift": [
+      -0.0525,
+      -0.029,
+      -7.4
+     ],
+     "names": {
+      "68": "077_phone",
+      "70": "095_glue"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": [
+      0.0745,
+      -0.0077
+     ],
+     "moved": 68,
+     "shift": [
+      0.069,
+      -0.0253,
+      7.7
+     ],
+     "names": {
+      "68": "112_tea-box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.0745,
+      -0.0077
+     ],
+     "moved": 71,
+     "names": {
+      "68": "112_tea-box",
+      "71": "can"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.0745,
+      -0.0077
+     ],
+     "names": {
+      "68": "112_tea-box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      0.0745,
+      -0.0077
+     ],
+     "moved": 77,
+     "shift": [
+      0.0568,
+      -0.0267,
+      23.7
+     ],
+     "names": {
+      "68": "112_tea-box",
+      "77": "bottle"
+     }
+    }
+   },
+   "2": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.085,
+      -0.1872
+     ],
+     "moved": 77,
+     "names": {
+      "68": "113_coffee-box",
+      "77": "095_glue"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.085,
+      -0.1872
+     ],
+     "names": {
+      "68": "113_coffee-box"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.0511,
+      -0.1925
+     ],
+     "moved": 77,
+     "names": {
+      "68": "047_mouse",
+      "77": "059_pencup"
+     }
+    }
+   },
+   "4": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      -0.0403,
+      -0.0191
+     ],
+     "moved": 77,
+     "names": {
+      "68": "047_mouse",
+      "77": "bottle"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0403,
+      -0.0191
+     ],
+     "names": {
+      "68": "047_mouse"
+     }
+    }
+   },
+   "5": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      -0.1202,
+      -0.0402
+     ],
+     "moved": 77,
+     "names": {
+      "68": "077_phone",
+      "77": "023_tissue-box"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.1202,
+      -0.0402
+     ],
+     "names": {
+      "68": "077_phone"
+     }
+    }
+   },
+   "6": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0901,
+      -0.1791
+     ],
+     "names": {
+      "68": "077_phone"
+     }
+    }
+   },
+   "8": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0997,
+      -0.0219
+     ],
+     "names": {
+      "68": "048_stapler"
+     }
+    }
+   },
+   "9": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0728,
+      -0.0117
+     ],
+     "names": {
+      "68": "075_bread"
+     }
+    }
+   }
+  },
+  "place_a2b_right": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.075,
+      -0.0134
+     ],
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "050_bell"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.075,
+      -0.0134
+     ],
+     "moved": 70,
+     "shift": [
+      -0.0178,
+      -0.0611,
+      8.6
+     ],
+     "names": {
+      "68": "050_bell",
+      "70": "066_vinegar"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.0761,
+      -0.0707
+     ],
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "057_toycar"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.0761,
+      -0.0707
+     ],
+     "moved": 73,
+     "shift": [
+      -0.0485,
+      0.036,
+      -11.1
+     ],
+     "names": {
+      "68": "057_toycar",
+      "73": "wallet"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.1459,
+      -0.1526
+     ],
+     "moved": 70,
+     "names": {
+      "68": "081_playingcards",
+      "70": "brush"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.1459,
+      -0.1526
+     ],
+     "names": {
+      "68": "081_playingcards"
+     }
+    }
+   },
+   "5": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.0347,
+      -0.0416
+     ],
+     "moved": 74,
+     "names": {
+      "68": "107_soap",
+      "74": "047_mouse"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.0347,
+      -0.0416
+     ],
+     "names": {
+      "68": "107_soap"
+     }
+    }
+   },
+   "6": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.066,
+      -0.0158
+     ],
+     "names": {
+      "68": "048_stapler"
+     }
+    }
+   },
+   "7": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      -0.064,
+      -0.1793
+     ],
+     "moved": 75,
+     "names": {
+      "68": "077_phone",
+      "75": "089_globe"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.064,
+      -0.1793
+     ],
+     "names": {
+      "68": "077_phone"
+     }
+    }
+   },
+   "9": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.0848,
+      -0.1969
+     ],
+     "moved": 71,
+     "names": {
+      "68": "050_bell",
+      "71": "039_mug"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.0848,
+      -0.1969
+     ],
+     "names": {
+      "68": "050_bell"
+     }
+    }
+   }
+  },
+  "place_bread_basket": {
+   "2": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.074,
+      0.0107,
+      5.7
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread"
+     }
+    },
+    "destination": {
+     "target": 69,
+     "destination": 68,
+     "moved": 68,
+     "shift": [
+      0.0008,
+      0.0733,
+      17.6
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 71,
+     "shift": [
+      0.0402,
+      -0.0643,
+      -23.8
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread",
+      "71": "hammer"
+     }
+    }
+   },
+   "4": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      -0.0764,
+      -0.0013,
+      -28.1
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread"
+     }
+    },
+    "destination": {
+     "target": 69,
+     "destination": 68,
+     "moved": 68,
+     "shift": [
+      0.0604,
+      -0.0257,
+      25.7
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 71,
+     "shift": [
+      0.0563,
+      0.0245,
+      -6.8
+     ],
+     "names": {
+      "68": "076_breadbasket",
+      "69": "075_bread",
+      "71": "pot"
+     }
+    }
+   }
+  },
+  "place_container_plate": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0257,
+      -0.0545,
+      4.4
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0538,
+      -0.0321,
+      6.0
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      -0.0293,
+      -0.0682,
+      19.2
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate",
+      "76": "075_bread"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0053,
+      0.0601,
+      -21.5
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      -0.0201,
+      -0.0739,
+      5.3
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate",
+      "76": "051_candlestick"
+     }
+    }
+   },
+   "2": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.024,
+      0.0713,
+      -21.4
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0719,
+      -0.0329,
+      29.1
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0604,
+      -0.0257,
+      25.7
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    }
+   },
+   "5": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0165,
+      -0.0609,
+      0.9
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.076,
+      0.0107,
+      -13.7
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "003_plate"
+     }
+    }
+   }
+  },
+  "place_empty_cup": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.062,
+      -0.001,
+      -25.1
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "70": "057_toycar"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      -0.0627,
+      -0.0211,
+      17.8
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "70": "057_toycar"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0249,
+      0.0594,
+      -11.9
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0053,
+      0.0601,
+      -21.5
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 75,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "75": "109_hydrating-oil"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      0.0658,
+      0.0084,
+      3.6
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "73": "004_fluted-block"
+     }
+    }
+   },
+   "2": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0677,
+      0.0119,
+      8.4
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 75,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "75": "071_can"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0008,
+      0.0733,
+      17.6
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 77,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "77": "030_drill"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0751,
+      -0.0198,
+      -4.4
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster",
+      "73": "113_coffee-box"
+     }
+    }
+   },
+   "5": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0604,
+      -0.0257,
+      25.7
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0165,
+      -0.0609,
+      0.9
+     ],
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    }
+   },
+   "9": {
+    "dropped": {
+     "target": 68,
+     "destination": 69,
+     "names": {
+      "68": "021_cup",
+      "69": "019_coaster"
+     }
+    }
+   }
+  },
+  "place_fan": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0257,
+      -0.0545,
+      4.4
+     ],
+     "names": {
+      "68": "099_fan",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "names": {
+      "68": "099_fan",
+      "69": "box",
+      "70": "ramen_box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      0.0069,
+      0.0735,
+      -6.9
+     ],
+     "names": {
+      "68": "099_fan",
+      "69": "box",
+      "76": "tape"
+     }
+    }
+   },
+   "2": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      -0.0729,
+      -0.0065,
+      2.3
+     ],
+     "names": {
+      "68": "099_fan",
+      "69": "box"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 72,
+     "shift": [
+      0.009,
+      -0.0626,
+      -22.1
+     ],
+     "names": {
+      "68": "099_fan",
+      "69": "box",
+      "72": "075_bread"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "names": {
+      "68": "099_fan",
+      "69": "box",
+      "76": "048_stapler"
+     }
+    }
+   },
+   "4": {
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 75,
+     "names": {
+      "68": "099_fan",
+      "69": "box",
+      "75": "049_shampoo"
+     }
+    }
+   }
+  },
+  "place_mouse_pad": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0355,
+      -0.0531,
+      10.4
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "70": "can"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      -0.0293,
+      -0.0682,
+      19.2
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "76": "073_rubikscube"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0053,
+      0.0601,
+      -21.5
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "73": "109_hydrating-oil"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      -0.0731,
+      -0.0293,
+      -20.5
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "73": "109_hydrating-oil"
+     }
+    }
+   },
+   "2": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0677,
+      0.0119,
+      8.4
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0008,
+      0.0733,
+      17.6
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 75,
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "75": "073_rubikscube"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0608,
+      -0.0216,
+      -21.3
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 79,
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "79": "steel_tape"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0778,
+      0.0061,
+      17.0
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    }
+   },
+   "8": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0281,
+      0.0613,
+      8.3
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "box"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "names": {
+      "68": "047_mouse",
+      "69": "box",
+      "70": "005_french-fries"
+     }
+    }
+   }
+  },
+  "place_object_scale": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "072_electronicscale"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.062,
+      -0.001,
+      -25.1
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "072_electronicscale"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 76,
+     "shift": [
+      -0.0175,
+      -0.0744,
+      -23.6
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "072_electronicscale",
+      "76": "snack_box"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "072_electronicscale"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      0.0137,
+      0.0703,
+      1.6
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "072_electronicscale",
+      "73": "marker"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0751,
+      -0.0198,
+      -4.4
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "072_electronicscale"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0734,
+      -0.0111,
+      1.2
+     ],
+     "names": {
+      "68": "047_mouse",
+      "69": "072_electronicscale"
+     }
+    }
+   },
+   "5": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0165,
+      -0.0609,
+      0.9
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "072_electronicscale"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0395,
+      -0.0641,
+      5.7
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "072_electronicscale"
+     }
+    }
+   },
+   "7": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0779,
+      -0.0064,
+      12.9
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "072_electronicscale"
+     }
+    }
+   }
+  },
+  "place_object_stand": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "074_displaystand"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0053,
+      0.0601,
+      -21.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "074_displaystand"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      -0.0731,
+      -0.0293,
+      -20.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "074_displaystand",
+      "73": "drinkbox"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.069,
+      -0.0253,
+      7.7
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "074_displaystand"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0677,
+      0.0119,
+      8.4
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "074_displaystand"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 73,
+     "shift": [
+      0.0669,
+      -0.0049,
+      20.9
+     ],
+     "names": {
+      "68": "050_bell",
+      "69": "074_displaystand",
+      "73": "bowl"
+     }
+    }
+   },
+   "2": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0008,
+      0.0733,
+      17.6
+     ],
+     "names": {
+      "68": "073_rubikscube",
+      "69": "074_displaystand"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0608,
+      -0.0216,
+      -21.3
+     ],
+     "names": {
+      "68": "079_remotecontrol",
+      "69": "074_displaystand"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0306,
+      0.0732,
+      -2.5
+     ],
+     "names": {
+      "68": "048_stapler",
+      "69": "074_displaystand"
+     }
+    }
+   },
+   "5": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.076,
+      0.0107,
+      -13.7
+     ],
+     "names": {
+      "68": "057_toycar",
+      "69": "074_displaystand"
+     }
+    }
+   }
+  },
+  "place_phone_stand": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      0.0257,
+      -0.0545,
+      4.4
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0546,
+      0.047,
+      -21.7
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      -0.0178,
+      -0.0611,
+      8.6
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand",
+      "70": "slipper"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": 69,
+     "moved": 68,
+     "shift": [
+      -0.0711,
+      0.0079,
+      -19.1
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    },
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.051,
+      0.0423,
+      -7.0
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": 69,
+     "moved": 72,
+     "shift": [
+      0.0401,
+      -0.0602,
+      -18.1
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand",
+      "72": "030_drill"
+     }
+    }
+   },
+   "3": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0704,
+      -0.0045,
+      -24.3
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    }
+   },
+   "4": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0555,
+      0.027,
+      -29.1
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    }
+   },
+   "6": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      -0.0345,
+      0.057,
+      -25.6
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    }
+   },
+   "7": {
+    "destination": {
+     "target": 68,
+     "destination": 69,
+     "moved": 69,
+     "shift": [
+      0.0692,
+      -0.0091,
+      17.6
+     ],
+     "names": {
+      "68": "077_phone",
+      "69": "078_phonestand"
+     }
+    }
+   }
+  },
+  "place_shoe": {
+   "0": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "box",
+      "69": "041_shoe"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 73,
+     "shift": [
+      0.0137,
+      0.0703,
+      1.6
+     ],
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "73": "tape"
+     }
+    }
+   },
+   "1": {
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 73,
+     "shift": [
+      -0.0148,
+      -0.0772,
+      -8.6
+     ],
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "73": "019_coaster"
+     }
+    }
+   },
+   "2": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.074,
+      0.0107,
+      5.7
+     ],
+     "names": {
+      "68": "box",
+      "69": "041_shoe"
+     }
+    },
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 70,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "70": "045_sand-clock"
+     }
+    }
+   },
+   "5": {
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 75,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "75": "048_stapler"
+     }
+    }
+   },
+   "6": {
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 78,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "78": "021_cup"
+     }
+    }
+   },
+   "7": {
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 76,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "76": "107_soap"
+     }
+    }
+   },
+   "8": {
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 75,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "75": "048_stapler"
+     }
+    }
+   },
+   "9": {
+    "occupied": {
+     "target": 69,
+     "destination": 68,
+     "moved": 79,
+     "names": {
+      "68": "box",
+      "69": "041_shoe",
+      "79": "071_can"
+     }
+    }
+   }
+  },
+  "rotate_qrcode": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.1993,
+      -0.1483
+     ],
+     "moved": 68,
+     "shift": [
+      0.0158,
+      0.0621,
+      5.6
+     ],
+     "names": {
+      "68": "070_paymentsign"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": [
+      -0.2023,
+      -0.1504
+     ],
+     "moved": 68,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "070_paymentsign"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      -0.2023,
+      -0.1504
+     ],
+     "moved": 72,
+     "shift": [
+      -0.0485,
+      0.036,
+      -11.1
+     ],
+     "names": {
+      "68": "070_paymentsign",
+      "72": "sneaker"
+     }
+    }
+   },
+   "2": {
+    "bystander": {
+     "target": 68,
+     "destination": [
+      0.2031,
+      -0.1393
+     ],
+     "moved": 72,
+     "shift": [
+      -0.0148,
+      -0.0772,
+      -8.6
+     ],
+     "names": {
+      "68": "070_paymentsign",
+      "72": "019_coaster"
+     }
+    }
+   }
+  },
+  "stack_blocks_three": {
+   "0": {
+    "target": {
+     "target": 70,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "69": "box",
+      "70": "box"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": 69,
+     "moved": 79,
+     "shift": [
+      -0.0178,
+      -0.0611,
+      8.6
+     ],
+     "names": {
+      "69": "box",
+      "70": "box",
+      "79": "085_gong"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 70,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "69": "box",
+      "70": "box"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": 69,
+     "moved": 72,
+     "shift": [
+      0.0063,
+      -0.0712,
+      -28.1
+     ],
+     "names": {
+      "69": "box",
+      "70": "box",
+      "72": "072_electronicscale"
+     }
+    }
+   }
+  },
+  "stack_blocks_two": {
+   "0": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.0488,
+      0.0493,
+      29.9
+     ],
+     "names": {
+      "68": "box",
+      "69": "box"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 77,
+     "shift": [
+      -0.0691,
+      0.0368,
+      -7.3
+     ],
+     "names": {
+      "68": "box",
+      "69": "box",
+      "77": "047_mouse"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "68": "box",
+      "69": "box"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 73,
+     "shift": [
+      0.0139,
+      -0.0734,
+      -0.4
+     ],
+     "names": {
+      "68": "box",
+      "69": "box",
+      "73": "030_drill"
+     }
+    }
+   }
+  },
+  "stack_bowls_three": {
+   "0": {
+    "target": {
+     "target": 70,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      -0.072,
+      0.0154,
+      27.7
+     ],
+     "names": {
+      "69": "002_bowl",
+      "70": "002_bowl"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 70,
+     "destination": 69,
+     "moved": 70,
+     "shift": [
+      0.0463,
+      -0.0622,
+      -27.5
+     ],
+     "names": {
+      "69": "002_bowl",
+      "70": "002_bowl"
+     }
+    },
+    "bystander": {
+     "target": 70,
+     "destination": 69,
+     "moved": 74,
+     "shift": [
+      -0.067,
+      -0.0116,
+      -28.8
+     ],
+     "names": {
+      "69": "002_bowl",
+      "70": "002_bowl",
+      "74": "snack_box"
+     }
+    }
+   },
+   "2": {
+    "bystander": {
+     "target": 70,
+     "destination": 69,
+     "moved": 74,
+     "shift": [
+      -0.0377,
+      0.0478,
+      4.2
+     ],
+     "names": {
+      "69": "002_bowl",
+      "70": "002_bowl",
+      "74": "087_waterer"
+     }
+    }
+   }
+  },
+  "stack_bowls_two": {
+   "0": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.0257,
+      -0.0545,
+      4.4
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "002_bowl"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 76,
+     "shift": [
+      0.058,
+      0.046,
+      9.9
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "002_bowl",
+      "76": "021_cup"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 69,
+     "destination": 68,
+     "moved": 69,
+     "shift": [
+      0.0249,
+      0.0594,
+      -11.9
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "002_bowl"
+     }
+    },
+    "bystander": {
+     "target": 69,
+     "destination": 68,
+     "moved": 76,
+     "shift": [
+      -0.0201,
+      -0.0739,
+      5.3
+     ],
+     "names": {
+      "68": "002_bowl",
+      "69": "002_bowl",
+      "76": "080_pillbottle"
+     }
+    }
+   }
+  },
+  "stamp_seal": {
+   "0": {
+    "target": {
+     "target": 68,
+     "destination": [
+      0.103,
+      -0.0389
+     ],
+     "moved": 68,
+     "shift": [
+      0.074,
+      0.0107,
+      5.7
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.103,
+      -0.0389
+     ],
+     "moved": 78,
+     "names": {
+      "68": "100_seal",
+      "78": "024_scanner"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.103,
+      -0.0389
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      0.103,
+      -0.0389
+     ],
+     "moved": 70,
+     "shift": [
+      0.0528,
+      0.0519,
+      -29.6
+     ],
+     "names": {
+      "68": "100_seal",
+      "70": "074_displaystand"
+     }
+    }
+   },
+   "1": {
+    "target": {
+     "target": 68,
+     "destination": [
+      0.1242,
+      -0.0445
+     ],
+     "moved": 68,
+     "shift": [
+      0.0721,
+      0.0092,
+      -24.9
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    },
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.1242,
+      -0.0445
+     ],
+     "moved": 79,
+     "names": {
+      "68": "100_seal",
+      "79": "055_small-speaker"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.1242,
+      -0.0445
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    },
+    "bystander": {
+     "target": 68,
+     "destination": [
+      0.1242,
+      -0.0445
+     ],
+     "moved": 75,
+     "shift": [
+      -0.0091,
+      -0.0763,
+      -18.3
+     ],
+     "names": {
+      "68": "100_seal",
+      "75": "thermos"
+     }
+    }
+   },
+   "3": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      0.0607,
+      -0.0384
+     ],
+     "moved": 77,
+     "names": {
+      "68": "100_seal",
+      "77": "075_bread"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      0.0607,
+      -0.0384
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    }
+   },
+   "4": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.1165,
+      0.0291
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    }
+   },
+   "7": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      -0.0853,
+      -0.0301
+     ],
+     "moved": 71,
+     "names": {
+      "68": "100_seal",
+      "71": "050_bell"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0853,
+      -0.0301
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    }
+   },
+   "8": {
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.2259,
+      0.048
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    }
+   },
+   "9": {
+    "occupied": {
+     "target": 68,
+     "destination": [
+      -0.0724,
+      -0.0266
+     ],
+     "moved": 77,
+     "names": {
+      "68": "100_seal",
+      "77": "004_fluted-block"
+     }
+    },
+    "dropped": {
+     "target": 68,
+     "destination": [
+      -0.0724,
+      -0.0266
+     ],
+     "names": {
+      "68": "100_seal"
+     }
+    }
+   }
+  }
+ }
+}

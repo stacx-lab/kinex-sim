@@ -67,9 +67,9 @@ simulator does not declare. `setup` takes the same flag, so export a workspace i
 configuration you launch.
 A simulator that selects scenes in its own terms names them in its manifest's
 `scene_options`, and launch takes those as flags: RoboCasa's `--split`,
-`--layout-id` and `--style-id` (see its page). Launch passes the ones given to the
-backend, which checks them, and refuses any the simulator does not declare; the seed
-selects the rest of the scene.
+`--layout-id` and `--style-id`, and RoboTwin's `--event` (see their pages). Launch
+passes the ones given to the backend, which checks them, and refuses any the simulator
+does not declare; the seed selects the rest of the scene.
 Launch remains in the foreground unless `--detach` is supplied. Ctrl-C stops the
 complete graph. A stopped world finishes its step, makes its final checks and writes its
 record. After 30 s (`STOP_S` in `runs/processes.py`) a second signal interrupts whatever still

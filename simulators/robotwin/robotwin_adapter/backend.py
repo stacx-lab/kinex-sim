@@ -25,6 +25,7 @@ from kinex_sim.project import project_root
 from .assets import check_task
 from .configurations import select
 from .configurations.basic.configuration import Devices, CAMERAS, SUBSTEPS
+from .events import EXTRA_S, Event, scene_events
 
 
 def seed_table(task_config="demo_clean", simulator="robotwin"):
@@ -138,14 +139,21 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
         # env is the native upstream task instance; task is its native name.
         self.max_steps = max_steps
         self.early_stop = early_stop
-        self.env = None
+        self.env = self.event = None  # event: the change on the way that the scene option asks for.
+        self.native_success = False
         self._spectators, self._depth = {}, {}
 
     # Episode lifecycle ------------------------------------------------------------------
 
-    def load(self, task, seed):
-        """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines."""
+    def load(self, task, seed, *, event=None):
+        """Episode seed of upstream's evaluation: its seed-th evaluated scene, which the seed fully determines.
+        ``event``: a change on the way (events.py), judged there."""
         spec = resolve(self.simulator, task=task)[2]
+        if event is not None:
+            events = scene_events(seed_table(spec["task_config"], self.simulator).with_name(
+                f"events-{spec['task_config']}.json"), spec["native_task"], seed)
+            if event not in events:
+                raise ValueError(f"{task} seed {seed} has no event {event}: {', '.join(events) or 'none'}")
         check_task(runtime(self.simulator), spec)
         self.task, self.seed = spec["native_task"], seed
         self.native_seed = native = native_seed(self.task, seed, spec["task_config"], self.simulator)
@@ -187,8 +195,10 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
         self.steps, self.done = 0, False
         self.initialization = {"native_seed": int(native)}
         # Upstream's evaluation first checks success within the first action, not at the start.
-        self.success = False
+        self.success = self.native_success = False
         self.reward = float(self.success)
+        if event is not None:
+            self.change(event, events[event])
         for view in self.spectators:
             self._open_spectator(view)
 
@@ -205,6 +215,12 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
                                f"(expert dry run: {self.expert_error or 'no error'})")
         return instruction
 
+    def change(self, kind, entry):
+        """This scene changes once on the way, and the episode has that much more time."""
+        self.event = Event(self, kind, entry)
+        if self.max_steps:
+            self.max_steps += round(EXTRA_S / self.period)
+
     def step_commands(self, commands):
         """A timed trajectory moves between the two samples. Instant targets, holds and
         goal commands already have their new value at the start of the frame."""
@@ -220,9 +236,16 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
         self.apply_targets(action, start)
         self.steps += 1
         self.env.take_action_cnt = self.steps
+        if self.event is None:
+            self.success = self.native_success
+        else:
+            self.event.stepped()
+            self.success = self.event.solved is not None
+            if self.early_stop and self.event.over:
+                self.stop = "failure", "done before the event came"
         self.reward = float(self.success)
         self.done = bool((self.max_steps and self.steps >= self.max_steps)
-                         or (self.early_stop and self.success))
+                         or (self.early_stop and (self.success or self.stop)))
         if self.executor is not None:
             self.executor.stepped()
 
@@ -268,7 +291,9 @@ class RoboTwinSim(ActionBackend, Devices, Backend):
         return float(k[0, 0]), float(k[1, 1]), float(k[0, 2]) - .5, float(k[1, 2]) - .5
 
     def measures(self):
-        return {"native_seed": self.native_seed}
+        if self.event is None:
+            return {"native_seed": self.native_seed}
+        return {"native_seed": self.native_seed, "native_success": self.native_success, "event": self.event.record()}
 
     def close(self):
         if self.env is not None:

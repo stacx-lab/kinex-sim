@@ -14,6 +14,8 @@ environment = "robotwin"
 task_catalog = "tasks.toml"
 # Clean and Hard share native task names: launches, preparation and checks name the catalog task.
 task_selector = "catalog"
+# event: one change of the scene on the way (robotwin_adapter/events.py), for the scenes of events-<task configuration>.json.
+scene_options = ["event"]
 
 # The backend's device inventory; catalog rigs must declare exactly these devices. The arms take joint targets and
 # the grippers grip targets on topics: the basic configuration.

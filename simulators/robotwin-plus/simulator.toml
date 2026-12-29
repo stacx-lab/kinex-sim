@@ -15,6 +15,8 @@ environment = "robotwin"
 task_catalog = "tasks.toml"
 # Every native task appears under each of Plus's eight configurations: launches name the catalog task.
 task_selector = "catalog"
+# RoboTwin's option of the shared adapter. Plus has no table of events, so its launches refuse every value.
+scene_options = ["event"]
 
 # The backend's device inventory; catalog rigs must declare exactly these devices. The arms take joint targets and
 # the grippers grip targets on topics: the basic configuration.
