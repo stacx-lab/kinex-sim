@@ -214,11 +214,11 @@ pixi run --frozen test
 
 ## Acknowledgements
 
-Kinex-Sim runs the work of the ABC, LIBERO, RoboTwin, RoboDojo, RoboCasa, BEHAVIOR-1K, HandsOn and
-BiDex-100 teams, on MuJoCo, robosuite, SAPIEN, Isaac Sim and Isaac Lab, with ROS 2 from
-[RoboStack](https://robostack.github.io). The goals of the `hexashell` configurations are ported
-from [HexaShell](https://github.com/HexaFuture/HexaShell). Thanks to their authors and
-maintainers.
+Kinex-Sim runs the work of the ABC, LIBERO, RoboTwin, RoboTwin 2.0-Plus, RoboDojo, RoboCasa,
+BEHAVIOR-1K, HandsOn and BiDex-100 teams, on MuJoCo, robosuite, SAPIEN, Isaac Sim and Isaac Lab,
+with ROS 2 from [RoboStack](https://robostack.github.io). The goals of the `hexashell`
+configurations are ported from [HexaShell](https://github.com/HexaFuture/HexaShell). Thanks to their
+authors and maintainers.
 
 ## License
 

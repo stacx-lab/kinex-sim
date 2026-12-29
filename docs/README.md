@@ -1,6 +1,6 @@
 # Design and usage
 
-Kinex-Sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin,
+Kinex-Sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin, RoboTwin 2.0-Plus,
 RoboDojo, RoboCasa, BEHAVIOR, HandsOn and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics,
 services and actions, with no HTTP or WebSocket bridge. The command-line environment stays
 separate from simulator environments.

@@ -19,7 +19,7 @@ eval_policy) admits seeds the same way from its own tree and configurations; its
 it has no reusable argument helper.
 
 The screen runs that check with upstream's own code: the pinned revision exported unpatched to
-.runtime/robotwin-screen/tree, this checkout's prepared assets, upstream's task arguments (load_task_args),
+.runtime/SIMULATOR-screen/tree, this checkout's prepared assets, upstream's task arguments (load_task_args),
 its planner (cuRobo for aloha-agilex, from the robotwin-screen environment) and its edits to mplib and
 SAPIEN (scripts/_install.sh).
 
