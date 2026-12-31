@@ -74,7 +74,7 @@ pixi run --frozen -e handson-native env PYTHONPATH=src:simulators/handson:.runti
     python -m pytest -q -p no:cacheprovider tests/kinex/native/test_handson.py
 ```
 
-LIBERO, RoboTwin, RoboCasa and BiDex-100 run as ABC does, and RoboDojo and BEHAVIOR as
-HandsOn does, in `robodojo-native` and `behavior-native`. The schema and readiness check also
+LIBERO, RoboTwin, RoboCasa and BiDex-100 run as ABC does, and RoboDojo, BEHAVIOR and RoboLab as
+HandsOn does, in `robodojo-native`, `behavior-native` and `robolab-native`. The schema and readiness check also
 needs Node, a built Kinex core and `KINEX_PYTHON_PROJECT`, one prepared `.kinex/python`
 directory, because Kinex provisions a multi-gigabyte environment per workspace.

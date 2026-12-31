@@ -1,0 +1,73 @@
+<?xml version="1.0"?>
+<!-- DROID Panda through the Robotiq mount. -->
+<robot name="droid_arm">
+  <link name="base_link"/>
+  <link name="panda_link1"/>
+  <link name="panda_link2"/>
+  <link name="panda_link3"/>
+  <link name="panda_link4"/>
+  <link name="panda_link5"/>
+  <link name="panda_link6"/>
+  <link name="panda_link7"/>
+  <link name="panda_link8"/>
+  <link name="flange"/>
+  <joint name="panda_joint1" type="revolute">
+    <parent link="base_link"/>
+    <child link="panda_link1"/>
+    <origin xyz="0 0 0.332999974489" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89730008785" upper="2.89730008785" effort="87" velocity="2.175"/>
+  </joint>
+  <joint name="panda_joint2" type="revolute">
+    <parent link="panda_link1"/>
+    <child link="panda_link2"/>
+    <origin xyz="0 0 0" rpy="-1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.76279998822" upper="1.76279998822" effort="87" velocity="2.175"/>
+  </joint>
+  <joint name="panda_joint3" type="revolute">
+    <parent link="panda_link2"/>
+    <child link="panda_link3"/>
+    <origin xyz="0 -0.315999984741 0" rpy="1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89730008785" upper="2.89730008785" effort="87" velocity="2.175"/>
+  </joint>
+  <joint name="panda_joint4" type="revolute">
+    <parent link="panda_link3"/>
+    <child link="panda_link4"/>
+    <origin xyz="0.082499958575 0 0" rpy="1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.07179998985" upper="-0.069799995755" effort="87" velocity="2.175"/>
+  </joint>
+  <joint name="panda_joint5" type="revolute">
+    <parent link="panda_link4"/>
+    <child link="panda_link5"/>
+    <origin xyz="-0.082499943674 0.383999884129 0" rpy="-1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89730008785" upper="2.89730008785" effort="12" velocity="2.61"/>
+  </joint>
+  <joint name="panda_joint6" type="revolute">
+    <parent link="panda_link5"/>
+    <child link="panda_link6"/>
+    <origin xyz="0 0 0" rpy="1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.017499999788" upper="3.75249996973" effort="12" velocity="2.61"/>
+  </joint>
+  <joint name="panda_joint7" type="revolute">
+    <parent link="panda_link6"/>
+    <child link="panda_link7"/>
+    <origin xyz="0.087999932468 0 0" rpy="1.5707963268 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.89730008785" upper="2.89730008785" effort="12" velocity="2.61"/>
+  </joint>
+  <joint name="panda_joint8" type="fixed">
+    <parent link="panda_link7"/>
+    <child link="panda_link8"/>
+    <origin xyz="0 0 0.106999993324" rpy="0 0 0"/>
+  </joint>
+  <joint name="panda_hand_joint" type="fixed">
+    <parent link="panda_link8"/>
+    <child link="flange"/>
+    <origin xyz="1.7155e-08 -1.734e-09 0.018174022436" rpy="-0.392698981643 -1.57079608838 -2.74889353734"/>
+  </joint>
+</robot>

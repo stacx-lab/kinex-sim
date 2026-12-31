@@ -28,7 +28,7 @@ What a simulator does behind a device belongs on its page here, not in the profi
 |---|---|
 | `world` | `now` (`/world/now`, Now), `wait` (`/world/wait`, Wait), `stop` (`/world/stop`) |
 | `joint` (arm, torso) | `joint_state` (`/<arm>/joint_state`, JointState), `joint_target` (`/<arm>/joint_target`, JointTrajectory), `stop` |
-| `joint` commanded by its tip pose (HandsOn's arms, LIBERO's arm with `--config osc`) | `joint_state`, `pose_target` (`/<arm>/pose_target`, MultiDOFJointTrajectory in `<arm>/base`), `pose_state` (`/<arm>/pose_state`, MultiDOFJointState), `stop` |
+| `joint` commanded by its tip pose (HandsOn's arms, RoboLab's arm with `--config abs_ik`, LIBERO's arm with `--config osc`) | `joint_state`, `pose_target` (`/<arm>/pose_target`, MultiDOFJointTrajectory in `<arm>/base`), `pose_state` (`/<arm>/pose_state`, MultiDOFJointState), `stop` |
 | `joint` commanded by its backend's action (RoboCasa's arm with `--config handcrafted`; RoboTwin's arms with `--config goal`, beside `joint_target`) | `joint_state`, `pose_state`, `move` (`/<arm>/move`, a Json action), `stop`; the action is the simulator's own ([RoboCasa's handcrafted configuration](robocasa.md#handcrafted-configuration)): a newer goal replaces the active one, and a stop ends it |
 | `joint` that reports its tip (RoboDojo's arms) | `joint_state`, `joint_target`, `pose_state`, `stop` |
 | `joint` that plans its own moves (RoboDojo's arms with `--config hexashell`) | `joint_state`, `pose_state`, `move` and `home` (Json actions), `plan` (`/<arm>/plan`, a Json service), `stop` ([HexaShell configuration](robodojo.md#hexashell-configuration)) |
@@ -58,6 +58,8 @@ normalized value they were trained on. RoboCasa's grip joint `gripper` is robosu
 integrated command, limits [-1, 1] with `open: -1` and `closed: 1`, which its finger
 joints mimic from their actuator ranges. BEHAVIOR's R1Pro grip joint `<side>_gripper`
 is the evaluator's smooth command, limits [-1, 1] with `open: 1` and `closed: -1`.
+RoboLab's `finger_joint` reports normalized closure from 0 to 1. A target above 0.5 closes the gripper.
+
 HandsOn's Wuji hands are `joint` devices of 20 joints on their arm's `palm`, the tip link
 of each ROKAE arm and the frame HandsOn's palm-pose actions command. BiDex-100's Sharpa hands are `joint` devices of 22 joints on their arm's
 `flange`; as BiDex's evaluator does, Kinex-Sim passes their targets and the arms' to MuJoCo's
@@ -138,7 +140,7 @@ Setup builds each export in order.
 
 Builders in `tools/robots` measure each
 rig from its simulator (`build_abc.py`, `build_libero.py`, `build_robotwin.py`, `build_robodojo.py`,
-`build_robocasa.py`, `build_behavior.py`, `build_handson.py`, `build_bidex.py`);
+`build_robocasa.py`, `build_behavior.py`, `build_handson.py`, `build_robolab.py`, `build_bidex.py`);
 the native [Kinex checks](kinex.md#compatibility-checks) compare the exported profiles
 with the simulator.
 
@@ -150,6 +152,7 @@ with the simulator.
 | `robocasa/robocasa-panda-omron` | `base` (Omron, locomotion), `torso` (lift), `arm` (Panda, `robot0_joint1..7`; joint targets, `gripper/tcp` move goals with `--config handcrafted`, or HexaShell's goals with `--config hexashell`), `gripper` taking its integrated command (grasp and release goals with `--config handcrafted`), RGB-D `camera_left`, `camera_right`, `camera_wrist` | 365 |
 | `behavior/behavior-r1pro` | `base` (holonomic, locomotion), `torso` (`torso_joint1..4`), `left_arm`, `right_arm` (`<side>_arm_joint1..7`), smooth grippers, RGB-D `head_camera` (720²), `left_camera`, `right_camera` (480²) | 100 |
 | `handson/handson-rokae-wuji` | `right_arm`, `left_arm` (ROKAE AR5, `joint1..7_<side>`, tip `palm`), `right_hand`, `left_hand` (Wuji, `<side>_finger1..5_joint1..4`), RGB `head_camera` (854×480), `left_camera`, `right_camera` (848×480, on the palms) | 66 |
+| `robolab/robolab-droid` | `arm` (Panda, `panda_joint1..7`, flange poses with `--config abs_ik`), `gripper` (Robotiq 2F-85), RGB `left_camera`, `right_camera`, `wrist_camera` (1280×720) | 120 |
 | `bidex/bidex-fr3v2-sharpa-tabletop`, `bidex/bidex-fr3v2-sharpa-dexjoco` | `right_arm`, `left_arm` (Franka FR3v2, `<side>_fr3v2_joint1..7`), `right_hand`, `left_hand` (Sharpa Wave, 22 joints), RGB-D `head_camera`, `left_camera`, `right_camera` (480×360, on the flanges); the two differ in the base pose | 152, 40 |
 | `bidex/bidex-astribot-s1-sharpa` | `right_arm`, `left_arm` (Astribot S1, `astribot_arm_<side>_joint_1..7`), `right_hand`, `left_hand` (Sharpa Wave, 22 joints), RGB-D `head_camera` (in the head), `left_camera`, `right_camera` (480×360, on the flanges) | 20 |
 
@@ -233,7 +236,7 @@ before it hands the agent its instructions:
 | `execution_mode`, `period_s` | `stepped` or `realtime`, and the native control period |
 | `max_steps` | The step limit: the catalog task's in a stepped run, `null` without one (realtime, or no upstream horizon) |
 | `early_stop`, `configuration`, `scene` | The launch's options: early stop, device configuration and scene options |
-| `initialization` | What the backend resolved from the task, seed and scene, such as RoboCasa's kitchen (`split`, `layout_id`, `style_id`), RoboDojo's `layout_id`, `layouts`, `layout_file`, `layout_sha256` and `native_eval_seed`, RoboTwin's and HandsOn's `native_seed`, BEHAVIOR's `instance`, LIBERO's `init_state_index` |
+| `initialization` | What the backend resolved from the task, seed and scene, such as RoboCasa's kitchen (`split`, `layout_id`, `style_id`), RoboDojo's `layout_id`, `layouts`, `layout_file`, `layout_sha256` and `native_eval_seed`, RoboTwin's and HandsOn's `native_seed`, RoboLab's `native_seed`, `run_index` and `scene`, BEHAVIOR's `instance`, LIBERO's `init_state_index` |
 | `recording` | `null`, or its rate, size, views, and whether it is synchronous (`sync`, a stepped run's); every recording ends with the final state |
 | `run`, `simulator`, `task_id`, `source_revision` | The run, the catalog task, and the simulator's pinned upstream revision |
 

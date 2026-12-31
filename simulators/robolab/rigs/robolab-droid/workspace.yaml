@@ -1,0 +1,14 @@
+identity:
+  id: robolab-droid
+  name: DROID
+  kind: arm
+  model: Franka Panda with Robotiq 2F-85
+  source: user
+devices:
+  source: user
+safety:
+  source: user
+  keep_out_zones: []
+meta:
+  created_at: '2026-10-24T00:00:00Z'
+  updated_at: '2026-10-24T00:00:00Z'

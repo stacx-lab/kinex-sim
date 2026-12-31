@@ -6,7 +6,8 @@ from pathlib import Path
 import sys
 
 # Scene options a simulator may declare in its manifest (scene_options); launch passes the ones given to load.
-SCENE_FLAGS = ("split", "layout_id", "style_id")
+SCENE_FLAGS = ("split", "layout_id", "style_id", "run_index_offset", "instruction_type",
+               "init_pose_noise", "init_pose_objects", "init_pose_workspace")
 CONFIGURATION_HELP = ("Device configuration the simulator declares, such as robodojo's depth (joint targets and RGB-D cameras) or "
                       "libero's osc (flange pose targets through upstream's OSC_POSE); default: its standard devices, "
                       "also selected by --config default or --config basic")
@@ -63,6 +64,17 @@ def parser():
         command.add_argument("--style-id", type=int, metavar="ID",
                              help="Kitchen style overriding the split's, for simulators that take one "
                                   "(RoboCasa: 1-60; default: the seed picks)")
+        command.add_argument("--run-index-offset", type=int, metavar="N",
+                             help="RoboLab run index for episode randomization (default 0)")
+        command.add_argument("--instruction-type", nargs="+", metavar="FIELD",
+                             help="RoboLab instruction fields to expose (default all)")
+        command.add_argument("--init-pose-noise", type=float, nargs="+", metavar="X",
+                             help="RoboLab initial object displacement in metres and optional yaw in degrees")
+        command.add_argument("--init-pose-objects", nargs="+", metavar="NAME",
+                             help="RoboLab objects eligible for --init-pose-noise")
+        command.add_argument("--init-pose-workspace", type=float, nargs=4,
+                             metavar=("X_MIN", "X_MAX", "Y_MIN", "Y_MAX"),
+                             help="RoboLab bounds for --init-pose-noise in metres")
         command.add_argument("--record", type=Path, metavar="DIR",
                              help="Save spectator recordings to a new or empty directory")
         command.add_argument("--record-type", choices=("mp4", "bag", "both"),

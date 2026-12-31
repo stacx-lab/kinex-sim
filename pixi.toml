@@ -198,6 +198,17 @@ smoke = "python -m pytest -q simulators/bidex/tests/native"
 build = "python -m kinex_sim.provisioning.workspace --simulator robodojo"
 test-ros = "bash -c 'source .workspaces/robodojo/install/local_setup.bash && python -m pytest -q simulators/robodojo/tests/ros'"
 
+[feature.robolab.tasks]
+build = "python -m kinex_sim.provisioning.workspace --simulator robolab"
+test-ros = "bash -c 'source .workspaces/robolab/install/local_setup.bash && python -m pytest -q simulators/robolab/tests/ros'"
+
+# RoboLab's isaac51 stack, without dashboard and remote policy clients.
+[feature.robolab-native.pypi-dependencies]
+imageio = "==2.37.0"
+
+[feature.robolab-native.tasks]
+smoke = "env PYTHONPATH=src:simulators/robolab:.runtime/robolab python -m pytest -q -p no:cacheprovider simulators/robolab/tests/native"
+
 [feature.handson.tasks]
 build = "python -m kinex_sim.provisioning.workspace --simulator handson"
 test-ros = "bash -c 'source .workspaces/handson/install/local_setup.bash && python -m pytest -q simulators/handson/tests/ros'"
@@ -376,6 +387,8 @@ robocasa = { features = ["robocasa"] }
 bidex = { features = ["bidex"] }
 robodojo = { features = ["robodojo"], solve-group = "jazzy" }
 robodojo-native = { features = ["isaaclab", "robodojo-native"], no-default-feature = true }
+robolab = { features = ["robolab"], solve-group = "jazzy" }
+robolab-native = { features = ["isaaclab", "robolab-native"], no-default-feature = true }
 handson = { features = ["handson"], solve-group = "jazzy" }
 handson-native = { features = ["isaaclab", "handson-native"], no-default-feature = true }
 behavior = { features = ["behavior"], solve-group = "jazzy" }

@@ -1,7 +1,7 @@
 # Design and usage
 
 Kinex-Sim exposes public robotics simulators, currently ABC, LIBERO, RoboTwin,
-RoboDojo, RoboCasa, BEHAVIOR, HandsOn and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics,
+RoboDojo, RoboCasa, BEHAVIOR, HandsOn, RoboLab and BiDex-100, as managed ROS 2 graphs. It uses native ROS topics,
 services and actions, with no HTTP or WebSocket bridge. The command-line environment stays
 separate from simulator environments.
 
@@ -94,7 +94,7 @@ Management commands accept `--project` and `--json`.
 
 ### Isaac Sim 5.1 startup
 
-RoboDojo, HandsOn and BEHAVIOR use Kit's default RTX allocation settings.
+RoboDojo, HandsOn, RoboLab and BEHAVIOR use Kit's default RTX allocation settings.
 On our NVIDIA L40S host with driver 595.112.07, Isaac Sim 5.1 can
 segfault in `librtx.scenedb.plugin.so` during startup. On this host, prefix
 the launch command with the following Kit environment variable. Pick the
@@ -219,7 +219,7 @@ Arms accept `trajectory_msgs/msg/JointTrajectory` on `<arm>/joint_target`:
 position-only points over every arm joint, strictly increasing times ending within
 120 seconds, and a start that is now or later. Joint names are unique within a
 device; two arms may keep the same native names. An arm the simulator commands by the
-pose of its tip link, as HandsOn's arms and LIBERO's under `--config osc` are, takes instead a
+pose of its tip link, as HandsOn's arms, RoboLab's under `--config abs_ik` and LIBERO's under `--config osc` are, takes instead a
 `trajectory_msgs/msg/MultiDOFJointTrajectory` of tip poses in `<arm>/base` on
 `<arm>/pose_target`, timed alike, and reports the measured tip on `<arm>/pose_state`
 (`sensor_msgs/msg/MultiDOFJointState`). [RoboDojo's HexaShell configuration](robodojo.md#hexashell-configuration)
@@ -381,6 +381,7 @@ pixi run --frozen -e robodojo-native smoke && pixi run --frozen -e robodojo test
 pixi run --frozen -e robocasa smoke && pixi run --frozen -e robocasa test-ros
 pixi run --frozen -e behavior-native smoke && pixi run --frozen -e behavior test-ros
 pixi run --frozen -e handson-native smoke && pixi run --frozen -e handson test-ros
+pixi run --frozen -e robolab-native smoke && pixi run --frozen -e robolab test-ros
 pixi run --frozen -e bidex smoke && pixi run --frozen -e bidex test-ros
 pixi run --frozen -e abc python -m pytest -q tests/integration
 kinex-sim demo abc
@@ -393,6 +394,8 @@ kinex-sim demo robocasa
 kinex-sim demo robocasa --config handcrafted
 kinex-sim demo behavior --timeout 1800
 kinex-sim demo handson --timeout 1800
+kinex-sim demo robolab --timeout 1800
+kinex-sim demo robolab --config abs_ik --timeout 1800
 kinex-sim demo bidex
 ```
 
@@ -408,11 +411,11 @@ Unit tests cover the command buffer, scheduling, the robot catalog, source
 preparation and caches. Native checks compare actions and timing with upstream and
 verify spectator state/image isolation. ROS checks verify the device endpoints,
 waits, stops and spectator streams in both modes on the synthetic backend,
-ABC, LIBERO, RoboTwin, RoboCasa and BiDex-100, and RoboDojo, BEHAVIOR and HandsOn through their native workers.
+ABC, LIBERO, RoboTwin, RoboCasa and BiDex-100, and RoboDojo, BEHAVIOR, HandsOn and RoboLab through their native workers.
 Integration checks exercise actual CLI runs, two domains, failure
 cleanup, foreground/detached shutdown and MP4/MCAP recording. Skipped checks are
 not validation evidence. See [ABC](abc.md), [LIBERO](libero.md), [RoboTwin](robotwin.md),
-[RoboDojo](robodojo.md), [RoboCasa](robocasa.md), [BEHAVIOR](behavior.md), [HandsOn](handson.md) and [BiDex-100](bidex.md)
+[RoboDojo](robodojo.md), [RoboCasa](robocasa.md), [BEHAVIOR](behavior.md), [HandsOn](handson.md), [RoboLab](robolab.md) and [BiDex-100](bidex.md)
 for device maps.
 
 ## Releases

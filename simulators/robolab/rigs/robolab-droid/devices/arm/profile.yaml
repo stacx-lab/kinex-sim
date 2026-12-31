@@ -1,0 +1,79 @@
+name: arm
+runtime:
+  domain_id: 0
+  nodes: []
+  ready_timeout_s: 30
+operations:
+  joint_state:
+    description: Measured joint positions and velocities in URDF units, stamped at acquisition.
+    transport: topic
+    direction: output
+    endpoint: /arm/joint_state
+    type: sensor_msgs/msg/JointState
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: transient_local
+    timeout_s: 10
+  joint_target:
+    description: Position trajectory naming every joint once, without velocities, accelerations or effort, with strictly increasing time_from_start ending within 120 s. It starts on receipt, or at a nonzero header stamp not in the past, runs linearly from the current target and replaces the active command. One that is malformed or leaves the joint limits is refused, which the world's next wait reply reports.
+    transport: topic
+    direction: input
+    endpoint: /arm/joint_target
+    type: trajectory_msgs/msg/JointTrajectory
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+  stop:
+    description: Stop motion and hold the measured posture.
+    transport: service
+    direction: input
+    endpoint: /arm/stop
+    type: std_srvs/srv/Trigger
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+loaded: true
+meta:
+  created_at: '2026-10-24T00:00:00Z'
+  updated_at: '2026-10-24T00:00:00Z'
+type: joint
+description: Seven-axis Franka Panda carrying a Robotiq 2F-85 gripper.
+source: introspected
+calibrated_at: null
+method: introspection
+model:
+  format: urdf
+  path: arm.urdf
+  base_link: base_link
+  tip_links:
+  - flange
+limits: native
+home:
+  panda_joint1: 0.0
+  panda_joint2: -0.628318530718
+  panda_joint3: 0.0
+  panda_joint4: -2.513274122872
+  panda_joint5: 0.0
+  panda_joint6: 1.884955592154
+  panda_joint7: 0.0
+stop:
+  behavior: hold
+  affected_devices:
+  - arm
+frames:
+  base:
+    translation_m:
+    - 0.0
+    - 0.0
+    - 0.0
+    rotation_xyzw:
+    - 0.0
+    - 0.0
+    - 0.0
+    - 1.0
+    parent: world:base
