@@ -132,9 +132,12 @@ background-only sweep, see `assets/backgrounds/backgrounds.json` in RoboLab and 
 `--background FILE --lighting-intensity 500`.
 
 Camera variation uses RoboLab's reset sampler. The adapter synchronizes the final
-draw to USD so Isaac Lab 2.3.2's tiled renderer keeps the sampled mounts. A normal
-`setup` exports nominal calibration. For varied cameras run `setup` against the live
-world using the same domain, task, seed, configuration and camera variation.
+draw to USD so Isaac Lab 2.3.2's tiled renderer keeps the sampled mounts. For these
+episodes the worker clears the warmup reset from the recorder and refreshes the
+camera poses. RoboLab's HDF5 reader takes its initial extrinsics from row zero.
+
+A normal `setup` exports nominal calibration. For varied cameras run `setup` against
+the live world using the same domain, task, seed, configuration and camera variation.
 
 ```bash
 kinex-sim launch robolab --config abs_ik --seed 7 --camera-pose-variation both --execution-mode stepped --detach --domain-id 27 --timeout 600

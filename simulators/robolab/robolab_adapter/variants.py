@@ -51,9 +51,20 @@ def validate(*, noise, objects, workspace, randomize_background, background_seed
         raise ValueError(f"Unknown --camera-pose-variation {camera_pose_variation!r}")
 
 
+def _reset_camera(env, env_ids, pose_range, camera_names):
+    from robolab.core.events.reset_camera import reset_camera_pose_uniform
+
+    # TiledCamera caches poses across resets. Refresh the base before sampling
+    # and the result before RoboLab records camera.data in record_post_reset.
+    for name in camera_names:
+        env.scene[name]._update_poses(env_ids)
+    reset_camera_pose_uniform(env, env_ids, pose_range, camera_names)
+    for name in camera_names:
+        env.scene[name]._update_poses(env_ids)
+
+
 def reset_events(noise, objects, workspace, camera_pose_variation):
     from isaaclab.managers import EventTermCfg
-    from robolab.core.events.reset_camera import reset_camera_pose_uniform
     from robolab.eval.runner import init_pose_event_from_args
 
     events = init_pose_event_from_args(SimpleNamespace(
@@ -62,7 +73,7 @@ def reset_events(noise, objects, workspace, camera_pose_variation):
         keys = ("x", "y", "z", "roll", "pitch", "yaw")
         ranges = {key: (-v, v) for key, v in zip(keys, CAMERA_RANGES[name])}
         events[f"randomize_{name}"] = EventTermCfg(
-            func=reset_camera_pose_uniform, mode="reset",
+            func=_reset_camera, mode="reset",
             params={"camera_names": [CAMERAS[name]], "pose_range": ranges})
     return events or None
 
@@ -108,6 +119,9 @@ def set_table_material(env, name):
 
 
 def prepare_camera_reset(env, variation):
+    # RoboLab's initial-pose reader uses row zero. Discard the warmup draw
+    # before the episode reset, while no HDF5 stream is open.
+    env.recorder_manager.clear()
     # Isaac Lab 2.3.2 TiledCamera omits Camera's USD sync. Without it, the next
     # render restores the nominal mounts. Persist only the final reset's draw.
     for name in CAMERA_VARIATIONS[variation]:

@@ -2,6 +2,7 @@
 import os
 import sys
 
+import h5py
 import numpy as np
 import pytest
 
@@ -13,7 +14,8 @@ pytestmark = requires_kinex
 
 
 @pytest.mark.parametrize("variation", [None, "both"])
-def test_droid_geometry(tmp_path, variation):
+def test_droid_geometry(tmp_path, variation, monkeypatch):
+    monkeypatch.setenv("KINEX_SIM_RUN_DIR", str(tmp_path))
     rig = Rig("robolab", tmp_path)
     sim = RoboLabWorker(python=sys.executable, env=os.environ, configuration="basic")
     try:
@@ -44,3 +46,9 @@ def test_droid_geometry(tmp_path, variation):
                     np.testing.assert_allclose(a, b, atol=2e-3)
     finally:
         sim.close()
+    if variation:
+        with h5py.File(tmp_path / "robolab/run_0.hdf5") as data:
+            recorded = data["data/demo_0/initial_state/cameras/over_shoulder_left_camera"]
+            initial = rt(recorded["position"][0], recorded["orientation"][0])
+            for a, b in zip(initial, rig.mount("left_camera")):
+                np.testing.assert_allclose(a, b, atol=1e-5)
