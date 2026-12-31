@@ -1,6 +1,6 @@
 """Resolve RoboLab's LFS assets and cache the remaining NVIDIA dependencies."""
-import csv
 from functools import cache
+import json
 from pathlib import Path
 import re
 
@@ -29,13 +29,17 @@ KLT = {
 
 @cache
 def _tasks(runtime):
-    table = runtime / "robolab/tasks/_metadata/task_table.csv"
-    with table.open(newline="") as stream:
-        result = {}
-        for row in csv.DictReader(stream):
-            name, file = row["task_name"].split()
-            result[name] = (table.parent.parent / file.strip("()"), row["scene"])
-        return result
+    folder = runtime / "robolab/tasks"
+    metadata = json.loads((folder / "_metadata/task_metadata.json").read_text())
+    return {row["task_name"]: (folder / row["filename"], row["scene"]) for row in metadata}
+
+
+@cache
+def backgrounds(runtime):
+    folder = runtime / "assets/backgrounds"
+    catalog = json.loads((folder / "backgrounds.json").read_text())
+    return tuple(folder / item["path"] for group in catalog["folders"].values()
+                 for item in group["backgrounds"])
 
 
 def task_file(runtime, task):
@@ -59,11 +63,12 @@ def _dependencies(runtime, task):
 
 def check_task(runtime, task):
     assets = runtime / "assets"
-    scene = assets / "scenes" / _tasks(runtime)[task][1]
-    for path in (scene, assets / "fixtures/franka_table.usd", assets / ROBOT,
+    script, filename = _tasks(runtime)[task]
+    scene = assets / "scenes" / filename
+    for path in (script, scene, assets / "fixtures/franka_table.usd", assets / ROBOT,
                  assets / "GreyBin/Plastic_B.mdl", assets / "GreyBin/Textures/T_Plastic_Normal_1k.png",
                  assets / "GreyBin/Textures/T_Plastic_ORM_1k.png",
-                 assets / "backgrounds/default/home_office.exr"):
+                 *backgrounds(runtime)):
         _check(path)
     for relative in set(re.findall(r"prepend payload = @([^@\n]+\.usd[ac]?)@", scene.read_text())):
         _check(scene.parent / relative)

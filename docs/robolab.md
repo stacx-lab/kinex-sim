@@ -67,14 +67,24 @@ cameras and the wrist camera publish 1280×720 RGB images on `/left_camera/image
 `/right_camera/image` and `/wrist_camera/image`. The rig builder reads the USD joints,
 camera mounts and live camera intrinsics. See [devices](devices.md) for the ROS contract.
 
-## Episodes and judging
+## Episode variants
 
 DROID runs eight 120 Hz physics steps per action, giving 15 actions per simulated second.
 A stepped world uses the task's evaluation horizon, e.g. 750 steps for `banana-in-bowl`.
 Realtime disables the evaluation timeout. The worker uses RoboLab's two initial resets
 and arms its recorder before the first command.
 
-| Launch option | Effect |
+All 120 tasks accept the same scene options in `launch` and `demo` for either
+configuration. For example, reuse one set of arguments across two tasks in Bash.
+
+```bash
+variant=(--seed 7 --run-index-offset 5 --instruction-type specific
+         --init-pose-noise 0.05 30 --table-material Bamboo --lighting-selection window_warm)
+kinex-sim demo robolab/banana-in-bowl --config basic "${variant[@]}" --timeout 600
+kinex-sim demo robolab/bowl-stacking-left-on-right --config abs_ik "${variant[@]}" --timeout 600
+```
+
+| Option | Effect |
 |---|---|
 | `--seed N` | Native environment seed |
 | `--run-index-offset N` | Episode index for a single environment, initially 0 |
@@ -82,10 +92,61 @@ and arms its recorder before the first command.
 | `--init-pose-noise X [YAW_DEG]` | Enable upstream object randomization with translation in metres and optional yaw in degrees |
 | `--init-pose-objects NAME [NAME ...]` | Restrict randomization to these objects |
 | `--init-pose-workspace X_MIN X_MAX Y_MIN Y_MAX` | Constrain randomization to this workspace in metres |
+| `--randomize-background` | Choose one of the 13 non-default HDR/EXR backgrounds when registering the task |
+| `--background-seed N` | Seed for `--randomize-background`, independent of `--seed`. Set it for repeatable sampling |
+| `--background FILE` | Fix a bundled filename such as `empty_warehouse.hdr`. Excludes random background sampling |
+| `--lighting-selection NAME` | Select a complete rig with its own background and intensities |
+| `--lighting-intensity VALUE` | Use only the HDR dome at this intensity, optionally with a fixed or randomized background |
+| `--table-material NAME` | Bind `Oak`, `Walnut_Planks`, `Bamboo` or `Black_Matte` to the tabletop |
+| `--camera-pose-variation NAME` | Apply the upstream `external` (left shoulder), `wrist` or `both` camera experiment |
+| `--renderer NAME` | RTX `realtime` (default) or `pathtracing` |
+| `--rendering-type NAME` | Realtime quality preset of `performance`, `balanced` or `quality` |
 
-The last two options require `--init-pose-noise`. The primary instruction comes from the
-task's `default` field when present, otherwise the first selected field. The description
+Each task has `default`, `vague` and `specific` instructions. The primary instruction
+is `default` when selected, otherwise the first selected field. The description
 includes the other selected fields under their original names.
+
+### Object layouts
+
+Omit `--init-pose-noise` for the authored layout. With it, RoboLab samples a layout
+from the task name, seed and run index. Change `--run-index-offset` to sample a new
+episode. Each group moves up to ±X metres on each tabletop axis. Yaw defaults to
+±180° × min(1, X / 0.3). Use `--init-pose-noise 0.05 0` to disable rotation.
+
+`--init-pose-objects` and `--init-pose-workspace` require noise. Omit both to let each
+task use all eligible objects and the table bounds. Object names are scene-specific.
+For example, add `--init-pose-objects banana --init-pose-workspace 0.2 0.85 -0.38 0.38`
+to the first demo to keep the bowl fixed. RoboLab links touching and task-grouped
+objects, including the two bowls in the second demo. A fixed or excluded member holds
+its whole group in place. Tight layouts can reduce the sampled motion. See the
+[upstream layout rules](https://github.com/NVLabs/RoboLab/blob/364f1b8888b6e15f45a87bc918f815cc5ac845ab/docs/init_pose_randomization.md)
+and the run's `robolab/init_pose_groups.json` for the groups and fixed-object reasons.
+
+### Appearance and calibration
+
+The nine lighting selections are `sphere_default`, `ceiling_soft`, `ceiling_cool`,
+`window_neutral`, `window_warm`, `dark`, `harsh_shadows`, `spotlight` and `soft_shadows`.
+The earlier DROID sweep also supports `Directional`, `RedLight`, `GreenLight` and
+`BlueLight`. A selection excludes other background and intensity options. For a
+background-only sweep, see `assets/backgrounds/backgrounds.json` in RoboLab and use
+`--background FILE --lighting-intensity 500`.
+
+Camera variation uses RoboLab's reset sampler. The adapter synchronizes the final
+draw to USD so Isaac Lab 2.3.2's tiled renderer keeps the sampled mounts. A normal
+`setup` exports nominal calibration. For varied cameras run `setup` against the live
+world using the same domain, task, seed, configuration and camera variation.
+
+```bash
+kinex-sim launch robolab --config abs_ik --seed 7 --camera-pose-variation both --execution-mode stepped --detach --domain-id 27 --timeout 600
+kinex-sim setup robolab --config abs_ik --seed 7 --camera-pose-variation both --domain-id 27
+kinex-sim describe --domain-id 27 --json
+```
+
+`describe` reports the requested options under `episode.scene` and the resolved
+background, pose noise scale, yaw range, workspace and sampled camera mounts when
+applicable under `episode.initialization`.
+
+## Judging
 
 The worker reads `RobolabEnv.get_env_results()` after each action. This respects the
 upstream rejection of physics artifacts in the first two steps. A success scores 1,
@@ -109,6 +170,7 @@ pixi run --frozen -e robolab-native smoke
 pixi run --frozen -e robolab test-ros
 ```
 
-The native checks replay each configuration's commands in a separate upstream environment.
+The native checks compare seeded object poses, background and control traces with
+a separate upstream rollout for each configuration.
 Set `KINEX_SIM_ALL_TASKS=1` for a much longer load-and-step sweep of all tasks.
 The ROS checks exercise both command interfaces, the gripper, stopping, waits and RGB.

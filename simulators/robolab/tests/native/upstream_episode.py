@@ -16,6 +16,7 @@ def replay(directory, config):
     import torch
     from robolab.constants import set_output_dir
     from robolab.core.environments import create_env, end_episode, get_envs
+    from robolab.core.events.reset_pose import make_init_pose_event
     from robolab.core.logging.results import get_current_subtask_info
     from robolab.registrations.droid.auto_env_registrations_abs_ik import auto_register_droid_abs_ik_envs
     from robolab.registrations.droid.auto_env_registrations_jointpos import auto_register_droid_envs
@@ -24,14 +25,19 @@ def replay(directory, config):
     set_output_dir(str(directory))
     task = "BananaInBowlTask"
     register = auto_register_droid_envs if config == "basic" else auto_register_droid_abs_ik_envs
-    register(task=task, cameras=WRIST_LEFT_RIGHT)
+    register(task=task, cameras=WRIST_LEFT_RIGHT, randomize_background=True, background_seed=0)
     scene, = get_envs(task=task)
-    env, _ = create_env(scene, device="cuda:0", seed=0, num_envs=1, instruction_type=["vague"])
+    events = make_init_pose_event(.05, 30, ["banana"], (.2, .85, -.38, .38))
+    env, cfg = create_env(scene, device="cuda:0", seed=0, num_envs=1, instruction_type=["vague"], events=events)
     try:
-        env.run_index = 0
+        env.run_index = 5
         env.reset()
         env.reset()
-        env.recorder_manager.set_hdf5_file("run_0.hdf5")
+        for name in ("banana", "bowl"):
+            data = env.scene.rigid_objects[name].data
+            moved = not torch.allclose(data.root_pos_w[0, :2], data.default_root_state[0, :2], atol=1e-5)
+            assert moved == (name == "banana")
+        env.recorder_manager.set_hdf5_file("run_5.hdf5")
         env.recorder_manager.set_episode_index(0, env_ids=[0])
         with np.load(directory / "targets.npz") as data:
             command = data["joints"]
@@ -46,7 +52,8 @@ def replay(directory, config):
             score = (get_current_subtask_info(env) or {}).get("score") or 0.
             trace.append([*p["arm_joint_pos"][0].tolist(), *p["gripper_pos"][0].tolist(),
                           success, 1. if success else score])
-        np.savez(directory / "episode.npz", trace=trace, horizon=env.max_episode_length)
+        np.savez(directory / "episode.npz", trace=trace, horizon=env.max_episode_length,
+                 background=Path(cfg.scene.dome_light.spawn.texture_file).name)
     finally:
         end_episode(env)
         env.close()

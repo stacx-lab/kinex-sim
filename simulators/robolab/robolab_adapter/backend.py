@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 import sys
 import tempfile
-from types import SimpleNamespace
 
 import numpy as np
 
@@ -13,6 +12,7 @@ from kinex_sim.core.backend import Backend
 from kinex_sim.core.devices import device_inventory
 from kinex_sim.core.gpu import single_gpu, values
 
+from . import variants
 from .assets import local_material_layers, task_file
 from .configurations.abs_ik import configuration as abs_ik
 from .configurations.basic import configuration as basic
@@ -64,17 +64,24 @@ class RoboLabSim(Backend):
         self._result = None
 
     def load(self, task, seed, *, run_index_offset=0, instruction_type=None,
-             init_pose_noise=None, init_pose_objects=None, init_pose_workspace=None):
+             init_pose_noise=None, init_pose_objects=None, init_pose_workspace=None,
+             randomize_background=False, background_seed=None, background=None,
+             lighting_selection=None, lighting_intensity=None, table_material=None,
+             camera_pose_variation=None, renderer="realtime", rendering_type=None):
         self.task = resolve("robolab", task=task)[2]["native_task"]
         if seed < 0 or run_index_offset < 0:
             raise ValueError("seed and run_index_offset must be nonnegative")
+        variants.validate(noise=init_pose_noise, objects=init_pose_objects, workspace=init_pose_workspace,
+                          randomize_background=randomize_background, background_seed=background_seed,
+                          background=background, lighting_selection=lighting_selection,
+                          lighting_intensity=lighting_intensity, table_material=table_material,
+                          camera_pose_variation=camera_pose_variation)
         self.seed = seed
         launch_app()
         local_material_layers()
         from robolab.constants import PACKAGE_DIR, set_output_dir
         from robolab.core.environments import create_env, get_envs
         from robolab.core.task.instruction import primary_instruction
-        from robolab.eval.runner import init_pose_event_from_args
         from robolab.registrations.droid.camera_presets import WRIST_LEFT_RIGHT
 
         run = os.environ.get("KINEX_SIM_RUN_DIR")
@@ -82,17 +89,26 @@ class RoboLabSim(Backend):
             self._temporary = tempfile.TemporaryDirectory(prefix="kinex-sim-robolab-")
             run = self._temporary.name
         set_output_dir(str(Path(run) / "robolab"))
-        events = init_pose_event_from_args(SimpleNamespace(
-            init_pose_noise=init_pose_noise, init_pose_objects=init_pose_objects,
-            init_pose_workspace=init_pose_workspace))
-        self.control.register(task_file(Path(PACKAGE_DIR), self.task), WRIST_LEFT_RIGHT)
+        events = variants.reset_events(init_pose_noise, init_pose_objects, init_pose_workspace,
+                                       camera_pose_variation)
+        self.control.register(task_file(Path(PACKAGE_DIR), self.task), WRIST_LEFT_RIGHT,
+                              randomize_background=randomize_background, background_seed=background_seed,
+                              lighting_selection=None if lighting_selection in variants.LEGACY_LIGHTS
+                              else lighting_selection)
         scene, = get_envs(task=self.task)
-        self.env, cfg = create_env(scene, device="cuda:0", seed=seed, num_envs=1,
-                                   instruction_type=instruction_type, events=events)
+        config = variants.scene_config(scene, seed, background, lighting_selection, lighting_intensity)
+        self.env, cfg = create_env(config, device="cuda:0", seed=seed, num_envs=1, events=events,
+                                   instruction_type=instruction_type, renderer=renderer,
+                                   rendering_mode=rendering_type)
         env = self.env
+        if table_material is not None:
+            variants.set_table_material(env, table_material)
         self.period = float(env.step_dt)
-        self.initialization = {"native_seed": seed, "run_index": run_index_offset, "scene": scene}
         primary, text = primary_instruction(cfg.instruction)
+        dome = cfg.scene.dome_light.spawn
+        self.initialization = {"native_seed": seed, "run_index": run_index_offset, "scene": scene,
+                               "instruction_type": primary, "background": Path(dome.texture_file).name,
+                               "dome_intensity": dome.intensity, "renderer": cfg.renderer}
         self.description = {"instruction": text, **{k: v for k, v in cfg.instruction.items() if k != primary}}
         # A realtime run has no horizon. Keep time_out from freezing it at the evaluation budget.
         if self.max_steps is None:
@@ -101,9 +117,20 @@ class RoboLabSim(Backend):
         # robolab.eval.runner and run_episode set the run index, reset twice, then arm the recorder.
         env.run_index = run_index_offset
         env.reset()
+        if camera_pose_variation:
+            variants.prepare_camera_reset(env, camera_pose_variation)
         self.obs, _ = env.reset()
         env.recorder_manager.set_hdf5_file(f"run_{run_index_offset}.hdf5")
         env.recorder_manager.set_episode_index(0, env_ids=[0])
+        if init_pose_noise is not None:
+            from robolab.core.events.reset_pose import INIT_POSE_EVENT_NAME
+            term = env.event_manager.get_term_cfg(INIT_POSE_EVENT_NAME).func
+            report = term.report(init_pose_noise[0], init_pose_noise[1] if len(init_pose_noise) == 2 else None)
+            self.initialization.update(init_pose_noise_scale=float(term.last_noise_scales[0]),
+                                       init_pose_yaw_deg=report["yaw_range_deg"],
+                                       init_pose_workspace=report["workspace_m"])
+        if camera_pose_variation:
+            self.initialization["camera_mounts"] = variants.camera_mounts(env, camera_pose_variation)
         self.robot = env.scene["robot"]
         self._indices = [self.robot.joint_names.index(j) for j in (*JOINTS, "finger_joint")]
         limits = values(self.robot.data.joint_pos_limits[0, self._indices[:7]])

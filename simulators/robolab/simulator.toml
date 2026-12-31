@@ -13,7 +13,9 @@ task_catalog = "tasks.toml"
 environment = "robolab"
 native_environment = "robolab-native"
 native_backend = "robolab_adapter.backend:RoboLabSim"
-scene_options = ["run_index_offset", "instruction_type", "init_pose_noise", "init_pose_objects", "init_pose_workspace"]
+scene_options = ["run_index_offset", "instruction_type", "init_pose_noise", "init_pose_objects", "init_pose_workspace",
+                 "randomize_background", "background_seed", "background", "lighting_selection", "lighting_intensity",
+                 "table_material", "camera_pose_variation", "renderer", "rendering_type"]
 
 # Scenes stay in the generated tree so the two external KLT payloads can use local paths.
 [bundled_assets]

@@ -8,13 +8,13 @@ def layout(limits):
     return basic.layout(limits, tip="flange")
 
 
-def register(task, cameras):
+def register(task, cameras, **options):
     from robolab.registrations.droid.auto_env_registrations_abs_ik import auto_register_droid_abs_ik_envs
-    auto_register_droid_abs_ik_envs(task_dirs=None, task=task, cameras=cameras)
+    auto_register_droid_abs_ik_envs(task_dirs=None, task=task, cameras=cameras, **options)
 
 
 def command(sim, action, poses):
-    pose = poses["arm"]
+    pose = poses.get("arm") if poses else None
     if pose is None:
         pose = sim.tip_pose("arm")
     x, y, z, qx, qy, qz, qw = pose

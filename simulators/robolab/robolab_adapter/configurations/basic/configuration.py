@@ -14,9 +14,9 @@ def layout(limits, *, tip=None):
     ))
 
 
-def register(task, cameras):
+def register(task, cameras, **options):
     from robolab.registrations.droid.auto_env_registrations_jointpos import auto_register_droid_envs
-    auto_register_droid_envs(task_dirs=None, task=task, cameras=cameras)
+    auto_register_droid_envs(task_dirs=None, task=task, cameras=cameras, **options)
 
 
 def command(sim, action, poses):

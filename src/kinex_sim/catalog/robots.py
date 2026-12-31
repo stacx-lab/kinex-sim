@@ -130,7 +130,8 @@ def _workspace_export(target, exported):
                 rollback.pop_all()
 
 
-def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, configuration=None):
+def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, configuration=None,
+          camera_pose_variation=None):
     """Export the devices and client files for the requested task, seed and configuration.
 
     Resolve the seed as launch does. Mark all devices loaded so Kinex activates them at startup.
@@ -147,6 +148,20 @@ def setup(selection, directory=None, *, seed=None, project=None, domain_id=0, co
     source = selected / "workspace"
     profiles = _profiles(rig, selected)
     apply(profiles, changes(root, config, task, seed, profiles), f"{config['name']}'s workspace hook")
+    if camera_pose_variation is not None:
+        # Reset events sample the extrinsics in Kit. Only a matching live world knows them.
+        from kinex_sim.runs.api import describe
+        if "camera_pose_variation" not in config.get("scene_options", ()):
+            raise ValueError(f"{config['name']} takes no --camera-pose-variation")
+        live = describe(domain_id, project=root)
+        episode = live["episode"]
+        mounts = episode["initialization"].get("camera_mounts")
+        if (episode["task_id"] != task["id"] or live["seed"] != seed
+                or (episode["configuration"] or "basic") != (configuration or "basic")
+                or episode["scene"].get("camera_pose_variation") != camera_pose_variation or not mounts):
+            raise ValueError("Camera calibration requires the same live task, seed, configuration and variation")
+        apply(profiles, {name: {"frames": {"base": mount}} for name, mount in mounts.items()},
+              "sampled camera mounts")
     shipped = [name for name in SHIPPED if (source / name).is_dir()]
     target = Path(directory or Path.cwd()).resolve() / ".kinex"
     with _workspace_export(target, ("workspace.yaml", "devices", *shipped)) as staging:
