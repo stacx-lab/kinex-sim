@@ -186,12 +186,12 @@ evaluation horizon, which `kinex-sim tasks list --json` lists before any launch;
 one has no limit. A realtime run has no step limit: world time
 passes whether or not anyone spends it. An episode ends at its step limit, if it
 has one, or when a simulator step fails. Launched with `--early-stop`, it also ends where
-its simulator's own evaluator ends one: at a success for every simulator, and at a task
-failure the evaluator reports for ABC's `ball_tray_balancing`, RoboDojo and HandsOn (see
-their pages). The record states why as its `reason`: `success`, `failure` with the native
-`cause`, `timeout`, `error` with the error of a failed step, or `stopped` for a run stopped before
-its episode ended, with the `error` that stopped it, if one did; `first_success_step` is the
-step of the first success either way, and
+its simulator's own evaluator ends one. This includes success for every simulator and
+native task failures for ABC's `ball_tray_balancing`, RoboDojo, HandsOn and
+[RoboLab](robolab.md#standard-evaluation-protocol). The record gives the `reason` as
+`success`, `failure` with the native `cause`, `timeout`, `error` with the error of a failed step,
+or `stopped` for a run stopped before its episode ended, with the `error` that stopped it,
+if one did. `first_success_step` is the step of the first success either way, and
 `early_stop` says how the run was launched. On the final step, a pending wait succeeds if its
 time is up or a goal ends. Otherwise it fails. Either way the reply includes `the episode has ended`.
 Goals that finish on that step keep their own results. The world aborts any remaining goals with

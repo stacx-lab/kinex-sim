@@ -67,6 +67,52 @@ cameras and the wrist camera publish 1280×720 RGB images on `/left_camera/image
 `/right_camera/image` and `/wrist_camera/image`. The rig builder reads the USD joints,
 camera mounts and live camera intrinsics. See [devices](devices.md) for the ROS contract.
 
+## Standard evaluation protocol
+
+For the Kinex-Sim baseline, run **10 episodes for each of the 120 tasks** (1,200
+episodes). This extends the [paper's fixed-seed experiment](https://arxiv.org/html/2604.09860v1#S4.SS1)
+from its 80-task subset to the full [catalog](../simulators/robolab/tasks.toml).
+Use the same policy, checkpoint and settings throughout the sweep.
+
+| Setting | Baseline |
+|---|---|
+| Control | DROID `basic`, joint positions and binary gripper at 15 Hz |
+| Policy inputs | `default` instruction, arm and gripper positions, left shoulder and wrist RGB as in the [upstream DROID client](https://github.com/NVLabs/RoboLab/blob/364f1b8888b6e15f45a87bc918f815cc5ac845ab/policies/pi0_family/client.py). The adapter also publishes right RGB |
+| Scene | Authored object and robot poses, default cameras, office background, lighting, table and renderer. Omit all perturbation flags |
+| Repeats | Keep the simulator seed at 0. Use run indices 0 through 9 for each task. Record the policy's own sampling seeds separately |
+| End of episode | `stepped` with `--early-stop` and the task's native step limit |
+
+Launch a fresh world per episode. For example, start the first repeat of one task.
+
+```bash
+kinex-sim launch robolab/banana-in-bowl --config basic --execution-mode stepped \
+  --early-stop --seed 0 --run-index-offset 0 --instruction-type default --detach --timeout 600
+```
+
+Use the domain and run ID printed by `launch`. Read the instruction with
+`kinex-sim describe --domain-id N --json`. Give the policy only the `instruction`
+field from that response. Advance the world with `/world/wait` while driving the
+[devices](#devices). The 600 seconds are a startup allowance. The episode budget
+is measured in simulated steps.
+
+After the episode ends, read `kinex-sim judge RUN_ID --json`, then release the
+world with `kinex-sim stop RUN_ID`. Compute each task's success rate from
+`episodes[0].success` over its ten runs, counting failures and timeouts as zero.
+Report the mean of the 120 task rates and the mean `reward` (partial credit)
+separately. Flag interrupted runs and simulator errors, and rerun those same
+indices before reporting a complete sweep.
+
+Report `abs_ik`, different sensor inputs, `vague`, `specific` and scene
+perturbations as separate conditions. Changing the run index alone leaves the
+authored layout intact. For a layout sweep, specify `--init-pose-noise` and use
+the same indices across policies.
+
+The [NVIDIA leaderboard instructions](https://nvidia-robolab-leaderboard.hf.space/)
+call for at least ten episodes per task. NVIDIA encourages 25 or more per task
+and coverage of all three instruction variants. Submissions also require RoboLab
+results readable by `analysis/read_results.py` and accompanying videos. Kinex-Sim's
+`judge` JSON alone does not meet that requirement.
+
 ## Episode variants
 
 DROID runs eight 120 Hz physics steps per action, giving 15 actions per simulated second.
