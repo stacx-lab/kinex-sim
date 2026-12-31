@@ -66,6 +66,13 @@ https://github.com/TsinghuaC3I/HandsOn at 879b5344bfbfd432c6b9627c3d0f7249587f0b
 MIT License, Copyright (c) 2026 HandsOn contributors
   patches/handson changes handson/handson/sim/isaaclab/eval_gen06_spray_shoe_scene.py.
 
+RoboLab
+https://github.com/NVLabs/RoboLab at 364f1b8888b6e15f45a87bc918f815cc5ac845ab
+Apache License, Version 2.0 (see LICENSE for the text)
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+  patches/robolab changes .gitattributes and the KLT payload path in
+  assets/scenes/bananas_5_in_crate.usda and assets/scenes/bottles_crate.usda.
+
 Isaac Lab
 https://github.com/isaac-sim/IsaacLab at 37ddf626871758333d6ed89cf64ad702aef127d0 (v2.3.2)
 BSD 3-Clause License, Copyright (c) 2022-2025, The Isaac Lab Project Developers
@@ -165,6 +172,8 @@ licenses named here are those of the pinned sources; read upstream's own files b
   BEHAVIOR-1K         https://github.com/StanfordVL/BEHAVIOR-1K            MIT
   HandsOn             https://github.com/TsinghuaC3I/HandsOn               MIT
     Isaac Lab         https://github.com/isaac-sim/IsaacLab                BSD-3-Clause
+  RoboLab             https://github.com/NVLabs/RoboLab                    Apache-2.0
+    Isaac Lab         https://github.com/isaac-sim/IsaacLab                BSD-3-Clause
   BiDex-100           https://github.com/robbyant-research/BiDex-100       MIT
 
 Isaac Lab's isaaclab_mimic extension is under the Apache License, Version 2.0, and cuRobo's
@@ -175,7 +184,7 @@ Assets and binary dependencies can carry terms apart from their source's license
 - The BEHAVIOR Data Bundle is under the BEHAVIOR Data Bundle End User License Agreement
   (https://behavior.stanford.edu/). Preparation requires KINEX_SIM_BEHAVIOR_ACCEPT_LICENSE=YES,
   which accepts it.
-- RoboDojo, BEHAVIOR and HandsOn run NVIDIA Isaac Sim 5.1 under NVIDIA's terms. Kinex-Sim sets
+- RoboDojo, BEHAVIOR, HandsOn and RoboLab run NVIDIA Isaac Sim 5.1 under NVIDIA's terms. Kinex-Sim sets
   OMNI_KIT_ACCEPT_EULA=YES by default when it starts Isaac Sim, so running those simulators
   accepts NVIDIA's license agreement.
 - Each simulator's page under docs/ names the asset packs and datasets it downloads.

@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<!-- Robotiq 2F-85. Virtual drive finger_joint is normalized closure. -->
+<robot name="droid_gripper">
+  <link name="base_link"/>
+  <link name="drive"/>
+  <link name="left_outer_finger"/>
+  <link name="right_outer_finger"/>
+  <link name="left_outer_knuckle_pivot"/>
+  <link name="left_outer_knuckle"/>
+  <link name="right_outer_knuckle_pivot"/>
+  <link name="right_outer_knuckle"/>
+  <link name="right_inner_finger_pivot"/>
+  <link name="right_inner_finger"/>
+  <link name="right_inner_knuckle_pivot"/>
+  <link name="right_inner_knuckle"/>
+  <link name="left_inner_knuckle_pivot"/>
+  <link name="left_inner_knuckle"/>
+  <link name="left_inner_finger_pivot"/>
+  <link name="left_inner_finger"/>
+  <joint name="finger_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="drive"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="1" effort="100" velocity="6.36619772368"/>
+  </joint>
+  <joint name="left_outer_finger_fixed" type="fixed">
+    <parent link="left_outer_knuckle"/>
+    <child link="left_outer_finger"/>
+    <origin xyz="7.451e-09 7.451e-09 3.874e-09" rpy="-1.10635e-07 -8.4294e-08 4.7415e-08"/>
+  </joint>
+  <joint name="right_outer_finger_fixed" type="fixed">
+    <parent link="right_outer_knuckle"/>
+    <child link="right_outer_finger"/>
+    <origin xyz="3.725e-09 -7.451e-09 -3.432e-09" rpy="-1.10635e-07 8.4294e-08 -5.268e-09"/>
+  </joint>
+  <joint name="left_outer_knuckle_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="left_outer_knuckle_pivot"/>
+    <origin xyz="0.054662514478 0.030601143837 0" rpy="-3.14159265359 0 1.5707963268"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="0.785398163397" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="0.785398163397" offset="0"/>
+  </joint>
+  <joint name="left_outer_knuckle_fixed" type="fixed">
+    <parent link="left_outer_knuckle_pivot"/>
+    <child link="left_outer_knuckle"/>
+    <origin xyz="-0.030601143837 -0.054662514478 0" rpy="-3.14159265359 0 1.5707963268"/>
+  </joint>
+  <joint name="right_outer_knuckle_joint" type="revolute">
+    <parent link="base_link"/>
+    <child link="right_outer_knuckle_pivot"/>
+    <origin xyz="0.054662514478 -0.030601143837 0" rpy="0 0 1.5707963268"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="0" upper="0.785398163397" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="0.785398163397" offset="0"/>
+  </joint>
+  <joint name="right_outer_knuckle_fixed" type="fixed">
+    <parent link="right_outer_knuckle_pivot"/>
+    <child link="right_outer_knuckle"/>
+    <origin xyz="0.030601143837 0.054662514478 0" rpy="0 0 -1.5707963268"/>
+  </joint>
+  <joint name="right_inner_finger_joint" type="revolute">
+    <parent link="right_outer_finger"/>
+    <child link="right_inner_finger_pivot"/>
+    <origin xyz="0.098085366189 -0.067758500576 -0.013299999759" rpy="3.14159262855 -2.443e-08 1.59525525858"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="0.785398163397" offset="0"/>
+  </joint>
+  <joint name="right_inner_finger_fixed" type="fixed">
+    <parent link="right_inner_finger_pivot"/>
+    <child link="right_inner_finger"/>
+    <origin xyz="0.070137058097 -0.096398892752 -0.013300000459" rpy="3.14159262855 -2.443e-08 1.59525525858"/>
+  </joint>
+  <joint name="right_inner_finger_knuckle_joint" type="revolute">
+    <parent link="right_inner_finger"/>
+    <child link="right_inner_knuckle_pivot"/>
+    <origin xyz="0.104600057006 -0.049857065082 0" rpy="-3.14159265359 0 1.57079582103"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="-0.785398163397" offset="0"/>
+  </joint>
+  <joint name="right_inner_knuckle_fixed" type="fixed">
+    <parent link="right_inner_knuckle_pivot"/>
+    <child link="right_inner_knuckle"/>
+    <origin xyz="0.049857020996 -0.104600078019 0" rpy="3.14159265359 0 1.57079590533"/>
+  </joint>
+  <joint name="left_inner_finger_knuckle_joint" type="revolute">
+    <parent link="left_inner_finger"/>
+    <child link="left_inner_knuckle_pivot"/>
+    <origin xyz="0.104600057006 0.049857065082 1.28e-10" rpy="0 0 -1.57079582103"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="-0.785398163397" offset="0"/>
+  </joint>
+  <joint name="left_inner_knuckle_fixed" type="fixed">
+    <parent link="left_inner_knuckle_pivot"/>
+    <child link="left_inner_knuckle"/>
+    <origin xyz="0.049857012179 -0.104600082222 -1.28e-10" rpy="0 0 1.57079582103"/>
+  </joint>
+  <joint name="left_inner_finger_joint" type="revolute">
+    <parent link="left_outer_finger"/>
+    <child link="left_inner_finger_pivot"/>
+    <origin xyz="0.098085366189 0.067758500576 -0.013299999759" rpy="-3.14159262855 -2.443e-08 -1.59525525858"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.14159265359" upper="3.14159265359" effort="100" velocity="10"/>
+    <mimic joint="finger_joint" multiplier="-0.785398163397" offset="0"/>
+  </joint>
+  <joint name="left_inner_finger_fixed" type="fixed">
+    <parent link="left_inner_finger_pivot"/>
+    <child link="left_inner_finger"/>
+    <origin xyz="0.070137058097 0.096398892752 -0.013300000459" rpy="-3.14159262855 -2.443e-08 -1.59525525858"/>
+  </joint>
+</robot>

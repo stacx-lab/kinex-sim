@@ -1,0 +1,49 @@
+name = "robolab"
+source = "third_party/robolab"
+source_url = "https://github.com/NVLabs/RoboLab.git"
+source_revision = "364f1b8888b6e15f45a87bc918f815cc5ac845ab"
+patches = "patches/robolab"
+python_path = "simulators/robolab"
+install = []
+asset_preparer = "robolab_adapter.assets:prepare"
+asset_checker = "robolab_adapter.assets:check_task"
+default_task = "BananaInBowlTask"
+ros_package = "robolab_adapter"
+task_catalog = "tasks.toml"
+environment = "robolab"
+native_environment = "robolab-native"
+native_backend = "robolab_adapter.backend:RoboLabSim"
+scene_options = ["run_index_offset", "instruction_type", "init_pose_noise", "init_pose_objects", "init_pose_workspace",
+                 "randomize_background", "background_seed", "background", "lighting_selection", "lighting_intensity",
+                 "table_material", "camera_pose_variation", "renderer", "rendering_type"]
+
+# Scenes stay in the generated tree so the two external KLT payloads can use local paths.
+[bundled_assets]
+"assets/objects" = "objects"
+"assets/backgrounds" = "backgrounds"
+"assets/materials" = "materials"
+"assets/fixtures" = "fixtures"
+"assets/robots" = "robots"
+
+# RoboLab's isaac51 extra, using the same Isaac Lab v2.3.2 source as HandsOn.
+[[nested_sources]]
+path = "third_party/IsaacLab"
+source = "third_party/robolab-isaaclab"
+source_url = "https://github.com/isaac-sim/IsaacLab.git"
+source_revision = "37ddf626871758333d6ed89cf64ad702aef127d0"
+install = ["source/isaaclab", "source/isaaclab_assets", "source/isaaclab_tasks"]
+
+[devices]
+arm = "joint"
+gripper = "gripper"
+left_camera = "rgb"
+right_camera = "rgb"
+wrist_camera = "rgb"
+
+[configurations.basic]
+description = "DROID joint positions and binary gripper with three RGB cameras"
+devices = {}
+
+[configurations.abs_ik]
+description = "DROID absolute flange poses and binary gripper with three RGB cameras"
+devices = {}

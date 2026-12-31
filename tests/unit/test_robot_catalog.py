@@ -43,6 +43,8 @@ def expected_operations(sim, configuration, name, kind):
         return STANDARD[kind] | {"joint": MOVE, "gripper": GRIP}.get(kind, set())
     if sim == "handson" and name.endswith("_arm"):
         return POSE
+    if sim == "robolab" and configuration == "abs_ik" and name == "arm":
+        return POSE
     if sim == "libero":
         if configuration == "osc" and name == "arm":
             return POSE

@@ -1,0 +1,63 @@
+name: right_camera
+runtime:
+  domain_id: 0
+  nodes: []
+  ready_timeout_s: 30
+operations:
+  image:
+    description: rgb8 images stamped at acquisition in optical frame right_camera/base.
+    transport: topic
+    direction: output
+    endpoint: /right_camera/image
+    type: sensor_msgs/msg/Image
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: volatile
+    timeout_s: 10
+  camera_info:
+    description: CameraInfo mirroring the profile's color geometry.
+    transport: topic
+    direction: output
+    endpoint: /right_camera/camera_info
+    type: sensor_msgs/msg/CameraInfo
+    qos:
+      depth: 1
+      reliability: reliable
+      durability: transient_local
+    timeout_s: 10
+loaded: true
+meta:
+  created_at: '2026-10-24T00:00:00Z'
+  updated_at: '2026-10-24T00:00:00Z'
+type: rgb
+layout: mono
+description: RGB camera over the right shoulder.
+source: introspected
+calibrated_at: null
+method: introspection
+color:
+  width: 1280
+  height: 720
+  fps: null
+  projection:
+    model: pinhole
+    fx: 499.999969482422
+    fy: 499.999969482422
+    cx: 639.5
+    cy: 359.5
+    skew: 0
+  distortion:
+    model: none
+frames:
+  base:
+    translation_m:
+    - 0.05
+    - -0.57
+    - 0.66
+    rotation_xyzw:
+    - -0.805120777176
+    - 0.393058963267
+    - -0.195029256583
+    - 0.39905986347
+    parent: world:base

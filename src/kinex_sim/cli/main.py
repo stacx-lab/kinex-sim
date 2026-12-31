@@ -6,7 +6,10 @@ from pathlib import Path
 import sys
 
 # Scene options a simulator may declare in its manifest (scene_options); launch passes the ones given to load.
-SCENE_FLAGS = ("split", "layout_id", "style_id")
+SCENE_FLAGS = ("split", "layout_id", "style_id", "run_index_offset", "instruction_type",
+               "init_pose_noise", "init_pose_objects", "init_pose_workspace",
+               "randomize_background", "background_seed", "background", "lighting_selection",
+               "lighting_intensity", "table_material", "camera_pose_variation", "renderer", "rendering_type")
 CONFIGURATION_HELP = ("Device configuration the simulator declares, such as robodojo's depth (joint targets and RGB-D cameras) or "
                       "libero's osc (flange pose targets through upstream's OSC_POSE); default: its standard devices, "
                       "also selected by --config default or --config basic")
@@ -33,6 +36,9 @@ def parser():
     def common(command):
         command.add_argument("--project", type=Path)
         command.add_argument("--json", action="store_true", help="Machine-readable output")
+    def camera_variation(command, help_text):
+        command.add_argument("--camera-pose-variation", choices=("external", "wrist", "both"),
+                             help=help_text)
     for name in ("prepare", "doctor"):
         command = commands.add_parser(name)
         common(command)
@@ -63,6 +69,33 @@ def parser():
         command.add_argument("--style-id", type=int, metavar="ID",
                              help="Kitchen style overriding the split's, for simulators that take one "
                                   "(RoboCasa: 1-60; default: the seed picks)")
+        group = command.add_argument_group("RoboLab scene options")
+        group.add_argument("--run-index-offset", type=int, metavar="N",
+                           help="Run index for episode randomization (default 0)")
+        group.add_argument("--instruction-type", nargs="+", metavar="FIELD",
+                           help="Instruction fields to expose (default all)")
+        group.add_argument("--init-pose-noise", type=float, nargs="+", metavar="X",
+                           help="Initial object displacement in metres and optional yaw in degrees")
+        group.add_argument("--init-pose-objects", nargs="+", metavar="NAME",
+                           help="Objects eligible for --init-pose-noise")
+        group.add_argument("--init-pose-workspace", type=float, nargs=4,
+                           metavar=("X_MIN", "X_MAX", "Y_MIN", "Y_MAX"),
+                           help="Bounds for --init-pose-noise in metres")
+        group.add_argument("--randomize-background", action="store_true", default=None,
+                           help="Sample one non-default background at registration")
+        group.add_argument("--background-seed", type=int, help="Seed for --randomize-background")
+        group.add_argument("--background", metavar="FILE", help="Bundled HDR or EXR filename")
+        group.add_argument("--lighting-selection", metavar="NAME",
+                           help="Complete lighting rig with its own HDR dome, e.g. window_warm or dark")
+        group.add_argument("--lighting-intensity", type=float,
+                           help="Use only the HDR dome at this intensity")
+        group.add_argument("--table-material", choices=("Oak", "Walnut_Planks", "Bamboo", "Black_Matte"),
+                           help="Override the tabletop material")
+        camera_variation(group, "Randomize the left shoulder camera, wrist camera or both")
+        group.add_argument("--renderer", choices=("realtime", "pathtracing"),
+                           help="RTX renderer (default realtime)")
+        group.add_argument("--rendering-type", choices=("performance", "balanced", "quality"),
+                           help="Realtime renderer quality preset")
         command.add_argument("--record", type=Path, metavar="DIR",
                              help="Save spectator recordings to a new or empty directory")
         command.add_argument("--record-type", choices=("mp4", "bag", "both"),
@@ -92,6 +125,7 @@ def parser():
     setup.add_argument("selection", help="Task as launch takes it, such as handson/t24-place-ball-in-bowl")
     setup.add_argument("--seed", type=int, help="The launch seed whose devices to export (default: launch's)")
     setup.add_argument("--config", dest="configuration", metavar="NAME", help=CONFIGURATION_HELP)
+    camera_variation(setup, "Read the sampled RoboLab camera mounts from the matching live --domain-id")
     setup.add_argument("--directory", type=Path)
     setup.add_argument("--domain-id", type=domain, default=0)
     describe = commands.add_parser("describe", help="Print the task description of the live run on a ROS domain, "
@@ -176,7 +210,8 @@ def main(argv=None):
             from kinex_sim.catalog.robots import list_robots, setup
             result = ({"robots": list_robots(args.project)} if args.command == "robots" else
                       setup(args.selection, args.directory, seed=args.seed, project=args.project,
-                            domain_id=args.domain_id, configuration=args.configuration))
+                            domain_id=args.domain_id, configuration=args.configuration,
+                            camera_pose_variation=args.camera_pose_variation))
             emit(result, args.json)
             return 0
         from kinex_sim.runs import api

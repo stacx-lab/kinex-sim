@@ -34,6 +34,7 @@ tasks as a ROS 2 graph:
 | [RoboCasa](docs/robocasa.md) ([upstream](https://github.com/robocasa/robocasa)) | MuJoCo (robosuite) | Franka Panda on an Omron mobile base | 365 |
 | [BEHAVIOR](docs/behavior.md) ([upstream](https://github.com/StanfordVL/BEHAVIOR-1K)) | Isaac Sim 5.1 (OmniGibson) | R1Pro mobile manipulator | 100 |
 | [HandsOn](docs/handson.md) ([upstream](https://github.com/TsinghuaC3I/HandsOn)) | Isaac Sim 5.1 (Isaac Lab) | Two ROKAE AR5 arms with Wuji hands | 66 |
+| [RoboLab](docs/robolab.md) ([upstream](https://github.com/NVLabs/RoboLab)) | Isaac Sim 5.1 (Isaac Lab) | DROID Franka Panda with Robotiq 2F-85 | 120 |
 | [BiDex-100](docs/bidex.md) ([upstream](https://github.com/robbyant-research/BiDex-100)) | MuJoCo | Two Franka FR3v2 arms or an Astribot S1, with Sharpa Wave hands | 106, each in and out of domain |
 
 Each page lists the simulator's devices, assets, configurations and known issues.
@@ -43,7 +44,8 @@ Each page lists the simulator's devices, assets, configurations and known issues
 - Linux x86-64
 - [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv/) and [Pixi](https://pixi.sh)
 - A graphics driver with EGL support
-- For RoboDojo, BEHAVIOR and HandsOn, an NVIDIA GPU that Isaac Sim 5.1 supports
+- For RoboLab, Git LFS
+- For RoboDojo, BEHAVIOR, HandsOn and RoboLab, an NVIDIA GPU that Isaac Sim 5.1 supports
 
 For the optional RTX startup workaround on the L40S host with driver 595.112.07,
 see [Isaac Sim 5.1 startup](docs/README.md#isaac-sim-51-startup).
@@ -212,7 +214,7 @@ pixi run --frozen test
 
 ## Acknowledgements
 
-Kinex-Sim runs the work of the ABC, LIBERO, RoboTwin, RoboDojo, RoboCasa, BEHAVIOR-1K, HandsOn and
+Kinex-Sim runs the work of the ABC, LIBERO, RoboTwin, RoboDojo, RoboCasa, BEHAVIOR-1K, HandsOn, RoboLab and
 BiDex-100 teams, on MuJoCo, robosuite, SAPIEN, Isaac Sim and Isaac Lab, with ROS 2 from
 [RoboStack](https://robostack.github.io). The goals of the `hexashell` configurations are ported
 from [HexaShell](https://github.com/HexaFuture/HexaShell). Thanks to their authors and
@@ -226,5 +228,5 @@ without warranties. Third-party components retain their own licenses; see the
 
 The simulators and their assets are not part of this repository: `kinex-sim prepare` downloads
 them from upstream, and each keeps its own license and terms. Preparing BEHAVIOR requires
-accepting the BEHAVIOR Data Bundle's license, and running RoboDojo, BEHAVIOR or HandsOn accepts
+accepting the BEHAVIOR Data Bundle's license, and running RoboDojo, BEHAVIOR, HandsOn or RoboLab accepts
 NVIDIA's Isaac Sim license agreement. See each simulator's page.

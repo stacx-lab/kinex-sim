@@ -1,0 +1,20 @@
+Use the same KLT bin from the verified local cache, including its relative textures.
+
+--- a/assets/scenes/bananas_5_in_crate.usda
++++ b/assets/scenes/bananas_5_in_crate.usda
+@@ -88,5 +88,5 @@
+         prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysxRigidBodyAPI"]
+         displayName = "crate"
+-        prepend payload = @https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/Props/KLT_Bin/small_KLT_visual_collision.usd@
++        prepend payload = @../KLT_Bin/small_KLT_visual_collision.usd@
+     )
+     {
+--- a/assets/scenes/bottles_crate.usda
++++ b/assets/scenes/bottles_crate.usda
+@@ -137,5 +137,5 @@
+         displayName = "crate"
+         delete payload = @../fixtures/small_KLT_visual_collision.usd@
+-        prepend payload = @https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/4.5/Isaac/Props/KLT_Bin/small_KLT_visual_collision.usd@
++        prepend payload = @../KLT_Bin/small_KLT_visual_collision.usd@
+     )
+     {
